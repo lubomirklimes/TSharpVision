@@ -13,6 +13,8 @@ namespace TSharpVision.Config;
 /// If neither file exists a default (all-null) configuration is returned.
 /// A configuration assigned in code to <see cref="Drivers.ScreenDriverFactory.Configuration"/>
 /// replaces the loaded one as-is; it is not merged with the files.
+/// The working directory is never searched. After <see cref="TSharpVisionRuntime.UseConfiguration"/>,
+/// <see cref="TSharpVisionRuntime.Configure"/> does not call this loader at all.
 /// </summary>
 public static class TSharpVisionConfigurationLoader
 {

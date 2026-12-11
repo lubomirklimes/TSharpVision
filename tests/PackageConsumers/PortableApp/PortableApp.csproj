@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A TSharpVision application as a NuGet consumer builds it: package references only, no project references.
+    scripts/portable-consumer-smoke.ps1 copies this folder outside the repository, restores it from a local feed of
+    freshly packed packages, and publishes it as a Native AOT executable and as a managed single-file executable.
+    Not part of TSharpVision.slnx.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>PortableApp</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- One warning per site, so a trimming or AOT regression names its source. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <TSharpVisionVersion Condition="'$(TSharpVisionVersion)' == ''">1.4.0</TSharpVisionVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TSharpVision" Version="[$(TSharpVisionVersion)]" />
+    <PackageReference Include="TSharpVision.Drivers.Console" Version="[$(TSharpVisionVersion)]" />
+  </ItemGroup>
+
+</Project>

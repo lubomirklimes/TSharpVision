@@ -138,4 +138,18 @@ resource strings "sharpvision.intl" {
   Table_Loading = "Chargement…";
   Table_NoColumns = "<aucune colonne>";
   Table_RowUnavailable = "! ligne non fournie";
+
+  WinList_Title = "Liste des fenêtres";
+  WinList_Label_Windows = "~F~enêtres (de l'avant vers l'arrière) :";
+  WinList_Btn_SwitchTo = "~B~asculer vers";
+  WinList_Btn_Minimize = "~R~éduire";
+  WinList_Empty = "Aucune fenêtre n'est ouverte.";
+  WinList_State_Normal = "Normale";
+  WinList_State_Zoomed = "Agrandie";
+  WinList_State_Minimized = "Réduite";
+  WinList_Untitled = "(sans titre)";
+  WinList_Item = "{0} - {1}";
+  WinList_Duplicate = "{0} ({1})";
+  WinList_Err_Closed = "La fenêtre n'est plus ouverte.";
+  WinList_Err_CannotMinimize = "Impossible de réduire \"{0}\".";
 }

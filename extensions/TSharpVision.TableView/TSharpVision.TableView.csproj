@@ -12,6 +12,8 @@
        TSharpVision.TableView.Tests asserts the reference set from the compiled assembly. -->
   <PropertyGroup>
     <PackageId>TSharpVision.TableView</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean; drawn under Native AOT on win-x64 (RootCheck). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Read-only, paged table view for TSharpVision over any source of rows, with 64-bit row positions.</Description>
     <PackageTags>tsharpvision;tui;table;grid;data-grid</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

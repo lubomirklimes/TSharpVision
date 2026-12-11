@@ -46,8 +46,32 @@ public static class PixelGraphicsSynchronization
         s_synchronizers = [.. current[..i], .. current[(i + 1)..]];
     }
 
-    // Diagnostics and tests.
-    internal static int Count => s_synchronizers.Length;
+    // Internal scene observers (frame observation). They run after every public synchronizer,
+    // so they see the view tree and the screen exactly as the driver is about to present them. Same copy-on-write
+    // array discipline; nothing is registered by default.
+    private static Action<TProgram>[] s_sceneObservers = [];
+
+    internal static void RegisterSceneObserver(Action<TProgram> observe)
+    {
+        ArgumentNullException.ThrowIfNull(observe);
+        Action<TProgram>[] current = s_sceneObservers;
+        if (Array.IndexOf(current, observe) >= 0) return;
+        s_sceneObservers = [.. current, observe];
+    }
+
+    internal static void UnregisterSceneObserver(Action<TProgram> observe)
+    {
+        ArgumentNullException.ThrowIfNull(observe);
+        Action<TProgram>[] current = s_sceneObservers;
+        int i = Array.IndexOf(current, observe);
+        if (i < 0) return;
+        s_sceneObservers = [.. current[..i], .. current[(i + 1)..]];
+    }
+
+    // Diagnostics and tests: every registered callback, scene observers included.
+    internal static int Count => s_synchronizers.Length + s_sceneObservers.Length;
+
+    internal static int SceneObserverCount => s_sceneObservers.Length;
 
     // TProgram.GetEvent, right before its present. The array is replaced, never mutated, so changes made by a
     // synchronizer do not disturb this pass.
@@ -56,13 +80,17 @@ public static class PixelGraphicsSynchronization
         s_presenting.SetTarget(program);
         Action<TProgram>[] current = s_synchronizers;
         for (int i = 0; i < current.Length; i++) current[i](program);
+        Action<TProgram>[] scene = s_sceneObservers;
+        for (int i = 0; i < scene.Length; i++) scene[i](program);
     }
 
     // TScreen.GetEvent, right before its present: same pass as the last program present, if that program still exists.
     internal static void BeforePresent()
     {
         Action<TProgram>[] current = s_synchronizers;
-        if (current.Length == 0 || !s_presenting.TryGetTarget(out TProgram? program) || program == null) return;
+        Action<TProgram>[] scene = s_sceneObservers;
+        if (current.Length + scene.Length == 0 || !s_presenting.TryGetTarget(out TProgram? program) || program == null) return;
         for (int i = 0; i < current.Length; i++) current[i](program);
+        for (int i = 0; i < scene.Length; i++) scene[i](program);
     }
 }

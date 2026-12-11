@@ -111,6 +111,6 @@ public partial class TVDemoApp
         // Successive windows are staggered so each stays visible.
         int offset = _cascade++ % 4 * 2;
         var win = new TStyxDemo(new TRect(5 + offset, 3 + offset / 2, 39 + offset, 15 + offset / 2));
-        if (ValidView(win) is { } valid) DeskTop.Insert(valid);
+        if (ValidView(win) is { } valid) DeskTop.Insert(DemoWindows.AllowMinimize(valid));
     }
 }

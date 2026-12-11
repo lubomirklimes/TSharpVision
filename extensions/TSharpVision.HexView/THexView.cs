@@ -17,7 +17,7 @@ namespace TSharpVision.HexView;
 /// <para>
 /// <b>Drawing never waits.</b> <see cref="Draw"/> is synchronous and only reads pages that are
 /// already cached. A missing page is requested on a thread-pool thread and drawn blank until it
-/// arrives; the loaded page comes back through <see cref="TView.Post"/> and is applied on the
+/// arrives; the loaded page comes back through <see cref="TView.Post(ushort, IInfo?)"/> and is applied on the
 /// event-loop thread, which then redraws.
 /// </para>
 /// <para>

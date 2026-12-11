@@ -138,4 +138,18 @@ resource strings "sharpvision.intl" {
   Table_Loading = "Caricamento…";
   Table_NoColumns = "<nessuna colonna>";
   Table_RowUnavailable = "! riga non fornita";
+
+  WinList_Title = "Elenco finestre";
+  WinList_Label_Windows = "~F~inestre (dalla prima all'ultima):";
+  WinList_Btn_SwitchTo = "~P~assa a";
+  WinList_Btn_Minimize = "~R~iduci a icona";
+  WinList_Empty = "Nessuna finestra aperta.";
+  WinList_State_Normal = "Normale";
+  WinList_State_Zoomed = "Ingrandita";
+  WinList_State_Minimized = "Ridotta a icona";
+  WinList_Untitled = "(senza titolo)";
+  WinList_Item = "{0} - {1}";
+  WinList_Duplicate = "{0} ({1})";
+  WinList_Err_Closed = "La finestra non è più aperta.";
+  WinList_Err_CannotMinimize = "Impossibile ridurre a icona \"{0}\".";
 }

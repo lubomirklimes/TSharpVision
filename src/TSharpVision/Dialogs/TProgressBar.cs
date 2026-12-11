@@ -19,7 +19,7 @@ namespace TSharpVision;
 /// </para>
 /// <para>
 /// Like every view, a progress bar belongs to the event-loop thread. Code running on a worker must not touch it; it hands
-/// its progress to the UI thread with <see cref="TView.Post"/> to a view that owns the bar (typically the dialog), whose
+/// its progress to the UI thread with <see cref="TView.Post(ushort, IInfo?)"/> to a view that owns the bar (typically the dialog), whose
 /// <see cref="TView.HandleEvent"/> then sets <see cref="Value"/> or calls <see cref="Advance"/>. Setting a value that does
 /// not change what is drawn does not redraw, so frequent updates are cheap.
 /// </para>

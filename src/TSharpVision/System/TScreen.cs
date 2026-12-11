@@ -142,6 +142,7 @@ public class TScreen : TDisplay
     /// <summary>Writes len cells from the supplied span as one row at the specified screen character-cell coordinates.</summary>
     public static void ScreenWrite(int x, int y, Span<TScreenChar> span, int len)
     {
+        TSharpVision.Drivers.ScreenGeneration.Advance();
         ActiveDriver.WriteBuf(x, y, len, 1, span);
     }
 

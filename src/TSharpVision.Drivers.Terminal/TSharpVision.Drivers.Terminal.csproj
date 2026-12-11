@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <PackageId>TSharpVision.Drivers.Terminal</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean; executed under Native AOT on win-x64 (AotDemo). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>ANSI/POSIX terminal display and input driver for TSharpVision terminal UI applications.</Description>
     <PackageTags>tsharpvision;tui;terminal;ansi;posix;driver</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

@@ -6,6 +6,14 @@ namespace TSharpVision;
 public class TDisplay : IDisposable
 {
     /// <summary>Process-wide display driver, or null before initialization or after failed startup.</summary>
+    /// <remarks>
+    /// When it is null, the first <see cref="TDisplay"/> starts the driver named with
+    /// <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/>, or else a discovered one. An
+    /// application may also construct and initialize a driver itself and assign it here before it constructs its
+    /// application; that driver takes precedence, and neither the registered factory nor discovery runs. Prefer
+    /// <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/>, which also handles startup
+    /// failure and fallback.
+    /// </remarks>
     public static IDriver? driver;
 
     internal static IDriver ActiveDriver =>
@@ -27,13 +35,22 @@ public class TDisplay : IDisposable
     /// <summary>Asks the active driver to clear the specified character-cell area; does nothing without a driver.</summary>
     public static void ClearScreen(ushort cols, ushort rows)
     {
+        ScreenGeneration.Advance();
         driver?.ClearScreen(cols, rows);
     }
 
     /// <summary>Passes a cursor-shape value to the active driver; does nothing without a driver.</summary>
     public static void SetCursorType(ushort cursorType)
     {
+        ScreenGeneration.NoteCursorType(cursorType);
         driver?.SetCursorType(cursorType);
+    }
+
+    // The caret position core sends (TView.ResetCursor), noted for ScreenGeneration.
+    internal static void SetCaretPosition(int x, int y)
+    {
+        ScreenGeneration.NoteCaret(x, y);
+        driver?.SetCaretPosition(x, y);
     }
 
     /// <summary>Returns the active driver's cursor-shape value, or zero without a driver.</summary>
@@ -84,8 +101,8 @@ public class TDisplay : IDisposable
         {
             try
             {
-                // Initializes the selected driver; under automatic selection a GPU driver that cannot get a
-                // device is replaced by the SDL renderer driver once (ScreenDriverFactory.InitializeWithFallback).
+                // Starts the registered driver (TSharpVisionRuntime.UseDriver) or a discovered one; a GPU driver that
+                // cannot get a device is replaced by its fallback once (ScreenDriverFactory.InitializeWithFallback).
                 driver = ScreenDriverFactory.CreateAndInitializeScreenDriver();
             }
             catch

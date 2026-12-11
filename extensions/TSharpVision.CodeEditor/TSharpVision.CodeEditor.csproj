@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>TSharpVision.CodeEditor</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean, TextMateSharp included; TextMate highlighting executed under Native AOT on win-x64 (RootCheck). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Syntax-aware code editor components for TSharpVision using TextMate grammars.</Description>
     <PackageTags>tsharpvision;tui;editor;code-editor;syntax-highlighting;textmate</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

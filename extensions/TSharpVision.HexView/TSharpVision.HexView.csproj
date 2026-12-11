@@ -13,6 +13,8 @@
        TSharpVision.HexView.Tests asserts the reference set from the compiled assembly. -->
   <PropertyGroup>
     <PackageId>TSharpVision.HexView</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean; drawn under Native AOT on win-x64 (RootCheck). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Read-only, paged hexadecimal view for TSharpVision over any random-access byte source.</Description>
     <PackageTags>tsharpvision;tui;hex;hex-view;binary</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

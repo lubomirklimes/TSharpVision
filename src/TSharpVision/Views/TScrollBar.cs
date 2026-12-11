@@ -78,6 +78,7 @@ public class TScrollBar : TView
     /// <summary>Draws the thumb at the supplied cell offset along the scrollbar and updates the focused caret.</summary>
     public virtual void DrawPos(int pos)
     {
+        DrawnThumbPos = pos;
         Span<TScreenChar> row = stackalloc TScreenChar[GetSize()];
         TDrawBuffer b = new TDrawBuffer(row);
         char[] aChars = (size.x == 1) ? vChars : hChars;
@@ -106,7 +107,7 @@ public class TScrollBar : TView
         if ((state & Views.sfFocused) == 0) return;
         if (maxVal <= minVal || (state & Views.sfDisabled) != 0)
         {
-            TScreen.driver?.SetCursorType(0);
+            TDisplay.SetCursorType(0);
             return;
         }
         TPoint thumb = size.x == 1 ? new TPoint(0, position) : new TPoint(position, 0);
@@ -136,25 +137,42 @@ public class TScrollBar : TView
     private int _p, _s;
     private TRect _extent;
 
-    private int GetPartCode()
+    private int GetPartCode() => PartCodeAt(_mouse, _extent, _p, _s, size.x == 1);
+
+    /// <summary>
+    /// The sb-prefixed part code at a local cell, or -1 outside <paramref name="extent"/>: the single source of
+    /// scroll-bar part geometry, used by mouse handling and by internal geometry queries.
+    /// </summary>
+    /// <param name="mouse">Local cell.</param>
+    /// <param name="extent">Hit extent (mouse handling grows the view extent by one cell).</param>
+    /// <param name="thumb">Thumb offset along the bar.</param>
+    /// <param name="last">Offset of the far arrow (<see cref="GetSize"/> - 1).</param>
+    /// <param name="vertical">Whether the bar is vertical (one column wide).</param>
+    internal static int PartCodeAt(TPoint mouse, TRect extent, int thumb, int last, bool vertical)
     {
         int part = -1;
-        if (_extent.Contains(_mouse))
+        if (extent.Contains(mouse))
         {
-            int mark = (size.x == 1) ? _mouse.y : _mouse.x;
-            if (mark == _p)
+            int mark = vertical ? mouse.y : mouse.x;
+            if (mark == thumb)
                 part = Views.sbIndicator;
             else
             {
                 if (mark < 1) part = Views.sbLeftArrow;
-                else if (mark < _p) part = Views.sbPageLeft;
-                else if (mark < _s) part = Views.sbPageRight;
+                else if (mark < thumb) part = Views.sbPageLeft;
+                else if (mark < last) part = Views.sbPageRight;
                 else part = Views.sbRightArrow;
-                if (size.x == 1) part += 4;
+                if (vertical) part += 4;
             }
         }
         return part;
     }
+
+    /// <summary>
+    /// The thumb offset of the last <see cref="DrawPos"/> call, or -1 before the first: where the cells show the thumb,
+    /// which differs from <see cref="GetPos"/> while the thumb is dragged.
+    /// </summary>
+    internal int DrawnThumbPos { get; private set; } = -1;
 
     /// <inheritdoc />
     public override void HandleEvent(ref TEvent @event)

@@ -37,6 +37,11 @@ public class TFrame : TView
     public static string ZoomIcon   = "[~↑~]";
     /// <summary>Zoom-button label used to restore a zoomed window.</summary>
     public static string UnZoomIcon = "[~↕~]";
+    /// <summary>
+    /// Minimize-button label, drawn directly left of the zoom button (or in its place without <see cref="Views.wfZoom"/>)
+    /// on the active frame of a window that sets <see cref="Views.wfMinimize"/> and sits on a desktop. Three cells wide.
+    /// </summary>
+    public static string MinimizeIcon = "[~↓~]";
     /// <summary>Glyph sequence marking the frame's resize corner.</summary>
     public static string DragIcon   = "──┘";
     /// <summary>Temporary glyph shown when DrawIcon requests the non-normal button appearance.</summary>
@@ -79,7 +84,9 @@ public class TFrame : TView
 
         FrameLine(b, 0, f, (byte)cFrame);
 
-        if (win != null && win.number != Views.wnNoNumber)
+        if (win != null && (win.flags & Views.wfMinimize) != 0)
+            l = MinimizeTitleLayout(b, win, width);
+        else if (win != null && win.number != Views.wnNoNumber)
         {
             l -= 4;
             i = ((win.flags & Views.wfZoom) != 0) ? 7 : 3;
@@ -138,6 +145,10 @@ public class TFrame : TView
                 b.moveCStr(width - 5,
                     win.size == maxSize ? UnZoomIcon : ZoomIcon, cFrame);
             }
+            // Drawn exactly where InMinimizeZone acts (an eligible wfMinimize window whose slot fits).
+            int minimizeX = MinimizeZoneX();
+            if (minimizeX >= 0)
+                b.moveCStr(minimizeX, MinimizeIcon, cFrame);
         }
 
         WriteLine(0, 0, size.x, 1, b);
@@ -154,6 +165,17 @@ public class TFrame : TView
             // icon at width-2, but our C# DragIcon includes the corner glyph.
             b.moveCStr(width - 3, DragIcon, cFrame);
         WriteLine(0, size.y - 1, size.x, 1, b);
+    }
+
+    /// <summary>
+    /// The attribute <see cref="Draw"/> fills the frame's interior rows with (the low byte of its frame colour
+    /// for the current active / dragging state), i.e. the window's own background in the classic presentation.
+    /// </summary>
+    internal byte InteriorColor()
+    {
+        ushort cFrame = (state & Views.sfActive) == 0 ? (ushort)0x0101
+            : (state & Views.sfDragging) != 0 ? (ushort)0x0505 : (ushort)0x0503;
+        return (byte)GetColor(cFrame);
     }
 
     // Static palette for cpFrame.
@@ -210,9 +232,12 @@ public class TFrame : TView
         TPoint point = MakeLocal(@event.mouse.where);
         if (point.x < 0 || point.x >= size.x || point.y < 0 || point.y >= size.y) return;
         bool title = point.y == 0;
-        bool close = title && point.x >= 2 && point.x < 5;
-        bool zoom = title && point.x >= size.x - 5 && point.x < size.x - 2;
+        bool close = InCloseZone(point);
+        bool zoom = InZoomZone(point);
+        // The drawn minimize gadget, while the window may minimize now (else its cells act as title).
+        bool minimize = !close && InMinimizeZone(point) && window.CanMinimize;
         ushort command = close && (window.flags & Views.wfClose) != 0 ? Views.cmClose
+            : minimize ? Views.cmMinimize
             : title && (zoom || @event.mouse.doubleClick) && (window.flags & Views.wfZoom) != 0
                 ? Views.cmZoom : (ushort)0;
         if (command != 0)
@@ -225,9 +250,114 @@ public class TFrame : TView
         }
 
         byte mode = title && (window.flags & Views.wfMove) != 0 ? Views.dmDragMove
-            : point.y == size.y - 1 && point.x >= size.x - 2 && (window.flags & Views.wfGrow) != 0
+            : InGrowZone(point) && (window.flags & Views.wfGrow) != 0
                 ? Views.dmDragGrow : (byte)0;
         if (pressed && mode != 0) DragWindow(ref @event, mode);
+    }
+
+    /// <summary>Geometric mouse zones of a frame, before the window flags decide what each one does.</summary>
+    internal enum FrameZone : byte
+    {
+        /// <summary>Outside the frame.</summary>
+        None,
+        /// <summary>Row 0 outside the icon zones.</summary>
+        Title,
+        /// <summary>Row 0, columns 2..4.</summary>
+        Close,
+        /// <summary>Row 0, columns size.x-5 .. size.x-3.</summary>
+        Zoom,
+        /// <summary>Bottom row, the last two columns.</summary>
+        GrowCorner,
+        /// <summary>Any other frame cell.</summary>
+        Border,
+        /// <summary>
+        /// Row 0, the three cells of the minimize gadget (<see cref="MinimizeZoneX"/>); only on the frame of an
+        /// eligible <see cref="Views.wfMinimize"/> window whose slot fits.
+        /// </summary>
+        Minimize,
+    }
+
+    // The frame's hit zones (local cells, inside the extent). HandleEvent and ZoneAt both use these predicates.
+    internal static bool InCloseZone(TPoint point) => point.y == 0 && point.x >= 2 && point.x < 5;
+    internal bool InZoomZone(TPoint point) => point.y == 0 && point.x >= size.x - 5 && point.x < size.x - 2;
+    internal bool InGrowZone(TPoint point) => point.y == size.y - 1 && point.x >= size.x - 2;
+
+    internal bool InMinimizeZone(TPoint point)
+    {
+        if (point.y != 0) return false;
+        int x = MinimizeZoneX();
+        return x >= 0 && point.x >= x && point.x < x + 3;
+    }
+
+    // The first column of the minimize slot of a wfMinimize window (directly left of the zoom gadget, or in
+    // the zoom gadget's columns without wfZoom), or -1. Layout only: it never depends on activity or modality, so the
+    // title and number of a minimizable window keep their columns. Hidden (-1) when the slot would reach column 5,
+    // the frame cell after the close gadget (frames narrower than 14 columns with zoom, 11 without).
+    private int MinimizeSlotX()
+    {
+        if (owner is not TWindow window || (window.flags & Views.wfMinimize) == 0 || size.y <= 0) return -1;
+        int x = (window.flags & Views.wfZoom) != 0 ? size.x - 8 : size.x - 5;
+        return x >= 6 ? x : -1;
+    }
+
+    /// <summary>
+    /// The first column of the drawn, clickable minimize gadget, or -1: the slot of a <see cref="Views.wfMinimize"/>
+    /// window that sits directly on a <see cref="TDeskTop"/> and is not modal (eligible to minimize at all). Whether it
+    /// may minimize at this moment (<see cref="TWindow.CanMinimize"/>, modal scope) is checked when it is clicked.
+    /// </summary>
+    internal int MinimizeZoneX()
+    {
+        int x = MinimizeSlotX();
+        if (x < 0 || owner is not TWindow window || window.owner is not TDeskTop || (window.state & Views.sfModal) != 0) return -1;
+        return x;
+    }
+
+    // The title row of a wfMinimize window (legacy windows never take this path). The number ends one frame cell
+    // before the leftmost right-hand gadget and is hidden when it would start before column 6; the title budget starts
+    // at the legacy budget minus the three minimize cells and shrinks until the title, including the two trailing spaces
+    // a truncated title writes, ends one frame cell before the number (or gadget) and starts at column 6 or later.
+    // Draws the number; returns the title budget.
+    private int MinimizeTitleLayout(TDrawBuffer b, TWindow win, int width)
+    {
+        bool zoom = (win.flags & Views.wfZoom) != 0;
+        int slot = MinimizeSlotX();
+        int right = slot >= 0 ? slot : zoom ? width - 5 : width - 1;
+        int l = width - 10 - 6 - 3;
+        int limit = right - 2;
+        if (win.number != Views.wnNoNumber)
+        {
+            l -= 4;
+            string num = win.number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            int x = right - 1 - num.Length;
+            if (x >= 6)
+            {
+                for (int j = 0; j < num.Length; j++) b.putChar(x + j, num[j]);
+                limit = x - 2;
+            }
+        }
+        while (l > 0)
+        {
+            int i = (width - l) >> 1;
+            if (i - 1 >= 6 && i + l + 1 <= limit) break;
+            l--;
+        }
+        return l;
+    }
+
+    /// <summary>
+    /// The zone of a local cell, from the same predicates <see cref="HandleEvent"/> uses: the single source of frame
+    /// hit geometry for internal geometry queries. Where zones overlap on a very small frame the first of close, minimize,
+    /// zoom, title, grow wins; mouse handling still applies the window flags to each predicate separately.
+    /// </summary>
+    internal FrameZone ZoneAt(TPoint point)
+    {
+        if (point.x < 0 || point.x >= size.x || point.y < 0 || point.y >= size.y) return FrameZone.None;
+        if (InCloseZone(point)) return FrameZone.Close;
+        if (InMinimizeZone(point)) return FrameZone.Minimize;
+        if (InZoomZone(point)) return FrameZone.Zoom;
+        if (point.y == 0) return FrameZone.Title;
+        if (InGrowZone(point)) return FrameZone.GrowCorner;
+        return FrameZone.Border;
     }
     /// <inheritdoc />
     public override void SetState(ushort aState, bool enable)

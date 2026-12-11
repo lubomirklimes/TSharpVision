@@ -30,3 +30,4 @@ TSharpVision.Drivers.Console.Win32ConsoleDriver.Suspend() -> void
 TSharpVision.Drivers.Console.Win32ConsoleDriver.WaitForEvent(int timeoutMilliseconds, System.Threading.WaitHandle! wakeSignal) -> void
 TSharpVision.Drivers.Console.Win32ConsoleDriver.Win32ConsoleDriver() -> void
 TSharpVision.Drivers.Console.Win32ConsoleDriver.WriteBuf(int x, int y, int w, int h, System.Span<TSharpVision.TScreenChar> buf) -> void
+TSharpVision.Drivers.Console.Win32ConsoleDriver.TextCapabilities.get -> TSharpVision.Drivers.TextCapabilities

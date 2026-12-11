@@ -24,7 +24,7 @@ namespace TSharpVision.CodeEditor.Syntax;
 /// each line with the spans the cache already knows to be current; a line without them is drawn as correct
 /// plain text, and the lines up to the last visible one are requested from a
 /// <see cref="SyntaxClassificationWorker"/>. The worker classifies an immutable snapshot of those lines off
-/// the event-loop thread; the result comes back through <see cref="TView.Post"/> to the editor, where it is
+/// the event-loop thread; the result comes back through <see cref="TView.Post(ushort, IInfo?)"/> to the editor, where it is
 /// committed only if the document has not changed since the snapshot, and the view is redrawn.
 /// </para>
 /// <para>

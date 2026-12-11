@@ -48,6 +48,7 @@ The repository includes sample applications you can run from a clone with the .N
 | [TVEdit](samples/TSharpVision.Samples.TVEdit) | A standalone multi-window text editor built on `TEditorApp` (Windows Console driver) |
 | [TVTerm](samples/TSharpVision.Samples.TVTerm) | Terminal windows hosted on a T# Vision desktop, using the Terminal extension |
 | [TVIntl](samples/TSharpVision.Samples.TVIntl) | Localization with string resources, runtime language switching and explicit file encodings |
+| [AotDemo](samples/TSharpVision.Samples.AotDemo) | A Native AOT application: explicit driver registration, Unicode text, dialogs, compiled help and resources, and a headless self-check (`--smoke`) |
 
 ```shell
 dotnet run --project samples/TSharpVision.Samples.TVDemo
@@ -107,11 +108,11 @@ Use the **.NET 10 SDK** to build (`net10.0`) and a matching .NET 10 runtime to r
 | `TSharpVision.Terminal` | Terminal widget, emulator and byte-stream sessions, including ConPTY and POSIX PTY |
 | `TSharpVision.Graphics` | Optional pixel graphics views, shapes and decoded RGBA images; pixels need the SDL drivers (new in 1.2.0) |
 
-The command-line tools are .NET tool packages (new in 1.2.0): `TSharpVision.ResourceCompiler` (`svrc`, `.trc` to `.tvr`), `TSharpVision.HelpCompiler` (`svhc`, help text to `.hlp`) and `TSharpVision.ResourceTools` (`svres`, `.tvr` inspection). Install one with `dotnet tool install --global TSharpVision.ResourceCompiler --version 1.3.0`, or into a local tool manifest; see [Command-line tools](docs/tools.md).
+The command-line tools are .NET tool packages (new in 1.2.0): `TSharpVision.ResourceCompiler` (`svrc`, `.trc` to `.tvr`), `TSharpVision.HelpCompiler` (`svhc`, help text to `.hlp`) and `TSharpVision.ResourceTools` (`svres`, `.tvr` inspection). Install one with `dotnet tool install --global TSharpVision.ResourceCompiler --version 1.4.0`, or into a local tool manifest; see [Command-line tools](docs/tools.md).
 
 Install one driver package; it brings in `TSharpVision` transitively, including the public core APIs used in the Quick Start. A separate core reference is only needed for a core-only/headless application or when intentionally managing its version directly.
 
-Current version: **1.3.0**. All twelve packages (nine libraries and three .NET tools) share this version. Package metadata currently defaults to `1.3.0`. Package validation compares all nine library packages with the 1.2.0 compatibility baseline. See the [changelog](CHANGELOG.md) for changes in 1.3.0 and [Getting Started](docs/getting-started.md) for installation and local feeds.
+Current version: **1.4.0**. All twelve packages (nine libraries and three .NET tools) share this version. Package metadata defaults to `1.4.0`. Package validation compares all nine library packages with released 1.3.0. See the [changelog](CHANGELOG.md) for changes in 1.4.0 and [Getting Started](docs/getting-started.md) for installation and local feeds.
 
 ## Documentation
 

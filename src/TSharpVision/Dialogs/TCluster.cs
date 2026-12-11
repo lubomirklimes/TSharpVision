@@ -348,6 +348,11 @@ public class TCluster : TView
     /// <summary>Returns the local character-cell row for an option index.</summary>
     protected int Row(int item) => size.y == 0 ? 0 : item % size.y;
 
+    // Internal access to the cluster's own item geometry for internal geometry queries (one source with drawing and FindSel).
+    internal int ItemColumn(int item) => Column(item);
+    internal int ItemRow(int item) => Row(item);
+    internal int ItemAt(TPoint local) => FindSel(local);
+
     // ── Streaming ────────────────────────────────────────────────────────
     // Wire: TView base + WriteShort(value) + WriteInt(sel) + WritePointer(strings as TStringCollection).
     /// <summary>Stream registry descriptor and factory for restoring this concrete type.</summary>

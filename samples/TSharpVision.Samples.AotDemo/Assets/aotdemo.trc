@@ -1,0 +1,20 @@
+// aotdemo.trc
+// Resources of the AotDemo sample, compiled to aotdemo.tvr by svrc when the sample is built.
+
+resource strings "aotdemo.strings" {
+  AotDemo_About = "Native AOT with an explicit driver.";
+  AotDemo_ResourceTitle = "Resources loaded from aotdemo.tvr";
+}
+
+resource dialog "dialog.greeting" {
+  bounds (0, 0, 48, 13);
+  title "Greeting";
+  palette wpGrayDialog;
+
+  static "This dialog was loaded from aotdemo.tvr." bounds=(3, 2, 45, 3);
+  static "Name:" bounds=(3, 4, 9, 5);
+  input "" bounds=(10, 4, 44, 5) validator=filter("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ");
+  checkbox "Options" bounds=(3, 6, 44, 8) items=("Remember the name", "Show a greeting");
+  button "~O~K"     bounds=(9, 10, 21, 12) command=cmOK     default;
+  button "~C~ancel" bounds=(25, 10, 37, 12) command=cmCancel;
+}

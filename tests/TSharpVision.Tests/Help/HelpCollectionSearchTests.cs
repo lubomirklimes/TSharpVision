@@ -252,6 +252,41 @@ public sealed class HelpCollectionSearchTests : IDisposable
     }
 
     [Fact]
+    public void DamagedTopicOpensAsNoHelpAndTheViewerKeepsNavigating()
+    {
+        // A valid header over a damaged topic body used to throw from GetTopic (and so from the viewer).
+        // Every offset inside the topic is damaged in turn, so the type prefix and the body fields are all covered.
+        string path = BuildV2("broken.hlp", new Topic(2, "Good\nreadable topic"), new Topic(3, "Bad\nreadable but damaged"));
+        long position, next;
+        using (var probe = new THelpCollection())
+        {
+            var file = probe.Open(path);
+            position = file.index.Position(3);
+            next = file.indexPos;
+        }
+        byte[] original = File.ReadAllBytes(path);
+        using var driver = new DriverScope();
+        string noHelp = THelpCollection.PlainText(new THelpTopic());
+        for (long k = position; k < next; k++)
+        {
+            byte[] bytes = (byte[])original.Clone();
+            for (long b = k; b < Math.Min(k + 4, next); b++)
+                bytes[b] = 0xFF;
+            string damaged = Path.Combine(_tmp.Path, "broken-" + k + ".hlp");
+            File.WriteAllBytes(damaged, bytes);
+            using var help = new THelpCollection();
+            help.Open(damaged);
+            noHelp = THelpCollection.PlainText(help.Files[0].InvalidTopic());
+            _ = help.GetTopic(3);
+            var viewer = new THelpViewer(new TRect(0, 0, 50, 10), null, null, help, 3);
+            viewer.NavigateTo(2);
+            Assert.Contains("readable topic", THelpCollection.PlainText(viewer.topic));
+            viewer.GoBack();
+        }
+        Assert.Contains("No help", noHelp);
+    }
+
+    [Fact]
     public void RemoveAndDisposeReleaseTheFiles()
     {
         string a = BuildV2("a.hlp", new Topic(2, "A\nalpha"));

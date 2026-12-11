@@ -229,6 +229,21 @@ public sealed class DefaultEnglishStringProvider : ITSharpVisionStringLookupProv
         ["Table_Loading"]       = "Loading…",
         ["Table_NoColumns"]     = "<no columns>",
         ["Table_RowUnavailable"] = "! row not supplied",
+
+        // Window List (TWindowListDialog)
+        ["WinList_Title"]           = "Window List",
+        ["WinList_Label_Windows"]   = "~W~indows (front to back):",
+        ["WinList_Btn_SwitchTo"]    = "~S~witch to",
+        ["WinList_Btn_Minimize"]    = "~M~inimize",
+        ["WinList_Empty"]           = "No windows are open.",
+        ["WinList_State_Normal"]    = "Normal",
+        ["WinList_State_Zoomed"]    = "Zoomed",
+        ["WinList_State_Minimized"] = "Minimized",
+        ["WinList_Untitled"]        = "(untitled)",
+        ["WinList_Item"]            = "{0} - {1}",
+        ["WinList_Duplicate"]       = "{0} ({1})",
+        ["WinList_Err_Closed"]      = "The window is no longer open.",
+        ["WinList_Err_CannotMinimize"] = "\"{0}\" cannot be minimized.",
     };
 
     /// <inheritdoc/>

@@ -215,7 +215,7 @@ public sealed class DisplayPresetMenuTests
     {
         var commands = Leaves(app.MenuBar!.Menu!).Select(i => i.Command).ToArray();
         Assert.DoesNotContain(commands, c => c >= 360 && c < 380);
-        Assert.Equal(58, commands.Length); // includes Help > Search, STYX graphics, Graphics gallery and Live chart, File > Open in code editor / Save / Save as
+        Assert.Equal(61, commands.Length); // 1.4: Async file scan, Window > Minimize and Window list; includes Help > Search, STYX graphics, Graphics gallery and Live chart, File > Open in code editor / Save / Save as
     }
 
     private static IEnumerable<TMenuItem> Leaves(TMenu menu) =>

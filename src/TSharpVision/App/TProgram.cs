@@ -474,6 +474,36 @@ public class TProgram : TGroup
     /// <summary>Application hook for reporting allocation failure; the default takes no action.</summary>
     public virtual void OutOfMemory() { /* empty by design */ }
 
+    /// <summary>
+    /// Reports a failure of asynchronous UI work of this program: an exception thrown by a
+    /// <see cref="TView.Post(Action)"/> callback, or an operation started with <see cref="TView.RunAsync"/> that
+    /// ended with an exception other than its own cancellation. Called on the UI thread, on a later pass of the
+    /// event loop than the failure, once per failure.
+    /// </summary>
+    /// <param name="source">The view the work belonged to. It may have been closed since.</param>
+    /// <param name="exception">The failure.</param>
+    /// <remarks>
+    /// The default shows the message in an error box while this program's event loop runs, and otherwise writes the
+    /// exception to <see cref="System.Diagnostics.Trace"/>. Override it to log, retry or show something else. An
+    /// exception thrown from an override leaves the event loop like an exception thrown from
+    /// <see cref="TView.HandleEvent"/>. <see cref="TView.InvokeAsync"/> failures are not reported here: they belong
+    /// to the task it returns.
+    /// </remarks>
+    public virtual void HandleAsyncFailure(TView source, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(exception);
+        if (!_shutDown && endState == 0 && TGroup.EventLoopDepth != 0 && DeskTop != null)
+        {
+            string text = string.IsNullOrWhiteSpace(exception.Message) ? exception.GetType().Name : exception.Message;
+            MsgBox.MessageBox(DeskTop, text, (ushort)(MsgBox.mfError | MsgBox.mfOKButton));
+        }
+        else
+        {
+            TAsyncFailures.Trace(source, exception);
+        }
+    }
+
     /// <inheritdoc />
     /// <inheritdoc />
     /// <remarks>A program that has shut down has no loop left to read the event, so the post is dropped rather than
@@ -707,6 +737,10 @@ public class TProgram : TGroup
         MenuBar = null;
         DeskTop = null;
         base.ShutDown();
+
+        // Operations started by RunAsync in this program end now: their tokens were canceled as their views shut
+        // down above, and nothing of them runs after this point.
+        TAsyncOperation.AbandonFor(this);
 
         // After base.ShutDown every view of this program is detached, so its pending posts
         // are the undeliverable ones. Dropping them releases the view tree without touching

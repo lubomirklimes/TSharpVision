@@ -14,6 +14,8 @@
        application decodes files and passes RGBA8888 PixelImage instances. -->
   <PropertyGroup>
     <PackageId>TSharpVision.Graphics</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean; drawn under Native AOT on win-x64 (RootCheck). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Optional pixel graphics views for TSharpVision: GView/GWindow display lists, shapes and decoded RGBA images (GImage), drawn by drivers that implement IPixelGraphicsDriver (TSharpVision.Drivers.SDL); text drivers show a fallback. No image codecs.</Description>
     <PackageTags>tsharpvision;tui;graphics;pixel;image;sdl3</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

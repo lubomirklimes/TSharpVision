@@ -44,6 +44,14 @@ public class THelpTopic : TStreamable
     private int _lastLine;
     private TParagraph? _lastParagraph;
 
+    // Reused by the walks that only measure, so that drawing a static topic allocates nothing.
+    private char[]? _scratch;
+
+    // The start of the line that held the last link GetCrossRef found. Links ascend, so drawing n links walks the topic
+    // once. It is dropped by SetWidth, which every draw calls, and by an added paragraph.
+    private TParagraph? _refParagraph;
+    private int _refParaOffset, _refCurOffset, _refLine;
+
     // Used by `getLine` to skip the line-wrapping CRLF that upstream
     // injects via fixed 256-byte stack buffers; we mirror the limit.
     private const int LineBufLen = 256;
@@ -78,6 +86,7 @@ public class THelpTopic : TStreamable
     /// <summary>Appends the supplied paragraph to the topic and clears its next link.</summary>
     public void AddParagraph(TParagraph p)
     {
+        _refParagraph = null;
         if (paragraphs == null)
         {
             paragraphs = p;
@@ -100,10 +109,23 @@ public class THelpTopic : TStreamable
             ?? throw new InvalidOperationException("The requested help cross-reference is not initialized.");
         int offset = c.offset;
         var p = paragraphs;
-        while (p != null && paraOffset + curOffset < offset)
+        if (_refParagraph != null && offset >= _refParaOffset + _refCurOffset)
         {
-            var lbuf = new char[LineBufLen];
+            p = _refParagraph;
+            paraOffset = _refParaOffset;
+            curOffset = _refCurOffset;
+            line = _refLine;
+        }
+        char[] lbuf = _scratch ??= new char[LineBufLen];
+        // Up to and including the line that starts at the offset: a link may be a line's first text. The offsets are
+        // zero-based (svhc, TCrossRef), so stopping before that line put such a link on the line before.
+        while (p != null && paraOffset + curOffset <= offset)
+        {
             oldOffset = paraOffset + curOffset;
+            _refParagraph = p;
+            _refParaOffset = paraOffset;
+            _refCurOffset = curOffset;
+            _refLine = line;
             WrapText(p.chars, p.size, ref curOffset, p.wrap, lbuf);
             line++;
             if (curOffset >= p.size)
@@ -188,8 +210,7 @@ public class THelpTopic : TStreamable
             while (offset < p.size)
             {
                 lines++;
-                var lbuf = new char[LineBufLen];
-                WrapText(p.chars, p.size, ref offset, p.wrap, lbuf);
+                WrapText(p.chars, p.size, ref offset, p.wrap, _scratch ??= new char[LineBufLen]);
             }
             p = p.next;
         }
@@ -218,7 +239,13 @@ public class THelpTopic : TStreamable
     }
 
     /// <summary>Sets the wrapping width in UTF-16 code units; nonpositive values disable width-based wrapping.</summary>
-    public void SetWidth(int aWidth) => _width = aWidth;
+    public void SetWidth(int aWidth)
+    {
+        // Positions inside lines of another width are no places to go on from.
+        if (aWidth != _width) _lastLine = int.MaxValue;
+        _refParagraph = null;
+        _width = aWidth;
+    }
 
     // Returns the number of chars consumed; writes the line into lineBuf
     // (NUL-terminated within Length, with any trailing newline stripped).
@@ -349,18 +376,25 @@ public class THelpTopic : TStreamable
         ReadCrossRefs(s);
         _width = 0;
         _lastLine = int.MaxValue;
+        _refParagraph = null;
         return this;
     }
 
     private void ReadParagraphs(Ipstream s)
     {
         int i = (int)s.ReadInt();
+        // Each paragraph needs at least its size and wrap fields: a damaged count fails here instead of reading on
+        // past the end of the file for minutes.
+        if (i < 0 || i > Remaining(s) / 6)
+            throw new InvalidDataException("The help topic's paragraph count does not fit the file.");
         TParagraph? head = null;
         TParagraph? tail = null;
         while (i > 0)
         {
             ushort sz = s.ReadShort();
             int wrapInt = (int)s.ReadInt();
+            if ((s.HelpFormatVersion == FormatV1Latin1 ? sz : sz * 2L) > Remaining(s))
+                throw new InvalidDataException("A help paragraph does not fit the file.");
             var p = new TParagraph
             {
                 size = sz,
@@ -394,6 +428,9 @@ public class THelpTopic : TStreamable
     private void ReadCrossRefs(Ipstream s)
     {
         numRefs = (int)s.ReadInt();
+        // Each cross-reference takes nine bytes.
+        if (numRefs < 0 || numRefs > Remaining(s) / 9)
+            throw new InvalidDataException("The help topic's cross-reference count does not fit the file.");
         crossRefs = new TCrossRef[numRefs];
         for (int i = 0; i < numRefs; i++)
         {
@@ -405,6 +442,9 @@ public class THelpTopic : TStreamable
             };
         }
     }
+
+    private static long Remaining(Ipstream s)
+        => s.Buffer.CanSeek ? s.Buffer.Length - s.Buffer.Position : long.MaxValue;
 
     private void WriteParagraphs(Opstream s)
     {

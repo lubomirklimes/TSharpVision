@@ -63,9 +63,18 @@ public class TButton : TView
     // shadows[2] — fill char for the bottom shadow row
     private static readonly char[] Shadows = { '\u2584', '\u2588', '\u2580' };
 
+    /// <summary>
+    /// The <c>down</c> argument of the last <see cref="DrawState"/> call: whether the cells this button last wrote show it
+    /// pressed. Every pressed or released appearance goes through <see cref="DrawState"/> (the mouse-tracking loop in
+    /// <see cref="HandleEvent"/> and <see cref="Draw"/>), so this is the pressed state as drawn, also while a buffered owner
+    /// shows cached cells. Internal geometry queries read it; it is not streamed and changes nothing that is drawn.
+    /// </summary>
+    internal bool DrawnPressed { get; private set; }
+
     /// <summary>Draws the button in its pressed or released appearance using its current enabled and default states.</summary>
     public void DrawState(bool down)
     {
+        DrawnPressed = down;
         ushort cButton, cShadow;
         char ch = ' ';
         int i;
@@ -133,10 +142,7 @@ public class TButton : TView
     public override void HandleEvent(ref TEvent @event)
     {
         TPoint mouse;
-        TRect clickRect = GetExtent();
-        clickRect.a.x++;
-        clickRect.b.x--;
-        clickRect.b.y--;
+        TRect clickRect = PressRect();
         char c = CellText.Hotkey(Title);
         bool down = false;
 
@@ -269,6 +275,19 @@ public class TButton : TView
             e.message.infoPtr = this as IInfo;
             PutEvent(ref e);
         }
+    }
+
+    /// <summary>
+    /// The local cells where a mouse press starts: the extent without the left column, the right shadow column and the
+    /// bottom shadow row. <see cref="HandleEvent"/> and internal geometry queries both use it.
+    /// </summary>
+    internal TRect PressRect()
+    {
+        TRect r = GetExtent();
+        r.a.x++;
+        r.b.x--;
+        r.b.y--;
+        return r;
     }
 
     private TRect GetActiveRect()

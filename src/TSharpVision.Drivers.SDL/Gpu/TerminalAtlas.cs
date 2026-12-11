@@ -169,14 +169,14 @@ internal sealed class TerminalAtlas : IDisposable
     /// </summary>
     internal int FullMisses { get; private set; }
 
-    /// <summary>Times every slot was evicted to make room (TV13m). Diagnostics.</summary>
+    /// <summary>Times every slot was evicted to make room. Diagnostics.</summary>
     internal int Evictions { get; private set; }
 
     /// <summary>Glyphs a frame could not draw even after an eviction (more distinct glyphs than slots). Diagnostics.</summary>
     internal int DroppedGlyphs { get; set; }
 
     /// <summary>
-    /// Evicts every slot (TV13m; replaces the former silent drop on overflow). The CPU copy is cleared, so a key whose
+    /// Evicts every slot (replaces the former silent drop on overflow). The CPU copy is cleared, so a key whose
     /// glyph source returns null cannot show a stale glyph, and the whole atlas is uploaded again.
     /// </summary>
     internal void Reset()

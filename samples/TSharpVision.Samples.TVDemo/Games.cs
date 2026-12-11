@@ -15,7 +15,7 @@ public partial class TVDemoApp
 
         var win = new TTetrisWindow(r);
         if (ValidView(win) != null)
-            DeskTop.Insert(win);
+            DeskTop.Insert(DemoWindows.AllowMinimize(win));
     }
 }
 

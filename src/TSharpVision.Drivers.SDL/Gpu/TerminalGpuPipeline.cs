@@ -9,7 +9,7 @@ namespace TSharpVision.Drivers.SDL.Gpu;
 //   Pass 1 (background): one opaque quad per cell, vertex color = bg VGA color.
 //   Pass 2 (glyph):      one blended quad per non-space cell, UV into R8 atlas,
 //                         vertex color = fg VGA color; GPU blends via alpha.
-//   Cluster pass (TV13m, when the glyph source is an IGpuClusterSource): one blended quad per lead cell spanning
+//   Cluster pass (when the glyph source is an IGpuClusterSource): one blended quad per lead cell spanning
 //                         its trail cells, UV into the RGBA8 ClusterAtlas; vertex colour = fg for monochrome
 //                         clusters (tint), white for colour clusters (intrinsic RGBA). Drawn after the glyph pass;
 //                         recorded only for a frame with at least one cluster. Lead cells then get no glyph-pass quad.
@@ -99,7 +99,7 @@ internal sealed unsafe partial class TerminalGpuPipeline : IDisposable
     // Cached so the per-frame vertex build allocates no delegate per glyph.
     private readonly Func<GpuGlyphKey, byte[]?> _getAlpha;
 
-    // ── Cluster pass (TV13m) ───────────────────────────────────────────────
+    // ── Cluster pass ───────────────────────────────────────────────────────
     // Created with the pipeline when the glyph source can rasterise clusters; when that fails, lead cells keep the
     // glyph-pass fallback character (reason logged once, ClusterPassUnavailableReason).
     private readonly IGpuClusterSource? _clusterSource;
@@ -1032,7 +1032,7 @@ internal sealed unsafe partial class TerminalGpuPipeline : IDisposable
     /// <summary>
     /// The vertex build of a frame drawn with the cluster pass: as the overload above, but with
     /// <paramref name="skipLeads"/> lead cells get no glyph quad (<see cref="BuildClusterVertices"/> draws them across
-    /// their cells). TV13m.
+    /// their cells).
     /// </summary>
     internal static void BuildVertices(
         BgVertex*       bgPtr,
@@ -1202,7 +1202,7 @@ internal sealed unsafe partial class TerminalGpuPipeline : IDisposable
         }
     }
 
-    // ─── Cluster vertex build (TV13m) ────────────────────────────────────────
+    // ─── Cluster vertex build ────────────────────────────────────────────────
 
     /// <summary>
     /// One quad per lead cell, spanning the lead and the trail cells that really follow it (at most its

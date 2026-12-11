@@ -95,7 +95,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         | KeyboardCapabilities.DistinctNumericKeypad | KeyboardCapabilities.StandaloneMetaTransitions;
 
     /// <summary>
-    /// Lead cells are drawn as whole grapheme clusters across their cells (TV13m), so <see cref="TextCapabilities.WideCells"/>
+    /// Lead cells are drawn as whole grapheme clusters across their cells, so <see cref="TextCapabilities.WideCells"/>
     /// and <see cref="TextCapabilities.ClusterText"/> always; <see cref="TextCapabilities.ColorGlyphs"/> once the renderer
     /// has loaded a colour emoji font that rasterises in colour on this machine.
     /// </summary>
@@ -122,12 +122,12 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     });
 
     /// <summary>
-    /// Test seam (TV13s): makes startup fail right after <c>SDL_Init</c>. Process-wide, read when an instance is
+    /// Test seam: makes startup fail right after <c>SDL_Init</c>. Process-wide, read when an instance is
     /// constructed; false in normal use.
     /// </summary>
     internal static bool FailStartupForAllInstancesForTesting { get; set; }
 
-    /// <summary>Test seam (TV13s): makes this instance's startup fail right after <c>SDL_Init</c>.</summary>
+    /// <summary>Test seam: makes this instance's startup fail right after <c>SDL_Init</c>.</summary>
     internal bool FailStartupForTesting { get; set; } = FailStartupForAllInstancesForTesting;
 
     // Injectable first native operation for headless failure regression tests.

@@ -30,8 +30,9 @@ public sealed class TVDemoMenuNavigationTests
         using var scope = new DemoTestScope();
         var menu = scope.App.MenuBar!.Menu!;
         var leaves = Walk(menu).ToArray();
-        Assert.Equal(58, leaves.Length); // Existing actions plus Character Map, the three framework palette modes, Help > Search, STYX graphics, Graphics gallery and Live chart, File > Open in code editor / Save / Save as
-        Assert.Equal(58, leaves.Select(x => x.Item.Command).Distinct().Count());
+        Assert.Equal(61, leaves.Length); // 1.4: Demo > Controls > Async file scan, Window > Minimize and Window list. Existing actions plus Character Map, the three framework palette modes, Help > Search, STYX graphics, Graphics gallery and Live chart, File > Open in code editor / Save / Save as
+        Assert.Equal(61, leaves.Select(x => x.Item.Command).Distinct().Count());
+        Assert.Equal("Demo > Controls > Async file scan...", leaves.Single(x => x.Item.Command == ShowcaseCmd.AsyncScan).Path);
         Assert.EndsWith(" > STYX graphics", leaves.Single(x => x.Item.Command == ShowcaseCmd.Styx).Path);
         Assert.Equal($"{TSharpVisionGlyphs.SystemMenu} > Graphics gallery", leaves.Single(x => x.Item.Command == ShowcaseCmd.GraphicsGallery).Path);
         Assert.Equal($"{TSharpVisionGlyphs.SystemMenu} > Live chart", leaves.Single(x => x.Item.Command == ShowcaseCmd.LiveChart).Path);

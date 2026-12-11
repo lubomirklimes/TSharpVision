@@ -127,7 +127,7 @@ public class TEventQueue : IDisposable
 
     /// <summary>
     /// Queues <paramref name="command"/> for delivery to <paramref name="target"/>.
-    /// Safe to call from any thread. Use <see cref="TView.Post"/> rather than this directly.
+    /// Safe to call from any thread. Use <see cref="TView.Post(ushort, IInfo?)"/> rather than this directly.
     /// </summary>
     internal static void Post(TView target, ushort command, IInfo? info)
     {
@@ -141,6 +141,49 @@ public class TEventQueue : IDisposable
     }
 
     /// <summary>
+    /// Queues UI-thread work for <paramref name="target"/>. Safe to call from any thread.
+    /// Refused, returning <c>false</c>, when the target has been shut down (unless the work runs without a target)
+    /// or the work is already obsolete. The check and the enqueue share the queue lock with
+    /// <see cref="CloseAsyncTarget"/>, so work is either refused or queued before the target's shutdown drops it.
+    /// </summary>
+    internal static bool PostWork(TView target, TPostedWork work)
+    {
+        lock (_postLock)
+        {
+            if (work.IsObsolete || (!work.RunsWithoutTarget && target.IsAsyncClosed))
+                return false;
+            _posts.Enqueue(new TPostedEvent(target, work));
+            Wake();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Marks <paramref name="view"/> as shut down for asynchronous work and returns its lifetime source, if one was
+    /// created, so the caller can cancel it outside the lock.
+    /// </summary>
+    internal static CancellationTokenSource? CloseAsyncTarget(TView view)
+    {
+        lock (_postLock)
+            return view.ExchangeAsyncLifetime(TView.ClosedAsyncLifetime);
+    }
+
+    /// <summary>The asynchronous lifetime of <paramref name="view"/>, created on first use.</summary>
+    internal static CancellationToken GetAsyncLifetime(TView view)
+    {
+        lock (_postLock)
+            return view.GetOrCreateAsyncLifetime().Token;
+    }
+
+    // Work dropped while the lock was held is completed (canceled) only after it is released: dropping can complete
+    // tasks and cancel tokens, and token callbacks are application code.
+    private static void DropAll(List<TPostedWork>? dropped)
+    {
+        if (dropped == null) return;
+        foreach (TPostedWork work in dropped) work.Drop();
+    }
+
+    /// <summary>
     /// Drops the pending posts whose target has left the view tree, releasing those
     /// references, and leaves every still-deliverable post alone.
     ///
@@ -151,16 +194,23 @@ public class TEventQueue : IDisposable
     /// </summary>
     internal static void DropUndeliverablePosts()
     {
+        List<TPostedWork>? dropped = null;
         lock (_postLock)
         {
             int count = _posts.Count;
             for (int i = 0; i < count; i++)
             {
                 TPostedEvent post = _posts.Dequeue();
-                if (post.Target.CanReceivePostedEvents)
+                bool keep = post.Work is not { } work
+                    ? post.Target.CanReceivePostedEvents
+                    : !work.IsObsolete && (work.RunsWithoutTarget || post.Target.CanReceivePostedEvents);
+                if (keep)
                     _posts.Enqueue(post);
+                else if (post.Work != null)
+                    (dropped ??= new()).Add(post.Work);
             }
         }
+        DropAll(dropped);
     }
 
     /// <summary>
@@ -169,12 +219,18 @@ public class TEventQueue : IDisposable
     /// reset rather than per-application cleanup. Shutdown uses
     /// <see cref="DropUndeliverablePosts"/> instead.
     /// </summary>
+    /// <remarks>Pending <see cref="TView.InvokeAsync"/> tasks are canceled and pending <see cref="TView.RunAsync"/>
+    /// operations are abandoned, so nothing waits on a post that will never be delivered.</remarks>
     public static void ClearPosted()
     {
+        List<TPostedWork>? dropped = null;
         lock (_postLock)
         {
+            foreach (TPostedEvent post in _posts)
+                if (post.Work != null) (dropped ??= new()).Add(post.Work);
             _posts.Clear();
         }
+        DropAll(dropped);
     }
 
     /// <summary>
@@ -208,6 +264,15 @@ public class TEventQueue : IDisposable
 
         // Dispatch outside the lock: the handler may post again, or open a modal view whose
         // nested loop re-enters this method.
+        if (post.Work is { } work)
+        {
+            if (work.IsObsolete || (!work.RunsWithoutTarget && !post.Target.CanReceivePostedEvents))
+                work.Drop();       // canceled, abandoned, or its target is gone
+            else
+                work.Run(post.Target);
+            return true;
+        }
+
         if (!post.Target.CanReceivePostedEvents)
             return true;           // target is gone — taken off the queue and dropped
 

@@ -44,7 +44,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     // Font glyph → cell mask, shared placement with SDLRenderer.
     private SdlCellGlyphRasterizer? _cellGlyphs;
 
-    // Grapheme clusters (lead cells): one primary font per cluster, shared with SDLRenderer (TV13m).
+    // Grapheme clusters (lead cells): one primary font per cluster, shared with SDLRenderer.
     private SdlClusterRasterizer? _clusters;
     private volatile bool _colorGlyphs;
 
@@ -324,7 +324,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         TryCreateGpuPipeline();
     }
 
-    /// <summary>Test seam (TV13s): fail startup at this stage; None in normal use.</summary>
+    /// <summary>Test seam: fail startup at this stage; None in normal use.</summary>
     internal SdlGpuStartupFault StartupFaultForTesting { get; init; }
 
     // No device or swapchain: a reason to fall back to the SDL renderer, unless the user forced a GPU backend.

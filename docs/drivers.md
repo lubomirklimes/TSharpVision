@@ -2,7 +2,9 @@
 
 Drivers render the core cell grid and translate host input. Select `TSHARPVISION_DRIVER` before runtime startup, or configure `[driver] name`; both accept the same names. The portable aliases `sdl` (`SDLGpuDriver`) and `console` or `terminal` (the native text driver: `Win32ConsoleDriver` on Windows, `AnsiTerminalDriver` on Linux and macOS) work on every OS, and an exact driver name selects exactly that driver. The environment takes precedence; otherwise the highest-priority installed driver for the OS is selected, preferring `SDLGpuDriver`, then `SDLDriver`, then the native text driver. An unavailable name prints a warning and falls back to the default, possibly `NullDriver`. At startup, an automatically selected `SDLGpuDriver` (or the `sdl` alias) that cannot create a GPU device or claim its window is replaced by `SDLDriver` once; see [SDL](#sdl). See [Environment variables](environment-variables.md#tsharpvision_driver) for the full table.
 
-The runtime reads the user's `.tsvision.cfg`, then overlays `<AssemblyName>.cfg` beside the executable. Driver discovery expects ordinary assembly files in the application output.
+The runtime reads the user's `.tsvision.cfg`, then overlays `<AssemblyName>.cfg` beside the executable; the working directory is never searched. An application that calls `TSharpVisionRuntime.UseConfiguration` reads neither file (see [Configuration from code only](#configuration-from-code-only)). Driver discovery expects ordinary assembly files in the application output.
+
+An application can instead name its driver in code with `TSharpVisionRuntime.UseDriver(() => new Win32ConsoleDriver())`, optionally with a fallback (`UseDriver(() => new SDLGpuDriver(), fallback: () => new SDLDriver())`). The framework then starts that driver when the application starts, without discovery, `TSHARPVISION_DRIVER` or `[driver] name`; Native AOT and trimmed applications must do this. See [Platform support](platform-support.md#native-aot).
 
 | Driver | Host/output | Input limits |
 |---|---|---|
@@ -145,7 +147,28 @@ ScreenDriverFactory.Configuration = new TSharpVisionConfiguration
 };
 ```
 
-A configuration assigned in code is used as-is; it replaces the loaded one and is not merged with the .cfg files. `TSharpVisionRuntime.Run` loads the .cfg files itself, so an application that sets the configuration in code calls `StreamableRegistration.RegisterAll()` and `Configure`, then runs its application directly with `AppLifecycleGuard.Run`.
+A configuration assigned in code is used as-is; it replaces the loaded one and is not merged with the .cfg files.
+
+### Configuration from code only
+
+`TSharpVisionRuntime.UseConfiguration(configuration)` makes `Configure` and `Run` apply that configuration and never look for, open or parse a TSharpVision `.cfg` file. A `.cfg` file beside the executable or in the working directory then has no effect. Together with `UseDriver` the application's configuration and driver are fixed in code:
+
+```csharp
+using TSharpVision;
+using TSharpVision.Config;
+using TSharpVision.Drivers.Console;
+
+TSharpVisionRuntime.UseConfiguration(new TSharpVisionConfiguration
+{
+    Localization = new LocalizationConfiguration { Language = "cs" },   // omit for English
+});
+TSharpVisionRuntime.UseDriver(() => new Win32ConsoleDriver());
+return TSharpVisionRuntime.Run(() => new TApplication(), "My application");
+```
+
+`new TSharpVisionConfiguration()` gives the defaults: English, the title passed to `Run` or `Configure` (else the entry assembly name), automatic driver selection unless `UseDriver` names one, and default fonts. Driver sections such as `[sdl]` go in `RawSections`. Call `UseConfiguration` once at startup; it holds for the rest of the process, and a later call replaces the configuration applied by the next `Configure` or `Run`.
+
+This removes TSharpVision's own configuration files as an input; it does not isolate the process from its environment. A driver named with `UseDriver` ignores `TSHARPVISION_DRIVER`, `[driver] name` and the driver decorator. Under discovery `TSHARPVISION_DRIVER` still selects the driver, and drivers still read their documented diagnostic variables (see [Environment variables](environment-variables.md)).
 
 ## Headless
 

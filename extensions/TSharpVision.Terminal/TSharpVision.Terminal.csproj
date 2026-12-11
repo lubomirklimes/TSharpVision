@@ -12,6 +12,7 @@
        ITerminalSession; the emulator never sees a transport type. -->
   <PropertyGroup>
     <PackageId>TSharpVision.Terminal</PackageId>
+    <!-- Trim and AOT analysis is on (Directory.Build.props) and reports nothing, but the pseudo-console and child-process paths have not been run under Native AOT, so compatibility is not declared. -->
     <Description>xterm-compatible terminal emulator and TTerminal view for TSharpVision, with ConPTY, POSIX PTY and pipe sessions.</Description>
     <PackageTags>tsharpvision;tui;terminal;terminal-emulator;vt100;xterm;pty;conpty;posix</PackageTags>
   </PropertyGroup>

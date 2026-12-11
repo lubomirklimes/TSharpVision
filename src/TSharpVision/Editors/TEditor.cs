@@ -290,7 +290,7 @@ public class TEditor : TView
     // how far it is known to contain no LF, and its end once seen. The text is read in chunks copied from the buffer
     // (the gap is skipped, never moved), and a chunk grows only while a single cluster fills it.
     //
-    // Visual columns (TV13o): every checkpoint also holds the column at which it lies and the number of tabs before
+    // Visual columns: every checkpoint also holds the column at which it lies and the number of tabs before
     // it, so offset -> column, column -> offset, caret columns and the visible window of a line are found by walking
     // from the nearest checkpoint, never from the line start. Widths come from TextLayout with LayoutOptions (default
     // profile, tabSize stops, zero-width clusters one column so the caret can stop on them); under the legacy switch
@@ -2011,6 +2011,34 @@ public class TEditor : TView
             finally { walker.Dispose(); }
         }
         if (x < end) Blank(cells, x - first, (int)(end - x), normal);
+    }
+
+    /// <summary>
+    /// Reports the runs of cells (view row, column, width) that <see cref="Draw"/> gives the selected
+    /// attribute, by formatting the visible lines with two marker attributes. Writes no cell and no editor state.
+    /// </summary>
+    internal void VisitDrawnSelection<T>(T state, Action<T, int, int, int> visit)
+    {
+        if (selStart >= selEnd || size.x <= 0 || size.y <= 0) return;
+        const ushort Normal = 0, Selected = 1;
+        int width = size.x;
+        Span<TScreenChar> row = width <= MaxStackRowCells ? stackalloc TScreenChar[width] : new TScreenChar[width];
+        uint line = drawLine == delta.y ? drawPtr : LineMove(drawPtr, delta.y - drawLine);
+        for (int y = 0; y < size.y && line < selEnd && line < bufLen; y++)
+        {
+            uint next = NextLine(line);
+            if (next > selStart)
+            {
+                FormatLine(row, line, delta.x, Normal, Selected, default);
+                for (int x = 0; x < width; x++)
+                {
+                    int start = x;
+                    while (x < width && (byte)row[x].Attr == Selected) x++;
+                    if (x > start) visit(state, y, start, x - start);
+                }
+            }
+            line = next;
+        }
     }
 
     private static void Blank(Span<TScreenChar> cells, int from, int count, TColorAttr attr)

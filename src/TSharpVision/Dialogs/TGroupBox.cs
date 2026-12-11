@@ -131,9 +131,21 @@ public class TGroupBox : TGroup
 
     private void DrawTitle(TDrawBuffer row, ushort color)
     {
+        if (!TryGetTitleBlock(out int start, out int block, out int length, out int cells)) return;
+        row.moveChar(start, ' ', color, block);
+        row.moveBuf(start + 1, Title.AsSpan(0, length), color, cells);
+    }
+
+    /// <summary>
+    /// The title block <see cref="Draw"/> writes into the top border (local column <paramref name="start"/>, <paramref name="block"/>
+    /// cells: a space, the first <paramref name="length"/> UTF-16 units of <see cref="Title"/> in <paramref name="cells"/>
+    /// cells, a space); false when no title is drawn. The one layout function of the drawing and the internal geometry queries.
+    /// </summary>
+    internal bool TryGetTitleBlock(out int start, out int block, out int length, out int cells)
+    {
+        start = block = length = cells = 0;
         int budget = size.x - 4; // two corners and one space on either side
-        if (budget <= 0 || Title.Length == 0) return;
-        int length, cells;
+        if (budget <= 0 || Title.Length == 0) return false;
         if (CellText.Legacy)
         {
             length = Math.Min(budget, Title.Length);
@@ -142,16 +154,15 @@ public class TGroupBox : TGroup
         }
         else
             length = CellText.Fit(Title, budget, out cells);
-        if (length == 0) return;
-        int block = cells + 2;
-        int start = TitleAlignment switch
+        if (length == 0) return false;
+        block = cells + 2;
+        start = TitleAlignment switch
         {
             TGroupBoxTitleAlignment.Center => (size.x - block) / 2,
             TGroupBoxTitleAlignment.Right => size.x - block - 1,
             _ => 1
         };
-        row.moveChar(start, ' ', color, block);
-        row.moveBuf(start + 1, Title.AsSpan(0, length), color, cells);
+        return true;
     }
 
     /// <inheritdoc />
@@ -340,7 +351,8 @@ public class TGroupBox : TGroup
 
     // An ordinary bottommost decoration restores uncovered cells on child Hide,
     // Remove and Move, which redraw underlying siblings without calling group.Draw.
-    private sealed class Background : TView
+    // Internal (not private) only so internal geometry queries can recognise it; nothing else uses it.
+    internal sealed class Background : TView
     {
         internal Background(TRect bounds) : base(bounds)
             => growMode = Views.gfGrowHiX | Views.gfGrowHiY;

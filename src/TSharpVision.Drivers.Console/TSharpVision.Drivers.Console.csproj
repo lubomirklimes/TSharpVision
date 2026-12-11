@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <PackageId>TSharpVision.Drivers.Console</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean; executed under Native AOT on win-x64 (AotDemo). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Windows console display and input driver for TSharpVision terminal UI applications.</Description>
     <PackageTags>tsharpvision;tui;console;windows;driver</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

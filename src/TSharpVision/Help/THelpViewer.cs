@@ -6,6 +6,10 @@ namespace TSharpVision;
 /// Scrollable topic viewer; Tab cycles links, Enter follows the selected link, Backspace goes back, Alt+I opens the
 /// index, Alt+S searches the help text, and Escape closes modal help.
 /// </summary>
+/// <remarks>
+/// In the index topic (<see cref="IndexContext"/>) typing selects the first link that starts with what was typed, and
+/// Up, Down, Page Up and Page Down move the selected link along. Going back restores the link and the scroll position.
+/// </remarks>
 public class THelpViewer : TScroller
 {
     /// <summary>Type identifier used to register and restore this object in a stream.</summary>
@@ -26,7 +30,9 @@ public class THelpViewer : TScroller
 
     // Back-navigation stack: each entry is the file and context that was shown.
     private int _currentRef;
-    private readonly System.Collections.Generic.Stack<(THelpFile File, int Context)> _backStack = new();
+    private readonly System.Collections.Generic.Stack<(THelpFile File, int Context, int Selected, int Top)> _backStack = new();
+    private readonly char[] _lineBuf = new char[256];
+    private HelpIndexNavigation? _index;
 
     // Set when the viewer shows a help collection: topics may come from any of its files, and files removed from it
     // are no longer read. Without it the viewer searches hFile alone through a private collection.
@@ -87,7 +93,7 @@ public class THelpViewer : TScroller
     {
         Span<TScreenChar> row = stackalloc TScreenChar[size.x > 0 ? size.x : 1];
         var b = new TDrawBuffer(row);
-        var lineBuf = new char[256];
+        char[] lineBuf = _lineBuf;
 
         ushort normal = GetColor(1);
         ushort keyword = GetColor(2);
@@ -141,6 +147,55 @@ public class THelpViewer : TScroller
         }
     }
 
+    /// <summary>One cross-reference run as <see cref="Draw"/> colours it (see <see cref="VisitDrawnLinks"/>).</summary>
+    internal delegate void DrawnLinkVisitor(int y, int x, int width, int number, bool selected);
+
+    /// <summary>
+    /// The keyword runs <see cref="Draw"/> recolours, found by the same walk over the topic's
+    /// cross-references — view-local row, first cell and cell count (clipped to the view), the one-based link number and
+    /// whether it is drawn in the selected-keyword colour. Reads only; draws nothing.
+    /// </summary>
+    internal void VisitDrawnLinks(DrawnLinkVisitor visit)
+    {
+        if (topic.GetNumCrossRefs() <= 0 || size.x <= 0) return;
+        char[] lineBuf = _lineBuf;
+        int keyCount = 0;
+        TPoint keyPoint = new TPoint(0, 0);
+        byte keyLength;
+        topic.SetWidth(size.x);
+        do
+        {
+            topic.GetCrossRef(keyCount, ref keyPoint, out keyLength, out _);
+            keyCount++;
+        } while (keyCount < topic.GetNumCrossRefs() && keyPoint.y <= delta.y);
+
+        for (int i = 1; i <= size.y; i++)
+        {
+            if (i + delta.y != keyPoint.y) continue;
+            topic.GetLine(i + delta.y, lineBuf);
+            int len = CharLen(lineBuf);
+            for (int k = 0; k < len; k++)
+                if (lineBuf[k] == '\xFF' || lineBuf[k] == '\u00A0') lineBuf[k] = ' ';
+            ReadOnlySpan<char> line = lineBuf.AsSpan(0, len);
+            while (i + delta.y == keyPoint.y)
+            {
+                CrossRefColumns(line, keyPoint.x, keyLength, out int from, out int to);
+                if (from < delta.x) from = delta.x;
+                int x = from - delta.x, width = Math.Min(to, delta.x + size.x) - from;
+                if (width > 0) visit(i - 1, x, width, keyCount, keyCount == selected);
+                if (keyCount < topic.GetNumCrossRefs())
+                {
+                    topic.GetCrossRef(keyCount, ref keyPoint, out keyLength, out _);
+                    keyCount++;
+                }
+                else
+                {
+                    keyPoint.y = 0;
+                }
+            }
+        }
+    }
+
     /// <summary>Scrolls a zero-based topic reference into view and returns its text position, length, and destination context.</summary>
     public void MakeSelectVisible(int sel, ref TPoint keyPoint,
         out byte keyLength, out int keyRef)
@@ -158,7 +213,7 @@ public class THelpViewer : TScroller
     /// <summary>Loads a context of the current file after saving the current context on the back-navigation stack.</summary>
     public void NavigateTo(int keyRef)
     {
-        _backStack.Push((hFile, _currentRef));
+        _backStack.Push((hFile, _currentRef, selected, delta.y));
         _currentRef = keyRef;
         SwitchToTopic(keyRef);
     }
@@ -172,7 +227,7 @@ public class THelpViewer : TScroller
     {
         ArgumentNullException.ThrowIfNull(file);
         if (!CanRead(file)) return false;
-        _backStack.Push((hFile, _currentRef));
+        _backStack.Push((hFile, _currentRef, selected, delta.y));
         hFile = file;
         _currentRef = context;
         SwitchToTopic(context);
@@ -180,18 +235,21 @@ public class THelpViewer : TScroller
     }
 
     /// <summary>
-    /// Returns to the most recent saved topic, skipping topics of files removed from the help collection; does nothing
-    /// when navigation history is empty.
+    /// Returns to the most recent saved topic, with the link and line it was left at, skipping topics of files removed
+    /// from the help collection; does nothing when navigation history is empty.
     /// </summary>
     public void GoBack()
     {
         while (_backStack.Count > 0)
         {
-            var (file, prev) = _backStack.Pop();
+            var (file, prev, link, top) = _backStack.Pop();
             if (!CanRead(file)) continue;
             hFile = file;
             _currentRef = prev;
             SwitchToTopic(prev);
+            if (link >= 1 && link <= topic.GetNumCrossRefs()) selected = link;
+            ScrollTo(0, top);
+            DrawView();
             return;
         }
     }
@@ -211,6 +269,7 @@ public class THelpViewer : TScroller
         ScrollTo(0, 0);
         SetLimit(limit.x, topic.NumLines());
         selected = 1;
+        _index?.Reset();
         DrawView();
     }
 
@@ -226,6 +285,11 @@ public class THelpViewer : TScroller
         switch (ev.What)
         {
             case Events.evKeyDown:
+                if (_currentRef == IndexContext && (_index ??= new HelpIndexNavigation(this)).Handle(ev))
+                {
+                    ClearEvent(ref ev);
+                    break;
+                }
                 switch (ev.keyDown.keyCode)
                 {
                     case Keys.kbTab:
@@ -310,6 +374,7 @@ public class THelpViewer : TScroller
                         Search();
                         break;
                     case Views.cmClose:
+                    case Views.cmCancel: // also how the program ends its modal loops when it quits
                         if (owner != null && (owner.state & Views.sfModal) != 0)
                         {
                             EndModal(Views.cmClose);
@@ -324,7 +389,8 @@ public class THelpViewer : TScroller
     /// <summary>
     /// Searches the text of the help this viewer shows: every file of its collection, or its own file. Asks for the
     /// words (offering the previous query), lists the matching topics with the file each comes from, and opens the
-    /// chosen one; Backspace then returns to the topic shown before.
+    /// chosen one; Backspace then returns to the topic shown before. The index topic, which names nearly everything,
+    /// is listed last.
     /// </summary>
     /// <remarks>Runs modal dialogs in the group that owns the help window. See <see cref="THelpCollection.Search"/>.</remarks>
     public void Search()
@@ -339,8 +405,8 @@ public class THelpViewer : TScroller
         if (query.Length == 0) return;
         _lastQuery = query;
 
-        var results = SearchCollection().Search(query);
-        if (results.Count == 0)
+        THelpSearchResult[] results = SearchCollection().Search(query).OrderBy(r => r.Context == IndexContext).ToArray();
+        if (results.Length == 0)
         {
             MsgBox.MessageBox(host,
                 string.Format(TSharpVisionIntl.Get("Help_Search_NoResults", "No help topics contain '{0}'."), query),
@@ -396,7 +462,7 @@ public class THelpViewer : TScroller
             to = keyPoint.x + length;
             return;
         }
-        var lineBuf = new char[256];
+        char[] lineBuf = _lineBuf;
         topic.GetLine(keyPoint.y, lineBuf);
         CrossRefColumns(lineBuf.AsSpan(0, CharLen(lineBuf)), keyPoint.x, length, out from, out to);
     }

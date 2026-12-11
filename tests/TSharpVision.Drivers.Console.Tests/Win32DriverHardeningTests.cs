@@ -283,10 +283,11 @@ public sealed class Win32DriverHardeningTests : IDisposable
     [Fact]
     public void DriverDiscovery_FindsTheConsoleDriver()
     {
-        var field = typeof(TSharpVision.Drivers.ScreenDriverFactory).GetField(
+        // Discovery runs on first use, through the private DriverTypes property.
+        var property = typeof(TSharpVision.Drivers.ScreenDriverFactory).GetProperty(
             "DriverTypes", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
 
-        Assert.Contains(typeof(Win32ConsoleDriver), (Type[])field.GetValue(null)!);
+        Assert.Contains(typeof(Win32ConsoleDriver), (Type[])property.GetValue(null)!);
     }
 
     [Fact]

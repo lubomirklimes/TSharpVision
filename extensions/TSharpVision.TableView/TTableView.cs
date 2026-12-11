@@ -18,7 +18,7 @@ namespace TSharpVision.TableView;
 /// <para>
 /// <b>Drawing never reads.</b> <see cref="Draw"/> is synchronous and only looks at blocks already cached; a missing
 /// block is drawn as "Loading…". Blocks are requested when the position, the size or the source changes — never from
-/// <see cref="Draw"/> — and read on a thread-pool thread; the result comes back through <see cref="TView.Post"/> and is
+/// <see cref="Draw"/> — and read on a thread-pool thread; the result comes back through <see cref="TView.Post(ushort, IInfo?)"/> and is
 /// applied on the event-loop thread, which then redraws.
 /// </para>
 /// <para>

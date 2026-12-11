@@ -139,27 +139,14 @@ public class TInputLine : TView
         if (CanScroll(-1)) b.moveChar(0, '<', GetColor(4), 1);
         if ((state & Views.sfSelected) != 0)
         {
-            int l, r;
-            if (LegacyLayout)
-            {
-                l = SelStart - FirstPos;
-                r = SelEnd - FirstPos;
-            }
-            else
-            {
-                int selStart = Math.Clamp(SelStart, 0, Data.Length), selEnd = Math.Clamp(SelEnd, 0, Data.Length);
-                l = selStart <= FirstPos ? 0 : Columns(FirstPos, selStart);
-                r = selEnd <= FirstPos ? 0 : Columns(FirstPos, selEnd);
-            }
-            l = Math.Max(0, l);
-            r = Math.Min(size.x - 2, r);
+            (int l, int r) = SelectionColumns();
             if (l < r) b.moveChar((ushort)(l + 1), '\0', GetColor(3), r - l);
         }
         WriteLine(0, 0, size.x, size.y, b);
         SetCursor(CursorColumn() + 1, 0);
     }
 
-    // ── user-perceived characters and visual columns (TV13o) ────────────────
+    // ── user-perceived characters and visual columns ────────────────
     //
     // Editing keys step over extended grapheme clusters (TextLayout's segmentation, as TEditor), so arrows, Backspace,
     // Delete and overwrite never split a surrogate pair, a combining sequence, an emoji sequence or a flag. Positions
@@ -219,6 +206,27 @@ public class TInputLine : TView
         if (LegacyLayout) return text.Length;
         if (_passwordChar is char mask) return ClusterCount(text) * MaskWidth(mask);
         return CellText.Measure(text);
+    }
+
+    /// <summary>
+    /// The highlighted text columns [left, right), counted from the first text column (cell 1), as <see cref="Draw"/>
+    /// paints them while the line is selected; empty when left is not below right. Internal geometry queries use the same values.
+    /// </summary>
+    internal (int Left, int Right) SelectionColumns()
+    {
+        int l, r;
+        if (LegacyLayout)
+        {
+            l = SelStart - FirstPos;
+            r = SelEnd - FirstPos;
+        }
+        else
+        {
+            int selStart = Math.Clamp(SelStart, 0, Data.Length), selEnd = Math.Clamp(SelEnd, 0, Data.Length);
+            l = selStart <= FirstPos ? 0 : Columns(FirstPos, selStart);
+            r = selEnd <= FirstPos ? 0 : Columns(FirstPos, selEnd);
+        }
+        return (Math.Max(0, l), Math.Min(size.x - 2, r));
     }
 
     private int CursorColumn() =>

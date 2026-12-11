@@ -178,7 +178,7 @@ public partial class TVDemoApp : TApplication
         var dlg = new AsciiTableDialog(x, y);
         var valid = ValidView(dlg);
         if (valid != null)
-            DeskTop!.Insert(valid);
+            DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     // -----------------------------------------------------------------------
@@ -194,7 +194,7 @@ public partial class TVDemoApp : TApplication
         var calc = new CalculatorDialog(x, y);
         var valid = ValidView(calc);
         if (valid != null)
-            DeskTop!.Insert(valid);
+            DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     // -----------------------------------------------------------------------
@@ -208,7 +208,7 @@ public partial class TVDemoApp : TApplication
         var dlg = new CalendarDialog(x, y);
         var valid = ValidView(dlg);
         if (valid != null)
-            DeskTop!.Insert(valid);
+            DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     // -----------------------------------------------------------------------
@@ -222,7 +222,7 @@ public partial class TVDemoApp : TApplication
         var dlg = new PuzzleDialog(x, y);
         var valid = ValidView(dlg);
         if (valid != null)
-            DeskTop!.Insert(valid);
+            DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     // -----------------------------------------------------------------------
@@ -240,7 +240,7 @@ public partial class TVDemoApp : TApplication
             // empty viewer. FileViewerWindow's existing constructors stay intact.
             string[] lines = File.ReadAllLines(result.Path);
             var window = new FileViewerWindow(Path.GetFileName(result.Path), lines);
-            if (ValidView(window) != null) DeskTop.Insert(window);
+            if (ValidView(window) != null) DeskTop.Insert(DemoWindows.AllowMinimize(window));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -259,7 +259,7 @@ public partial class TVDemoApp : TApplication
         var dlg = new MouseDialog(x, y);
         var valid = ValidView(dlg);
         if (valid != null)
-            DeskTop!.Insert(valid);
+            DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     // -----------------------------------------------------------------------
@@ -273,7 +273,7 @@ public partial class TVDemoApp : TApplication
         var clock = new ClockDialog(x, y);
         var valid = ValidView(clock);
         if (valid != null)
-            DeskTop!.Insert(valid);
+            DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     // -----------------------------------------------------------------------
@@ -287,7 +287,7 @@ public partial class TVDemoApp : TApplication
         var heap = new HeapDialog(x, y);
         var valid = ValidView(heap);
         if (valid != null)
-            DeskTop!.Insert(valid);
+            DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     // -----------------------------------------------------------------------

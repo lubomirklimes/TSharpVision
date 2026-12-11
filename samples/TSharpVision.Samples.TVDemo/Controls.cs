@@ -19,7 +19,7 @@ public partial class TVDemoApp
             "Esc closes menus and dialogs."));
         win.helpCtx = DemoHelpCtx.WelcomeWindow;
         if (DeskTop != null)
-            DeskTop.Insert(win);
+            DeskTop.Insert(DemoWindows.AllowMinimize(win));
     }
 
     private void OpenNewWindow()
@@ -35,7 +35,7 @@ public partial class TVDemoApp
             new TRect(2, 1, win.size.x - 4, win.size.y - 4),
             $"This is window #{n}.\n\nPress F6 to cycle windows.\nF5 zooms; Ctrl+F5 resizes."));
         win.helpCtx = DemoHelpCtx.WindowManagement;
-        DeskTop.Insert(win);
+        DeskTop.Insert(DemoWindows.AllowMinimize(win));
     }
 
     private void OpenControlsShowcaseDialog()

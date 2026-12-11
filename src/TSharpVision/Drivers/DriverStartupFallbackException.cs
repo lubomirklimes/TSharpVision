@@ -3,7 +3,7 @@ namespace TSharpVision.Drivers;
 /// <summary>
 /// A driver's <see cref="IDriver.Initialize"/> failed for a reason another registered driver does not share, after
 /// the failing driver released everything it had started. Under automatic selection the factory then initializes
-/// <see cref="FallbackDriver"/> once instead (TV13s: <c>SDLGpuDriver</c> → <c>SDLDriver</c> when no GPU device or
+/// <see cref="FallbackDriver"/> once instead (<c>SDLGpuDriver</c> → <c>SDLDriver</c> when no GPU device or
 /// swapchain is available).
 /// </summary>
 /// <remarks>

@@ -16,7 +16,7 @@ internal sealed record SdlClusterGlyph(
 }
 
 /// <summary>
-/// Shapes and rasterises whole grapheme clusters for both SDL back-ends (TV13m). Each cluster is resolved to ONE
+/// Shapes and rasterises whole grapheme clusters for both SDL back-ends. Each cluster is resolved to ONE
 /// primary font (<see cref="SdlClusterFontResolver"/>: base monospace, then the per-OS
 /// <see cref="SdlFallbackFontChain"/>) and rendered as UTF-8 text with that font through SDL_ttf (HarfBuzz shaping:
 /// combining marks, ZWJ ligatures, skin tones). SDL_ttf's own fallback list is never attached to these font handles,

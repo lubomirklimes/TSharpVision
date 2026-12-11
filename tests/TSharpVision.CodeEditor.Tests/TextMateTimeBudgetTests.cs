@@ -34,6 +34,50 @@ public sealed class TextMateTimeBudgetTests
         Assert.Same(start, result.EndState);
     }
 
+    [Fact]
+    public void TheTextMateSharpResultTypeInUseCanReportStoppedEarly()
+    {
+        // TextMateSharp keeps StoppedEarly off its public interfaces. If an upgrade drops or renames the
+        // property, this fails instead of the classifier silently treating every partial line as complete.
+        Type? resultType = typeof(IGrammar).Assembly.GetType(TextMateSyntaxClassifier.TextMateResultTypeName);
+
+        Assert.NotNull(resultType);
+        Assert.True(TextMateSyntaxClassifier.CanReportStoppedEarly(resultType!));
+    }
+
+    [Fact]
+    public void AResultTypeWithoutStoppedEarlyIsReportedAsUnsupportedAndTreatedAsComplete()
+    {
+        var grammar = new CompleteGrammar();
+        var classifier = new TextMateSyntaxClassifier(new SyntaxLanguage("test", "Test"), "source.test", grammar, new object());
+        var start = new TextMateLineState(null);
+
+        SyntaxLineResult result = classifier.ClassifyLine("using System;", start);
+
+        Assert.False(TextMateSyntaxClassifier.CanReportStoppedEarly(typeof(CompleteResult)));
+        Assert.True(TextMateSyntaxClassifier.CanReportStoppedEarly(typeof(PartialResult)));
+        Assert.NotSame(start, result.EndState);
+    }
+
+    private sealed class CompleteGrammar : IGrammar
+    {
+        public bool IsCompiling => false;
+        public string GetName() => "Test";
+        public string GetScopeName() => "source.test";
+        public ICollection<string> GetFileTypes() => Array.Empty<string>();
+        public ITokenizeLineResult TokenizeLine(LineText line) => throw new NotSupportedException();
+        public ITokenizeLineResult TokenizeLine(LineText line, IStateStack state, TimeSpan timeLimit) => new CompleteResult();
+        public ITokenizeLineResult2 TokenizeLine2(LineText line) => throw new NotSupportedException();
+        public ITokenizeLineResult2 TokenizeLine2(LineText line, IStateStack state, TimeSpan timeLimit)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class CompleteResult : ITokenizeLineResult
+    {
+        public IToken[] Tokens { get; set; } = [new KeywordToken()];
+        public IStateStack RuleStack { get; set; } = new PartialStack();
+    }
+
     private sealed class PartialGrammar : IGrammar
     {
         public TimeSpan ObservedLimit { get; private set; }

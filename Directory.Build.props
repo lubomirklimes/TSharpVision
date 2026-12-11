@@ -25,7 +25,7 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsPackable)' == 'true'">
-    <Version Condition="'$(Version)' == ''">1.3.0</Version>
+    <Version Condition="'$(Version)' == ''">1.4.0</Version>
     <Authors>Lubomir Klimes</Authors>
     <RepositoryUrl>https://github.com/lubomirklimes/TSharpVision</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -41,15 +41,19 @@
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
   </PropertyGroup>
 
-  <!-- Libraries only: public API, symbol package and 1.2.0 package validation. Tools have no public API surface. -->
+  <!-- Libraries only: public API, symbol package and 1.3.0 package validation. Tools have no public API surface. -->
   <PropertyGroup Condition="'$(IsPackable)' == 'true' And '$(IsTSharpVisionTool)' != 'true'">
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.2.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.3.0</PackageValidationBaselineVersion>
     <!-- API baseline drift must fail the ordinary build, while unrelated warning policy stays unchanged. -->
     <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0022;RS0024</WarningsAsErrors>
+    <!-- Trim, Native AOT and single-file analysis of every library (IsAotCompatible, the compatibility claim, is set per library in its project file). -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(IsPackable)' == 'true' And '$(IsTSharpVisionTool)' != 'true'">

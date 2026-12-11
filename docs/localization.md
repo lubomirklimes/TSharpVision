@@ -30,7 +30,7 @@ Put the language in the `[localization]` section of a configuration file:
 language=cs
 ```
 
-The configuration files are the ones the runtime already reads: the user's `~/.tsvision.cfg` and `<AssemblyName>.cfg` beside the executable, which overrides the user file key by key (see [Drivers](drivers.md)). `TSharpVisionRuntime.Run` and `TSharpVisionRuntime.Configure` load them and apply the language before the application object is constructed, so menus, status lines and dialogs built in the constructor are already translated. No code is needed:
+The configuration files are the ones the runtime already reads: the user's `~/.tsvision.cfg` and `<AssemblyName>.cfg` beside the executable, which overrides the user file key by key (see [Drivers](drivers.md)). `TSharpVisionRuntime.Run` and `TSharpVisionRuntime.Configure` load them (unless the application calls `TSharpVisionRuntime.UseConfiguration`, which sets the language in code instead) and apply the language before the application object is constructed, so menus, status lines and dialogs built in the constructor are already translated. No code is needed:
 
 ```csharp
 using TSharpVision;

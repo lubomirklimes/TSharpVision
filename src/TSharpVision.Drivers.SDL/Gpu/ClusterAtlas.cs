@@ -4,7 +4,7 @@ namespace TSharpVision.Drivers.SDL.Gpu;
 
 /// <summary>
 /// Supplies rasterised grapheme clusters (lead cells and their trails) to <see cref="TerminalGpuPipeline"/>'s cluster
-/// pass (TV13m). <see cref="SDLGpuRenderer"/> implements it over <see cref="SdlClusterRasterizer"/>.
+/// pass. <see cref="SDLGpuRenderer"/> implements it over <see cref="SdlClusterRasterizer"/>.
 /// </summary>
 internal interface IGpuClusterSource
 {
@@ -19,7 +19,7 @@ internal interface IGpuClusterSource
 internal readonly record struct ClusterSlot(float U0, float V0, float U1, float V1, int Cells, bool IsColor, bool Empty);
 
 /// <summary>
-/// RGBA8 atlas for grapheme clusters (TV13m): rows one cell high, each cluster takes <c>cells</c> consecutive cell
+/// RGBA8 atlas for grapheme clusters: rows one cell high, each cluster takes <c>cells</c> consecutive cell
 /// columns of a row (shelf packing). Monochrome clusters are stored white with coverage in alpha and tinted by the
 /// vertex colour; colour clusters are stored as they are and drawn with a white vertex colour, so one shader serves both.
 /// <para>

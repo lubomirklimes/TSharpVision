@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>TSharpVision</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean; discovery is annotated and switched off for trimmed and Native AOT apps; executed under Native AOT (AotDemo, RootCheck). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>Turbo Vision-style terminal UI framework for .NET, with windows, dialogs, menus, editors and pluggable display drivers.</Description>
     <PackageTags>tui;terminal;console;turbo-vision;ui</PackageTags>
   </PropertyGroup>
@@ -9,6 +11,10 @@
     <InternalsVisibleTo Include="TSharpVision.Drivers.Terminal" />
     <InternalsVisibleTo Include="TSharpVision.Tests" />
     <InternalsVisibleTo Include="TSharpVision.Drivers.SDL" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Turns driver discovery off in trimmed and Native AOT applications that use the package. -->
+    <None Include="buildTransitive\TSharpVision.targets" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
   <!--

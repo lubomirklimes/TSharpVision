@@ -1,0 +1,37 @@
+.topic NoContext=0
+ AotDemo help
+ ------------
+This help file is compiled by svhc when the sample is built, and
+the application reads it with THelpFile from the directory of the
+executable.
+
+ {Unicode window:UnicodeWindow}
+ {Resource dialog:ResourceDialog}
+
+Tab selects the next link, Enter follows it, Backspace goes back
+and Alt+I opens the index.
+
+.topic Index=1
+ Index
+ -----
+ {AotDemo help:NoContext}
+ {Unicode window:UnicodeWindow}
+ {Resource dialog:ResourceDialog}
+
+.topic UnicodeWindow=2
+ Unicode window
+ --------------
+The Unicode window shows text in several scripts. Each line is
+measured and drawn by user-perceived character, so wide characters
+keep two cells on every driver.
+
+ {Back to AotDemo help:NoContext}
+
+.topic ResourceDialog=3
+ Resource dialog
+ ---------------
+Demo > Resource dialog loads the dialog "dialog.greeting" from
+aotdemo.tvr each time it opens. svrc compiles that file from
+Assets/aotdemo.trc when the sample is built.
+
+ {Back to AotDemo help:NoContext}

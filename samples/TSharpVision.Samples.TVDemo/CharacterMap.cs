@@ -646,7 +646,7 @@ public partial class TVDemoApp
     {
         if (DeskTop == null) return;
         var window = new CharacterMapWindow(DemoBounds(78, 23));
-        if (ValidView(window) != null) DeskTop.Insert(window);
+        if (ValidView(window) != null) DeskTop.Insert(DemoWindows.AllowMinimize(window));
         else window.ShutDown();
     }
 }

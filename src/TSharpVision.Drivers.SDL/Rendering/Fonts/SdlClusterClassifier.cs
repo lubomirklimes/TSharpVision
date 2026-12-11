@@ -14,7 +14,7 @@ internal enum SdlClusterPresentation
 }
 
 /// <summary>
-/// Pure scalar classification used to resolve a cluster to one primary font (TV13m). No SDL calls, so it is tested
+/// Pure scalar classification used to resolve a cluster to one primary font. No SDL calls, so it is tested
 /// headless. The pictograph ranges approximate Unicode 16 Extended_Pictographic; they only steer font order for wide
 /// clusters (the core already decided the cluster's width from the Unicode 16 tables).
 /// </summary>

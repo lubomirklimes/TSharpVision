@@ -190,19 +190,42 @@ public class TStatusLine : TView
         // clicking on a status line that is not at origin (0,0) — e.g. the
         // bottom row at y=24 — always returns null because the absolute y
         // coordinate is never 0.
-        p = MakeLocal(p);
+        return StatusItemAtLocal(MakeLocal(p));
+    }
+
+    /// <summary>The item under a local cell, with the widths <see cref="DrawSelect"/> uses; mouse handling and internal geometry queries share it.</summary>
+    internal TStatusItem? StatusItemAtLocal(TPoint p)
+    {
         if (p.y != 0) return null;
+        TStatusItem? t = Items;
         int i = 0;
-        for (TStatusItem? t = Items; t != null; t = t.Next)
+        while (NextItemSpan(ref t, ref i, out TStatusItem item, out int start, out int end))
+            if (p.x >= start && p.x < end) return item;
+        return null;
+    }
+
+    /// <summary>
+    /// Steps to the next item with text and returns its cells [start, end) on row 0, laid out as <see cref="DrawSelect"/>
+    /// lays them out: <see cref="StatusItemAtLocal"/> and internal geometry queries walk the items through it.
+    /// </summary>
+    internal static bool NextItemSpan(ref TStatusItem? t, ref int i, out TStatusItem item, out int start, out int end)
+    {
+        for (; t != null; t = t.Next)
         {
             // The same items and widths as DrawSelect: an empty text still takes its two padding cells.
             if (t.Text == null) continue;
-            int len = CellText.HotkeyWidth(t.Text);
-            if (p.x >= i && p.x < i + len + 2) return t;
-            i += len + 2;
+            item = t;
+            start = i;
+            end = i + CellText.HotkeyWidth(t.Text) + 2;
+            i = end;
+            t = t.Next;
+            return true;
         }
-        return null;
+        item = null!;
+        start = end = i;
+        return false;
     }
+
     private void DisposeItems(TStatusItem? item) { /* GC handles cleanup */ }
 
     // "\xB3 " (CP437 vertical bar followed by a space).

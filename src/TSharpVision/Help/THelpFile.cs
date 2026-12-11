@@ -106,17 +106,22 @@ public class THelpFile
         }
     }
 
-    /// <summary>Loads the topic for a nonnegative help context identifier; an unindexed context produces a fallback topic.</summary>
+    /// <summary>Loads the topic for a nonnegative help context identifier; an unindexed context or a topic that cannot be read produces a fallback topic.</summary>
     public THelpTopic GetTopic(int i)
     {
         long pos = index.Position(i);
         if (pos > 0)
         {
-            stream.In.Seekg(pos);
-            stream.In.HelpFormatVersion = formatVersion;
-            stream.In.HelpLegacyEncoding = LegacyEncoding;
-            if (stream.In.ReadPointer() is THelpTopic topic)
-                return topic;
+            try
+            {
+                stream.In.Seekg(pos);
+                stream.In.HelpFormatVersion = formatVersion;
+                stream.In.HelpLegacyEncoding = LegacyEncoding;
+                if (stream.In.ReadPointer() is THelpTopic topic)
+                    return topic;
+            }
+            // A valid header over a damaged topic body must not end the program that shows help.
+            catch (Exception ex) when (ex is not OutOfMemoryException) { }
         }
         return InvalidTopic();
     }

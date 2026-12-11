@@ -35,7 +35,7 @@ System variables that TSharpVision observes but does not define, sample-only var
 - **Default:** when unset, empty or whitespace, the `[driver] name` configuration value is used; when that is also absent, the highest-priority driver installed for the current OS, which prefers the GPU SDL driver.
 - **Platforms:** all. A name only matches a driver registered for the current OS.
 - **Scope:** runtime. Affects package consumers.
-- **Notes:** read each time the application creates its driver (when the first `TApplication` is constructed), so setting it in code before `TSharpVisionRuntime.Run` works.
+- **Notes:** read each time the application creates its driver (when the first `TApplication` is constructed), so setting it in code before `TSharpVisionRuntime.Run` works. Not read for a driver named with `TSharpVisionRuntime.UseDriver`.
 
 #### Portable aliases
 
@@ -64,7 +64,7 @@ An exact name selects that one implementation and is never reinterpreted for ano
 #### Selection order
 
 1. `TSHARPVISION_DRIVER`, if it has a non-blank value.
-2. `[driver] name` from the configuration files. The application's `<AssemblyName>.cfg` overrides the user's `~/.tsvision.cfg`.
+2. `[driver] name` from the configuration files. The application's `<AssemblyName>.cfg` overrides the user's `~/.tsvision.cfg`. After `TSharpVisionRuntime.UseConfiguration`, the code configuration's `Driver.Name` instead.
 3. The highest-priority driver installed for the OS:
 
 | Priority | Windows | Linux and macOS |

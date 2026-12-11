@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <PackageId>TSharpVision.Drivers.SDL</PackageId>
+    <!-- Native AOT and trimming compatible: analyzers clean, SDL3-CS included; executed under Native AOT on win-x64 with D3D12, Vulkan and the SDL renderer (AotDemo). -->
+    <IsAotCompatible>true</IsAotCompatible>
     <Description>SDL3 graphical display and input drivers for TSharpVision, including SDL renderer and GPU renderer backends.</Description>
     <PackageTags>tsharpvision;tui;sdl3;graphics;gpu;driver</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

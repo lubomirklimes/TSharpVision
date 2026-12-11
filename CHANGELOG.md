@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.4.0
+
+Foundations release: Native AOT applications with an explicitly named driver, window minimization and a window list, asynchronous UI callbacks, and hardened help files. Classic rendering and the 1.3.0 file formats are unchanged.
+
+### Added
+
+- Window minimization, opt-in per window with `wfMinimize`: `TWindow.Minimize`, `Restore`, `IsMinimized` and the overridable `CanMinimize`, the `cmMinimize` command and a minimize gadget on the frame (`TFrame.MinimizeIcon`). A minimized window stays in its desktop with its contents, bounds and zoom state. See [Dialogs and controls](docs/dialogs-and-controls.md#minimized-windows-and-the-window-list).
+- Window list: `TWindowListDialog` (with `Run`, `Enumerate`, `ApplyAction` and `StateOf`), `TWindowListEntry`, `TWindowListState` and `cmWindowListMinimize`. It switches to, restores or minimizes a window with the keyboard alone, and its text is translated into all eight built-in languages. The framework binds no key to it.
+- Asynchronous UI callbacks: `TView.Post(Action)` and `TView.InvokeAsync` queue work to the UI thread from any thread; `TView.RunAsync` runs an `async` operation whose continuations return to the UI thread and whose token is canceled when the view closes; `TProgram.HandleAsyncFailure` receives failures. Work is delivered one item per loop pass, from modal loops too, and wakes every shipped driver. These members are stable API and need no opt-in. See [Asynchronous work and the UI thread](docs/architecture/async-ui.md).
+- `TSharpVisionRuntime.UseDriver(factory, fallback)` names the driver an application starts with. The framework constructs and initializes it when the application starts, disposes it if startup fails, and starts the optional fallback when a GPU driver cannot get a device; discovery does not run. An initialized driver assigned to `TDisplay.driver` still takes precedence.
+- `TSharpVisionRuntime.UseConfiguration(configuration)` configures the application from code only: `Configure` and `Run` then apply that configuration and never read a TSharpVision `.cfg` file, so a file beside the executable or in the working directory has no effect. See [Drivers](docs/drivers.md#configuration-from-code-only).
+- Native AOT: an application that names its driver with `UseDriver` publishes and runs as a Native AOT executable. Eight of the nine libraries declare `IsAotCompatible` (all but `TSharpVision.Terminal`), and all nine are built with the trim, AOT and single-file analyzers. See [Platform support](docs/platform-support.md#native-aot).
+- New sample `samples/TSharpVision.Samples.AotDemo`: menus, Unicode text, dialogs, F1 help from a compiled `.hlp` file and a dialog and strings from a compiled `.tvr` file, with a headless self-check (`--smoke`). The help and resource sources are compiled by `svhc` and `svrc` when the sample is built. It is not packaged.
+- TVDemo: **Window > Minimize**, **Window > Window list** (Alt+0) and **Demo > Controls > Async file scan**.
+
+### Changed
+
+- Driver discovery runs only when a driver has to be chosen, and at most once; reading the configuration or setting the window title no longer scans assemblies. The discovery members of `ScreenDriverFactory` are marked `[RequiresUnreferencedCode]`. Without dynamic code (Native AOT, or a `PublishAot` project under `dotnet run`), or in a trimmed application, startup without a named driver reports an error that names `UseDriver` instead of scanning. The package turns discovery off for trimmed and Native AOT publishing (feature switch `TSharpVision.Drivers.ScreenDriverFactory.IsDiscoverySupported`, set by `buildTransitive/TSharpVision.targets`).
+- Help: topics with damaged paragraph or cross-reference counts are shown as "no help" or rejected instead of failing or looping; Backspace restores the selected link and scroll position; a link may start a line; the index topic supports keyboard navigation and is listed last in search results; Escape closes help shown modally.
+- The TextMate classifier declares the one TextMateSharp property it reads by reflection (`[DynamicDependency]`), so trimming keeps it; when a TextMateSharp version lacks it, lines are treated as complete.
+
+### Compatibility
+
+- All public API changes are additive. Package validation compares all nine library packages with released 1.3.0. The 1.3.0 declarations and the 1.4.0 additions are in `PublicAPI.Shipped.txt`.
+- The new `TView.Post(Action)` overload makes `<see cref="TView.Post"/>` ambiguous in XML documentation (CS0419); name the overload, for example `TView.Post(ushort, IInfo?)`.
+- Trimmed applications that call `ScreenDriverFactory.CreateScreenDriver` see IL2026; use `TSharpVisionRuntime.UseDriver` instead.
+- A `PublishAot` or trimmed project that relied on driver discovery must now call `UseDriver`; the published executable could not discover drivers before either.
+- Native AOT is verified on `win-x64`: the Console, Terminal, Null and SDL drivers, TextMate highlighting, HexView, TableView and Graphics were run as Native AOT executables. `win-arm64` was published but not run, and Linux and macOS are not verified. CI publishes and runs the AotDemo self-check as Native AOT on Windows x64.
+- A text-driver application configured with `UseConfiguration` and `UseDriver` deploys as one executable on `win-x64`, both as Native AOT and as a self-contained managed single-file executable; help, resource files and the SDL native libraries remain separate files. CI builds such an application from the packed NuGet packages and checks both. See [Platform support](docs/platform-support.md#one-executable).
+- Without `UseConfiguration` the `.cfg` files are read as in 1.3.0: `~/.tsvision.cfg`, then `<AssemblyName>.cfg` beside the executable.
+
 ## 1.3.0
 
 Unicode text release: text is laid out by user-perceived character (Unicode 16.0 extended grapheme clusters) with East Asian wide, emoji and combining-mark widths, and the editor gains multi-level Undo/Redo, Select All, UTF-16 files and an explicit choice for mixed line endings. TVDemo's Character Map becomes an offline Unicode character browser.

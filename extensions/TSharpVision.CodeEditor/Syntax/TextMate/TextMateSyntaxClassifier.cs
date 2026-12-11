@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using TextMateSharp.Grammars;
 
 namespace TSharpVision.CodeEditor.Syntax.TextMate;
@@ -97,24 +98,53 @@ internal sealed class TextMateSyntaxClassifier : ISyntaxClassifier
     }
 
     /// <summary>
+    /// The full name of the TextMateSharp result type that carries <c>StoppedEarly</c>.
+    /// </summary>
+    internal const string TextMateResultTypeName = "TextMateSharp.Internal.Grammars.TokenizeLineResult";
+
+    /// <summary>
     /// Whether TextMate gave up on the line before its end.
     /// </summary>
     /// <remarks>
     /// TextMateSharp 2.0.4 reports this only on its internal result type, not on
-    /// <see cref="ITokenizeLineResult"/>, and a partial result cannot be told apart from a fully plain line
-    /// by its tokens. The property is therefore read by name, once per result type. Should a later
-    /// TextMateSharp remove it, the answer is "no" and the generous per-line time limit is what remains.
+    /// <see cref="ITokenizeLineResult"/> or <see cref="ITokenizeLineResult2"/>, and a partial result cannot be
+    /// told apart from a fully plain line by its tokens. There is no public API to read it, so the read is a
+    /// small, bounded, explicit exception:
+    /// <list type="bullet">
+    /// <item><description>Only a public, readable <see cref="bool"/> property named <c>StoppedEarly</c> on the
+    /// result's own type is consulted, and the lookup is cached once per result type.</description></item>
+    /// <item><description><see cref="DynamicDependencyAttribute"/> keeps that property on
+    /// <see cref="TextMateResultTypeName"/> under trimming and Native AOT, so the production type is always
+    /// answerable.</description></item>
+    /// <item><description>A result type without the property is reported by
+    /// <see cref="CanReportStoppedEarly(Type)"/> as unsupported; the classifier then treats the line as
+    /// complete and the per-line <see cref="LineTimeLimit"/> remains the only bound. The CodeEditor tests pin
+    /// that the TextMateSharp version in use stays supported, so an upgrade that drops the property fails a
+    /// test instead of degrading silently.</description></item>
+    /// </list>
     /// </remarks>
     private static bool StoppedEarly(ITokenizeLineResult result)
     {
-        Func<object, bool>? read = StoppedEarlyReaders.GetOrAdd(result.GetType(), static type =>
+        Func<object, bool>? read = GetStoppedEarlyReader(result.GetType());
+        return read is not null && read(result);
+    }
+
+    /// <summary>
+    /// Whether results of <paramref name="resultType"/> can say that tokenizing stopped early.
+    /// </summary>
+    internal static bool CanReportStoppedEarly(Type resultType) => GetStoppedEarlyReader(resultType) is not null;
+
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, TextMateResultTypeName, "TextMateSharp")]
+    [UnconditionalSuppressMessage("Trimming", "IL2070",
+        Justification = "Only the public StoppedEarly property is read. It is kept on TextMateSharp's result type by the " +
+                        "DynamicDependency above; any other type without it is reported as unsupported, never guessed.")]
+    private static Func<object, bool>? GetStoppedEarlyReader(Type resultType)
+        => StoppedEarlyReaders.GetOrAdd(resultType, static type =>
         {
             System.Reflection.PropertyInfo? property = type.GetProperty("StoppedEarly");
             if (property is null || property.PropertyType != typeof(bool) || property.GetMethod is null) return null;
             return instance => (bool)property.GetValue(instance)!;
         });
-        return read is not null && read(result);
-    }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Func<object, bool>?> StoppedEarlyReaders = new();
 }

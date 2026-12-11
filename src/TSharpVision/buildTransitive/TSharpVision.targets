@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    Driver discovery loads assemblies by reflection, which trimming and Native AOT do not support. Trimmed and
+    Native AOT applications name their driver with TSharpVisionRuntime.UseDriver; turning the feature switch off
+    lets the trimmer remove discovery and makes startup without a registered driver report that path.
+  -->
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true' Or '$(PublishAot)' == 'true'">
+    <RuntimeHostConfigurationOption Include="TSharpVision.Drivers.ScreenDriverFactory.IsDiscoverySupported"
+                                    Value="false"
+                                    Trim="true" />
+  </ItemGroup>
+</Project>

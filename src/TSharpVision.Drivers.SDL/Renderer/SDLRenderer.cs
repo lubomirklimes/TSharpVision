@@ -22,7 +22,7 @@ namespace TSharpVision.Drivers.SDL;
 ///   Font glyphs (3 and 4) come from <see cref="SdlCellGlyphRasterizer"/>, shared with the GPU
 ///   renderer, as cell-sized masks drawn 1:1.
 ///   5. Space / NUL: background only, no glyph texture.
-///   6. Grapheme clusters (lead cells, TV13m): the whole cluster from <see cref="SdlClusterRasterizer"/> (one primary
+///   6. Grapheme clusters (lead cells): the whole cluster from <see cref="SdlClusterRasterizer"/> (one primary
 ///      font per cluster), drawn after the row's backgrounds across the lead and its trail cells. Textures are keyed by
 ///      (cells, cluster text) only: a monochrome cluster is white and tinted at draw time (SDL_SetTextureColorMod), a
 ///      colour cluster keeps its own colours.
@@ -89,7 +89,7 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
     // Font glyph → cell mask, shared placement with SDLGpuRenderer.
     private SdlCellGlyphRasterizer? _cellGlyphs;
 
-    // Grapheme clusters (TV13m): rasteriser shared with SDLGpuRenderer, textures keyed by (cells, text).
+    // Grapheme clusters: rasteriser shared with SDLGpuRenderer, textures keyed by (cells, text).
     private SdlClusterRasterizer? _clusters;
     private readonly Dictionary<string, ClusterTexture> _clusterTextures = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ClusterTexture>.AlternateLookup<ReadOnlySpan<char>> _clusterLookup;
@@ -574,7 +574,7 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Grapheme clusters (TV13m)
+    // Grapheme clusters
     // ─────────────────────────────────────────────────────────────────────────
 
     // Draws the row's lead cells over their lead and trail cells (the span stops at the first cell that is not a

@@ -60,6 +60,11 @@ public static class Views
     public const ushort cmCascade = 26;
     /// <summary>Redo the editor operation most recently undone.</summary>
     public const ushort cmRedo    = 27;
+    /// <summary>
+    /// Minimize the selected window, or the window given as the message payload, when it permits minimization
+    /// (TSharpVision extension). See <see cref="TWindow.Minimize"/>.
+    /// </summary>
+    public const ushort cmMinimize = 28;
 
     // Standard messages
     /// <summary>Broadcast that a view received focus.</summary>
@@ -144,6 +149,11 @@ public static class Views
     public const ushort cmFileSelect   = 1007;
     /// <summary>Notify that the directory list selection changed.</summary>
     public const ushort cmDirSelection = 1008;
+    /// <summary>
+    /// Window List: minimize the selected window (<see cref="TWindowListDialog"/>'s Minimize button; TSharpVision
+    /// extension). Above 255, so it can never be disabled.
+    /// </summary>
+    public const ushort cmWindowListMinimize = 1009;
     // Editor command codes.
     /// <summary>Save the editor's current file.</summary>
     public const ushort cmSave         = 32;
@@ -432,6 +442,11 @@ public static class Views
     public const byte wfClose = 0x04;
     /// <summary>Enable toggling between saved and zoomed window bounds.</summary>
     public const byte wfZoom  = 0x08;
+    /// <summary>
+    /// Allow the window to be minimized within the desktop (TSharpVision extension, opt-in; no Turbo Vision window
+    /// sets it). See <see cref="TWindow.CanMinimize"/>.
+    /// </summary>
+    public const byte wfMinimize = 0x10;
 
     // TView inhibit flags
     /// <summary>Inhibit construction of the standard menu bar.</summary>

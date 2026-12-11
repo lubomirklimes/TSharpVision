@@ -100,6 +100,6 @@ public partial class TVDemoApp
         if (!PixelGraphicsAvailable("The live chart")) return;
         int offset = _cascade++ % 4 * 2;
         var win = new TLiveChartDemo(new TRect(8 + offset, 4 + offset / 2, 58 + offset, 18 + offset / 2));
-        if (ValidView(win) is { } valid) DeskTop!.Insert(valid);
+        if (ValidView(win) is { } valid) DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 }

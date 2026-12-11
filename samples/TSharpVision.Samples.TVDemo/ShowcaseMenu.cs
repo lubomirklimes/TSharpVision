@@ -11,7 +11,8 @@ internal static class ShowcaseCmd
         GroupBox = 339, CharacterMap = 350,
         PaletteColor = 351, PaletteBlackWhite = 352, PaletteMonochrome = 353,
         GraphicsGallery = 354, LiveChart = 355,
-        Styx = 356; // not 340: ProgressDemo uses 340..344 for its own commands
+        Styx = 356, // not 340: ProgressDemo uses 340..344 for its own commands
+        AsyncScan = 357; // its dialog uses 358..359
 
     public const ushort FileOpenDialog = 500, FileSaveDialog = 501, ChangeDirectory = 502,
         MessageBoxes = 503, InputBox = 504, ValidatedInput = 505, Memo = 506;
@@ -93,6 +94,7 @@ public partial class TVDemoApp
                     new TMenuItem("~M~ulti-state checkboxes...", ShowcaseCmd.Selection, Keys.kbNoKey),
                     new TMenuItem("Com~b~o boxes...", ShowcaseCmd.ComboBox, Keys.kbNoKey),
                     new TMenuItem("~P~rogress bars...", ShowcaseCmd.Progress, Keys.kbNoKey),
+                    new TMenuItem("As~y~nc file scan...", ShowcaseCmd.AsyncScan, Keys.kbNoKey),
                     new TMenuItem("~G~roup boxes...", ShowcaseCmd.GroupBox, Keys.kbNoKey),
                     new TMenuItem("Input ~h~istory...", ShowcaseCmd.History, Keys.kbNoKey),
                     TMenuItem.NewLine(),
@@ -120,10 +122,12 @@ public partial class TVDemoApp
                 new TMenuItem("~N~ext", Views.cmNext, Keys.kbF6, Views.hcNoContext, "F6") +
                 new TMenuItem("~P~revious", Views.cmPrev, Keys.kbShiftF6, Views.hcNoContext, "Shift+F6") +
                 new TMenuItem("~Z~oom", Views.cmZoom, Keys.kbF5, Views.hcNoContext, "F5") +
+                new TMenuItem("~M~inimize", Views.cmMinimize, Keys.kbNoKey) +
                 new TMenuItem("~R~esize / move", Views.cmResize, Keys.kbCtrlF5, Views.hcNoContext, "Ctrl+F5") +
                 new TMenuItem("~C~ascade", Views.cmCascade, Keys.kbNoKey) +
                 new TMenuItem("~T~ile", Views.cmTile, Keys.kbNoKey) +
                 new TMenuItem("C~l~ose", Views.cmClose, Keys.kbAltF3, Views.hcNoContext, "Alt+F3") +
+                new TMenuItem("~W~indow list...", WindowListCmd.WindowList, Keys.kbAlt0, Views.hcNoContext, "Alt+0") +
                 TMenuItem.NewLine() +
                 new TMenuItem("~S~ave desktop state", ShowcaseCmd.SaveDesktop, Keys.kbNoKey) +
                 new TMenuItem("L~o~ad desktop state", ShowcaseCmd.LoadDesktop, Keys.kbNoKey) +
@@ -166,6 +170,7 @@ public partial class TVDemoApp
             case ShowcaseCmd.History: OpenHistoryDemoDialog(); break;
             case ShowcaseCmd.ComboBox: OpenComboBoxDemoDialog(); break;
             case ShowcaseCmd.Progress: OpenProgressDemoDialog(); break;
+            case ShowcaseCmd.AsyncScan: OpenAsyncScanDialog(); break;
             case ShowcaseCmd.GroupBox: OpenGroupBoxDemo(); break;
             case ShowcaseCmd.PaletteGallery: OpenPaletteGallery(); break;
             case ShowcaseCmd.Resource: LoadResourceDialog(); break;
@@ -180,7 +185,7 @@ public partial class TVDemoApp
                 SelectPaletteMode(command); break;
             case Views.cmTile when DeskTop is TDeskTop tileDesktop: tileDesktop.Tile(tileDesktop.GetExtent()); break;
             case Views.cmCascade when DeskTop is TDeskTop cascadeDesktop: cascadeDesktop.Cascade(cascadeDesktop.GetExtent()); break;
-            default: return HandleDisplayPresetCommand(command);
+            default: return HandleDisplayPresetCommand(command) || HandleWindowListCommand(command);
         }
         return true;
     }

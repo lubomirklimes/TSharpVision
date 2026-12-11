@@ -30,3 +30,4 @@ TSharpVision.Drivers.Terminal.TerminalClipboardService.IsAvailable.get -> bool
 TSharpVision.Drivers.Terminal.TerminalClipboardService.SetText(string! text) -> bool
 TSharpVision.Drivers.Terminal.TerminalClipboardService.TerminalClipboardService() -> void
 TSharpVision.Drivers.Terminal.TerminalClipboardService.TryGetText(out string! text) -> bool
+TSharpVision.Drivers.Terminal.AnsiTerminalDriver.TextCapabilities.get -> TSharpVision.Drivers.TextCapabilities

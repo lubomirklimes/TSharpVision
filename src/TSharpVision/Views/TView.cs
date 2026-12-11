@@ -4,7 +4,7 @@ using TSharpVision.Drivers;
 namespace TSharpVision;
 
 /// <summary>A rectangular character-cell view that participates in an owning group, event dispatch, drawing, and streaming.</summary>
-public class TView : TStreamable, IInfo, IDisposable
+public partial class TView : TStreamable, IInfo, IDisposable
 {
     private static readonly TPalette palette = new TPalette("\0", 0);
 
@@ -40,6 +40,7 @@ public class TView : TStreamable, IInfo, IDisposable
         temp.DisableCmd(Views.cmResize);
         temp.DisableCmd(Views.cmNext);
         temp.DisableCmd(Views.cmPrev);
+        temp.DisableCmd(Views.cmMinimize);
         return temp;
     }
 
@@ -594,14 +595,14 @@ public class TView : TStreamable, IInfo, IDisposable
             != (Views.sfVisible | Views.sfFocused))
         {
             // Not visible or not focused — hide hardware cursor.
-            TScreen.driver?.SetCursorType(0);
+            TDisplay.SetCursorType(0);
             return;
         }
 
         if (cursor.x < 0 || cursor.y < 0
             || cursor.x >= size.x || cursor.y >= size.y)
         {
-            TScreen.driver?.SetCursorType(0);
+            TDisplay.SetCursorType(0);
             return;
         }
 
@@ -612,11 +613,11 @@ public class TView : TStreamable, IInfo, IDisposable
             || g.x >= TScreen.ScreenWidth
             || g.y >= TScreen.ScreenHeight)
         {
-            TScreen.driver?.SetCursorType(0);
+            TDisplay.SetCursorType(0);
             return;
         }
 
-        TScreen.driver?.SetCaretPosition(g.x, g.y);
+        TDisplay.SetCaretPosition(g.x, g.y);
 
         if ((state & Views.sfCursorVis) != 0)
         {
@@ -624,11 +625,11 @@ public class TView : TStreamable, IInfo, IDisposable
             ushort ct = (state & Views.sfCursorIns) != 0
                 ? (ushort)100
                 : TScreen.CursorLines;
-            TScreen.driver?.SetCursorType(ct != 0 ? ct : (ushort)0x0C0D);
+            TDisplay.SetCursorType(ct != 0 ? ct : (ushort)0x0C0D);
         }
         else
         {
-            TScreen.driver?.SetCursorType(0);
+            TDisplay.SetCursorType(0);
         }
     }
 
@@ -1125,6 +1126,8 @@ public class TView : TStreamable, IInfo, IDisposable
     /// <summary>Detaches this view from its owner; subclasses can release owned resources before or after detachment.</summary>
     public virtual void ShutDown()
     {
+        // Asynchronous work of this view ends here, while the view is still in the tree.
+        CloseAsyncLifetime();
         if (owner != null)
             owner.Remove(this);
     }

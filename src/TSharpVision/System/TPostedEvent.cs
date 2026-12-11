@@ -16,7 +16,19 @@ internal readonly struct TPostedEvent
         Target = target;
         Command = command;
         Info = info;
+        Work = null;
     }
+
+    public TPostedEvent(TView target, TPostedWork work)
+    {
+        Target = target;
+        Command = 0;
+        Info = null;
+        Work = work;
+    }
+
+    /// <summary>UI-thread work carried instead of a command, or null for a command post.</summary>
+    public TPostedWork? Work { get; }
 
     /// <summary>The view the command is for.</summary>
     public TView Target { get; }

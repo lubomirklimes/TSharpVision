@@ -320,3 +320,38 @@ directory and Save-style dialogs do not change it.
 A start location chosen by the caller wins: a wildcard with a directory part in the constructor or in `SetData`, a full
 file name passed to `SetData`, or a `directory` assigned before the dialog is shown. If the remembered directory no
 longer exists, the dialog starts as it always did, in the working directory.
+
+## Minimized windows and the window list
+
+A window whose `flags` include `wfMinimize` shows a minimize gadget (`TFrame.MinimizeIcon`, `[↓]`) left of the zoom
+gadget. `TWindow.Minimize()` hides the window without closing it: it keeps its contents, bounds and zoom state, and
+the front-most remaining window becomes current. `Restore()` shows it again, in front and selected. `cmMinimize`
+minimizes the selected window, `IsMinimized` reports the state, and an override of `CanMinimize` can refuse. Modal
+windows and windows that are not directly on the desktop are never minimized. Windows without `wfMinimize` behave
+exactly as in earlier releases. A minimized window has no visible handle of its own; the window list below restores it.
+
+`TWindowListDialog` lists a desktop's windows: shown windows front to back, then minimized ones, each with its number,
+title (equal titles get " (2)", " (3)"...) and state (Normal, Zoomed, Minimized). *Switch to* (Enter, double-click)
+restores or focuses the selected window, *Minimize* minimizes it when it allows minimization (`wfMinimize`), *Cancel*
+(Esc) changes nothing. It works with the keyboard alone, also when every window is minimized, and its text follows the
+framework language (`WinList_*` keys in all eight translations).
+
+The framework adds no menu item or shortcut; bind it to a command of your own:
+
+```csharp
+// In your TApplication subclass: a menu item "~W~indow list..." with cmWindowList and, for example, Alt+0.
+public override void HandleEvent(ref TEvent ev)
+{
+    base.HandleEvent(ref ev);
+    if (ev.What == Events.evCommand && ev.message.command == cmWindowList && DeskTop != null)
+    {
+        TWindowListDialog.Run(DeskTop);   // modal list; the choice is applied after it closes
+        ClearEvent(ref ev);
+    }
+}
+```
+
+`Run` shows a refusal (a window that cannot be minimized, or one closed meanwhile) in a message box. To run the dialog
+yourself, create `new TWindowListDialog(DeskTop)`, execute it, shut it down, then call
+`TWindowListDialog.ApplyAction(DeskTop, result, dialog.Selected?.Window)`, which returns the refusal text or null.
+TVDemo binds it to **Window > Window list** (Alt+0).

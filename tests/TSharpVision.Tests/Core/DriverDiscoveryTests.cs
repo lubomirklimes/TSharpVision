@@ -112,8 +112,9 @@ public sealed class DriverDiscoveryTests : IDisposable
     public void EveryDriverTypeInTheLoadedAssembliesIsStillDiscovered()
     {
         // The headless driver is defined in the core assembly; discovery must still find it.
-        var field = typeof(ScreenDriverFactory).GetField("DriverTypes", BindingFlags.Static | BindingFlags.NonPublic)!;
-        var types = (Type[])field.GetValue(null)!;
+        // Discovery runs on first use, through the private DriverTypes property.
+        var property = typeof(ScreenDriverFactory).GetProperty("DriverTypes", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var types = (Type[])property.GetValue(null)!;
 
         Assert.Contains(typeof(NullDriver), types);
     }

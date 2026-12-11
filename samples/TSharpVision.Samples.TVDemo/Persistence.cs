@@ -92,7 +92,7 @@ public partial class TVDemoApp
             var existing = new List<TWindow>();
             desktop.ForEachView(v => { if (v is TWindow w && DesktopState.Supports(w)) existing.Add(w); });
             foreach (var window in existing) window.ShutDown();
-            for (int i = snapshot.Windows.Count - 1; i >= 0; i--) desktop.Insert(snapshot.Windows[i]);
+            for (int i = snapshot.Windows.Count - 1; i >= 0; i--) desktop.Insert(DemoWindows.AllowMinimize(snapshot.Windows[i]));
             ApplyPalettes(snapshot.Palettes);
             _nextWinNum = (ushort)(snapshot.Windows.Select(w => (int)w.number).DefaultIfEmpty(0).Max() + 1);
             MsgBox.MessageBox(DeskTop, $"Restored {snapshot.Windows.Count} demonstration windows and palette ({PaletteModeName(AppPalette)}{(snapshot.Legacy ? ", older snapshot" : "")}).\nOther windows remain open.",

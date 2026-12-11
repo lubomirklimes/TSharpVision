@@ -25,6 +25,7 @@
     <Project Path="tests/TSharpVision.Terminal.Tests/TSharpVision.Terminal.Tests.csproj" />
   </Folder>
   <Folder Name="/Samples/">
+    <Project Path="samples/TSharpVision.Samples.AotDemo/TSharpVision.Samples.AotDemo.csproj" />
     <Project Path="samples/TSharpVision.Samples.TVDemo/TSharpVision.Samples.TVDemo.csproj" />
     <Project Path="samples/TSharpVision.Samples.TVEdit/TSharpVision.Samples.TVEdit.csproj" />
     <Project Path="samples/TSharpVision.Samples.TVIntl/TSharpVision.Samples.TVIntl.csproj" Id="3d6694da-b801-45e9-8e1f-7ab20c785836" />

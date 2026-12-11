@@ -94,7 +94,7 @@ public class TListViewer : TView
         }
 
         indent = (hScrollBar != null) ? hScrollBar.value : 0;
-        colWidth = size.x / numCols + 1;
+        colWidth = ColumnWidth;
 
         for (i = 0; i < size.y; i++)
         {
@@ -175,6 +175,12 @@ public class TListViewer : TView
     /// <inheritdoc />
     public override TPalette GetPalette() => _palette;
 
+    /// <summary>Cells from one item column's start to the next: the column pitch <see cref="Draw"/> and mouse handling share.</summary>
+    internal int ColumnWidth => size.x / numCols + 1;
+
+    /// <summary>The item index under a local cell, as mouse handling computes it (it may lie outside the range).</summary>
+    internal int ItemAtLocal(TPoint local) => local.y + (size.y * (local.x / ColumnWidth)) + topItem;
+
     /// <summary>Supplies display text for a zero-based item with the requested maximum length; the base implementation returns empty text.</summary>
     public virtual string GetText(int item, int maxLen) => string.Empty;
 
@@ -187,7 +193,6 @@ public class TListViewer : TView
     public override void HandleEvent(ref TEvent @event)
     {
         TPoint mouse;
-        int colWidth;
         int oldItem, newItem;
         int count;
         const int mouseAutosToSkip = 4;
@@ -202,10 +207,9 @@ public class TListViewer : TView
                 ClearEvent(ref @event);
                 return;
             }
-            colWidth = size.x / numCols + 1;
             oldItem = focused;
             mouse = MakeLocal(@event.mouse.where);
-            newItem = mouse.y + (size.y * (mouse.x / colWidth)) + topItem;
+            newItem = ItemAtLocal(mouse);
             count = 0;
             do
             {
@@ -214,7 +218,7 @@ public class TListViewer : TView
                 oldItem = newItem;
                 mouse = MakeLocal(@event.mouse.where);
                 if (MouseInView(@event.mouse.where))
-                    newItem = mouse.y + (size.y * (mouse.x / colWidth)) + topItem;
+                    newItem = ItemAtLocal(mouse);
                 else
                 {
                     if (numCols == 1)

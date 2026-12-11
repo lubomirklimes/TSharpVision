@@ -28,6 +28,8 @@
     <ProjectReference Include="..\TSharpVision.TestSupport\TSharpVision.TestSupport.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- AotDemo: only its help and resource loading; the rest needs its explicit drivers. -->
+    <Compile Include="..\..\samples\TSharpVision.Samples.AotDemo\DemoAssets.cs" Link="Samples\AotDemo\DemoAssets.cs" />
     <!-- Exercise the sample against NullDriver without referencing executable drivers. -->
     <Compile Include="..\..\samples\TSharpVision.Samples.TVDemo\*.cs"
              Exclude="..\..\samples\TSharpVision.Samples.TVDemo\Program.cs"

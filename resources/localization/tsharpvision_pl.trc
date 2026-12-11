@@ -138,4 +138,18 @@ resource strings "sharpvision.intl" {
   Table_Loading = "Wczytywanie…";
   Table_NoColumns = "<brak kolumn>";
   Table_RowUnavailable = "! nie dostarczono wiersza";
+
+  WinList_Title = "Lista okien";
+  WinList_Label_Windows = "~O~kna (od przodu do tyłu):";
+  WinList_Btn_SwitchTo = "~P~rzełącz na";
+  WinList_Btn_Minimize = "~M~inimalizuj";
+  WinList_Empty = "Brak otwartych okien.";
+  WinList_State_Normal = "Normalne";
+  WinList_State_Zoomed = "Powiększone";
+  WinList_State_Minimized = "Zminimalizowane";
+  WinList_Untitled = "(bez tytułu)";
+  WinList_Item = "{0} - {1}";
+  WinList_Duplicate = "{0} ({1})";
+  WinList_Err_Closed = "Okno nie jest już otwarte.";
+  WinList_Err_CannotMinimize = "Nie można zminimalizować okna \"{0}\".";
 }

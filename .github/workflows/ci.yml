@@ -31,6 +31,34 @@ jobs:
       - run: dotnet build TSharpVision.slnx -c Release -t:Rebuild --no-restore -v minimal -warnaserror
       - run: dotnet test TSharpVision.slnx -c Release --no-build --no-restore -v minimal --results-directory TestResults/ci/${{ github.run_id }}-${{ github.run_attempt }}
 
+  native-aot-smoke:
+    # Native AOT regression gate for win-x64 only: publishes AotDemo (text tier) with PublishAot, fails on any IL
+    # warning, and runs its headless self-check from another working directory. Then builds a small application from
+    # freshly packed TSharpVision packages (local feed, never pushed) and checks that it deploys as one executable,
+    # Native AOT and managed single-file, configured from code with hostile .cfg files present. No window or GPU is used.
+    name: Native AOT smoke (win-x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish AotDemo as Native AOT and run its self-check
+        shell: pwsh
+        run: ./scripts/aot-smoke.ps1 -OutputDirectory artifacts/aot-smoke/win-x64
+      - name: Build a package consumer as one executable (Native AOT and single-file)
+        shell: pwsh
+        run: ./scripts/portable-consumer-smoke.ps1 -OutputDirectory artifacts/portable-consumer
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: aot-smoke-log
+          path: |
+            artifacts/aot-smoke/*.log
+            artifacts/portable-consumer/*.log
+            artifacts/portable-consumer/*.txt
+          if-no-files-found: ignore
+
   pack:
     name: Pack repository-version packages
     needs: build-test

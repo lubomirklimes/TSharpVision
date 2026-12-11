@@ -1,15 +1,68 @@
 using TSharpVision;
 using TSharpVision.Config;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using System.Runtime.CompilerServices;
 
 namespace TSharpVision.Drivers;
 
 /// <summary>Discovers and selects screen-driver implementations using platform, configuration, and registration priority.</summary>
+/// <remarks>
+/// <para>Discovery loads the managed assemblies beside the application and looks for <see cref="ScreenDriverAttribute"/>
+/// registrations. It runs once, the first time a driver is selected (<see cref="CreateScreenDriver"/>, or the first
+/// <see cref="TDisplay"/> constructed while <see cref="TDisplay.driver"/> is null); reading or setting
+/// <see cref="WindowTitle"/>, <see cref="Configuration"/> or configuration sections never scans the folder.</para>
+/// <para>Discovery uses reflection over assemblies loaded from files, so it is not compatible with trimming or Native
+/// AOT. A trimmed or Native AOT application names its driver with
+/// <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/> (or assigns an initialized driver to
+/// <see cref="TDisplay.driver"/>); see <c>samples/TSharpVision.Samples.AotDemo</c>. Without either, startup there
+/// fails with an <see cref="InvalidOperationException"/> that names these paths, and discovery never runs.</para>
+/// <para>Where a driver comes from, in order: an initialized driver already in <see cref="TDisplay.driver"/>; the
+/// factory registered with <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/>; discovery.</para>
+/// </remarks>
 public class ScreenDriverFactory
 {
-    private static readonly Type[] DriverTypes;
+    internal const string DiscoveryRequiresUnreferencedCode =
+        "Screen-driver discovery loads assemblies from the application folder and constructs driver types by reflection. "
+        + "Trimmed and Native AOT applications must name their driver with TSharpVisionRuntime.UseDriver instead.";
+
+    /// <summary>
+    /// The feature switch that turns driver discovery off. The package sets it to false for trimmed and Native AOT
+    /// publishing, so the reflection behind discovery is removed and startup without a registered driver reports the
+    /// explicit path instead of failing later.
+    /// </summary>
+    internal const string DiscoverySwitch = "TSharpVision.Drivers.ScreenDriverFactory.IsDiscoverySupported";
+
+    /// <summary>
+    /// Whether driver discovery may run: dynamic code is available (not Native AOT, not a <c>PublishAot</c> project
+    /// under <c>dotnet run</c>) and <see cref="DiscoverySwitch"/> is not turned off (trimmed publishing).
+    /// </summary>
+    [FeatureSwitchDefinition(DiscoverySwitch)]
+    internal static bool IsDiscoverySupported =>
+        RuntimeFeature.IsDynamicCodeSupported
+        && (!AppContext.TryGetSwitch(DiscoverySwitch, out bool enabled) || enabled);
+
+    // The driver factory TSharpVisionRuntime.UseDriver registered, and its optional fallback; null means discovery.
+    private sealed record DriverRegistration(Func<IDriver> Factory, Func<IDriver>? Fallback);
+    private static DriverRegistration? s_registration;
+
+    /// <summary>Registers the explicit driver factory (last call wins).</summary>
+    internal static void RegisterDriver(Func<IDriver> factory, Func<IDriver>? fallback)
+        => Volatile.Write(ref s_registration, new DriverRegistration(factory, fallback));
+
+    /// <summary>Removes the explicit registration, so selection goes back to discovery (tests).</summary>
+    internal static void ClearDriverRegistration() => Volatile.Write(ref s_registration, null);
+
+    /// <summary>Whether a driver factory is registered.</summary>
+    internal static bool HasDriverRegistration => Volatile.Read(ref s_registration) is not null;
+
+    // Discovered on first use, never in the static constructor: an application that assigns TDisplay.driver
+    // and only reads WindowTitle or Configuration never scans its folder.
+    private static Type[]? s_driverTypes;
+    private static readonly object s_discoveryLock = new();
+    private static int s_discoveryRuns;
     private static TSharpVisionConfiguration? _configuration;
     private static readonly Dictionary<Type, IConfigurationSection> _registeredSections = new();
 
@@ -68,7 +121,32 @@ public class ScreenDriverFactory
     public static T? TryGetConfigSection<T>() where T : class, IConfigurationSection
         => _registeredSections.TryGetValue(typeof(T), out var section) ? (T)section : null;
 
-    static ScreenDriverFactory()
+    /// <summary>How many times discovery has scanned the application folder in this process (0 or 1; tests).</summary>
+    internal static int DiscoveryRuns => Volatile.Read(ref s_discoveryRuns);
+
+    // The registered driver types beside the application, discovered on first use.
+    private static Type[] DriverTypes
+    {
+        [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
+        get
+        {
+            Type[]? types = Volatile.Read(ref s_driverTypes);
+            if (types != null) return types;
+            lock (s_discoveryLock)
+            {
+                if (s_driverTypes == null)
+                {
+                    types = DiscoverDriverTypes();
+                    Interlocked.Increment(ref s_discoveryRuns);
+                    Volatile.Write(ref s_driverTypes, types);
+                }
+                return s_driverTypes;
+            }
+        }
+    }
+
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
+    private static Type[] DiscoverDriverTypes()
     {
         string currentDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
@@ -100,7 +178,7 @@ public class ScreenDriverFactory
             }
         }
 
-        DriverTypes = assemblies
+        return assemblies
             .SelectMany(assembly =>
             {
                 try
@@ -183,6 +261,7 @@ public class ScreenDriverFactory
     /// <summary>The environment variable that overrides <c>[driver] name</c>.</summary>
     internal const string DriverEnvironmentVariable = "TSHARPVISION_DRIVER";
 
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
     private static Type? GetDriverTypeForPlatform(Platform platform) => SelectDriverForPlatform(platform).Type;
 
     /// <summary>
@@ -190,6 +269,7 @@ public class ScreenDriverFactory
     /// <see cref="DriverStartupFallbackException"/> names: only for automatic selection (nothing requested, or a name
     /// that is not registered) and for the portable <c>sdl</c> alias, never with a driver decorator configured.
     /// </summary>
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
     private static (Type? Type, bool AllowsFallback) SelectDriverForPlatform(Platform platform)
     {
         var registrations = DriverTypes
@@ -233,7 +313,63 @@ public class ScreenDriverFactory
     /// selected driver fails with a <see cref="DriverStartupFallbackException"/> and the selection allows it, the
     /// failed driver is disposed and the named fallback is constructed and initialized once.
     /// </summary>
+    /// <remarks>
+    /// A factory registered with <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/> takes
+    /// precedence, and discovery does not run (see <see cref="StartRegisteredDriver"/>). Without one, under Native AOT
+    /// or trimming there are no managed driver assemblies to discover, so this throws the error that names the
+    /// explicit path without scanning. The check is a constant there, so the reflection-based discovery behind it is
+    /// not compiled into the application. The same check applies under the JIT when the application turned dynamic
+    /// code off (a <c>PublishAot</c> project run with <c>dotnet run</c> does), so such a project meets the Native AOT
+    /// requirement before it is published.
+    /// </remarks>
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "Discovery runs only while IsDiscoverySupported. That feature switch is false under Native AOT "
+            + "(no dynamic code) and is set to false by the package for trimmed publishing, so the trimmer removes the call.")]
     internal static IDriver CreateAndInitializeScreenDriver()
+    {
+        if (Volatile.Read(ref s_registration) is { } registration)
+            return StartRegisteredDriver(registration.Factory, registration.Fallback, Console.Error);
+        if (!IsDiscoverySupported)
+            throw NoDiscoverableDriver(GetCurrentPlatform());
+        return DiscoverAndInitializeScreenDriver();
+    }
+
+    /// <summary>
+    /// Constructs a driver with <paramref name="factory"/> and initializes it. When initialization fails with the
+    /// startup-fallback signal (a GPU driver that cannot get a device) and <paramref name="fallback"/> is given, the
+    /// failed driver is disposed and the fallback is constructed and initialized once, as automatic selection does.
+    /// Every other failure propagates unchanged after the driver that failed is disposed; nothing is retried, and
+    /// discovery never runs.
+    /// </summary>
+    internal static IDriver StartRegisteredDriver(Func<IDriver> factory, Func<IDriver>? fallback, TextWriter? log)
+    {
+        IDriver driver = factory()
+            ?? throw new InvalidOperationException("The driver factory passed to TSharpVisionRuntime.UseDriver returned null.");
+        bool primaryReleased = false;
+        try
+        {
+            return InitializeWithFallback(driver, allowFallback: fallback is not null, _ =>
+            {
+                // InitializeWithFallback has disposed the failed driver before it asks for the fallback.
+                primaryReleased = true;
+                return fallback!()
+                    ?? throw new InvalidOperationException(
+                        "The fallback driver factory passed to TSharpVisionRuntime.UseDriver returned null.");
+            }, log);
+        }
+        catch (Exception failure) when (!primaryReleased)
+        {
+            try { (driver as IDisposable)?.Dispose(); }
+            catch (Exception cleanup)
+            {
+                throw new AggregateException($"{driver.GetType().Name} could not start, and its cleanup failed.", failure, cleanup);
+            }
+            throw;
+        }
+    }
+
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
+    private static IDriver DiscoverAndInitializeScreenDriver()
     {
         Platform platform = GetCurrentPlatform();
         var (driverType, allowsFallback) = SelectDriverForPlatform(platform);
@@ -289,6 +425,7 @@ public class ScreenDriverFactory
     }
 
     // The registered driver named exactly name for platform, constructed (not initialized); null when absent.
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
     private static IDriver? CreateRegisteredDriver(Platform platform, string name)
     {
         Type? type = DriverTypes.FirstOrDefault(t => t.GetCustomAttributes<ScreenDriverAttribute>()
@@ -378,12 +515,34 @@ public class ScreenDriverFactory
     }
 
     /// <summary>Constructs the selected driver for the current platform without initializing it; throws InvalidOperationException if none is available.</summary>
+    /// <remarks>
+    /// Selection discovers drivers by reflection over the application folder, which trimming and Native AOT do not
+    /// support. There this throws the error that names the explicit path,
+    /// <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/>. This method always discovers: it
+    /// does not use a registered factory.
+    /// </remarks>
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
     public static IDriver CreateScreenDriver()
     {
         Platform platform = GetCurrentPlatform();
+        if (!IsDiscoverySupported)
+            throw NoDiscoverableDriver(platform);
         return ConstructDriver(platform, GetDriverTypeForPlatform(platform));
     }
 
+    /// <summary>
+    /// The startup error of a trimmed or Native AOT application that registered no driver: discovery has no managed
+    /// assemblies to load there, so it names the explicit registration path instead.
+    /// </summary>
+    internal static InvalidOperationException NoDiscoverableDriver(Platform platform) => new(
+        $"No screen driver is registered for platform {platform}. Driver discovery is unavailable because this "
+        + "application is trimmed or does not support dynamic code (Native AOT, or a PublishAot project under dotnet run). "
+        + "Name the driver before the application starts, for example "
+        + "TSharpVisionRuntime.UseDriver(() => new Win32ConsoleDriver()) (or NullDriver, AnsiTerminalDriver, "
+        + "SDLGpuDriver, SDLDriver), or assign an initialized driver to TDisplay.driver. "
+        + "See samples/TSharpVision.Samples.AotDemo.");
+
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
     private static IDriver ConstructDriver(Platform platform, Type? driverType)
     {
         if (driverType != null)
@@ -402,7 +561,11 @@ public class ScreenDriverFactory
                 Environment.GetEnvironmentVariable(DriverEnvironmentVariable), _configuration?.Driver.Name));
         }
 
-        throw new InvalidOperationException($"No screen driver found for platform {platform}.");
+        throw new InvalidOperationException(
+            $"No screen driver found for platform {platform}. Reference a driver package (for example "
+            + "TSharpVision.Drivers.Console, TSharpVision.Drivers.Terminal or TSharpVision.Drivers.SDL) so its assembly is "
+            + "deployed beside the application, or name the driver with TSharpVisionRuntime.UseDriver before the "
+            + "application starts.");
     }
 
     /// <summary>The environment variable naming an <see cref="IDriverDecorator"/> provider type.</summary>
@@ -412,6 +575,9 @@ public class ScreenDriverFactory
     /// Hands <paramref name="backend"/> to the named provider. Ownership moves only when a non-null driver
     /// comes back; on every failure the never-initialized backend is disposed here and the error rethrown.
     /// </summary>
+    /// <remarks>A diagnostics hook of discovery: the provider is found by type name, which trimming and Native AOT do
+    /// not support.</remarks>
+    [RequiresUnreferencedCode(DiscoveryRequiresUnreferencedCode)]
     internal static IDriver Decorate(IDriver backend, string providerName, string? requestedBackend)
     {
         try

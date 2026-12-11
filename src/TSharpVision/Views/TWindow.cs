@@ -25,6 +25,9 @@ public class TWindow : TGroup
     private bool _closeInProgress;
     private bool _closeCompleted;
     private bool _shutDownCompleted;
+    // Minimized implies hidden (sfVisible clear); hidden does not imply minimized. Cleared by any real show and by
+    // ShutDown. Session state only: never streamed (see Write).
+    private bool _minimized;
 
     /// <summary>Creates a framed window at owner-relative cell bounds with a title and selection number; move, grow, close, and zoom are initially enabled.</summary>
     public TWindow(TRect bounds, string? aTitle, ushort aNumber) : base(bounds)
@@ -71,6 +74,7 @@ public class TWindow : TGroup
     {
         if (_shutDownCompleted) return;
         _shutDownCompleted = true;
+        _minimized = false;
         frame = null;
         base.ShutDown();
         _closeCompleted = true;
@@ -111,6 +115,10 @@ public class TWindow : TGroup
     /// <inheritdoc />
     public override void HandleEvent(ref TEvent @event)
     {
+        // A minimized window and its children take no part in keyboard dispatch, not even in the pre- or post-process
+        // phase. Commands and broadcasts still arrive (cmClose sent to it, Alt+number, close-all loops).
+        if (_minimized && @event.What == Events.evKeyDown) return;
+
         base.HandleEvent(ref @event);
 
         if (@event.What == Events.evCommand)
@@ -154,6 +162,16 @@ public class TWindow : TGroup
                         ClearEvent(ref @event);
                     }
                     break;
+                case Views.cmMinimize:
+                    if ((flags & Views.wfMinimize) != 0
+                        && (@event.message.infoPtr == null
+                            || ReferenceEquals(@event.message.infoPtr, this)))
+                    {
+                        // A refused request (modal, nested, ...) is consumed too, so it does not travel further.
+                        Minimize();
+                        ClearEvent(ref @event);
+                    }
+                    break;
             }
         }
         else if (@event.What == Events.evKeyDown)
@@ -180,9 +198,65 @@ public class TWindow : TGroup
                  && @event.message.infoInt == number
                  && (options & Views.ofSelectable) != 0)
         {
-            Select();
+            // Alt+number brings a minimized window back: one more keyboard path besides a window list.
+            if (_minimized) Restore();
+            else Select();
             ClearEvent(ref @event);
         }
+    }
+
+    /// <summary>
+    /// Whether this window may be minimized now: <see cref="Views.wfMinimize"/> is set, it is a top-level window
+    /// directly on a <see cref="TDeskTop"/>, it is not modal, no modal view other than the application is executing,
+    /// and it has not been shut down. Independent of whether it is currently minimized.
+    /// </summary>
+    /// <remarks>Override to refuse minimization in more cases; returning true where the base returns false is not supported.</remarks>
+    public virtual bool CanMinimize =>
+        (flags & Views.wfMinimize) != 0
+        && !_shutDownCompleted
+        && owner is TDeskTop
+        && (state & Views.sfModal) == 0
+        && (ModalTopView == null || ModalTopView is TProgram);
+
+    /// <summary>
+    /// Whether this window is minimized: removed from drawing, pointer hit testing, selection and keyboard dispatch
+    /// while it stays in its desktop with its contents, bounds and zoom state intact. A minimized window is always
+    /// hidden; a window hidden by <see cref="TView.Hide"/> is not minimized.
+    /// </summary>
+    public bool IsMinimized => _minimized;
+
+    /// <summary>
+    /// Minimizes the window when <see cref="CanMinimize"/> allows it and it is shown. The window is hidden without
+    /// closing it; the front-most remaining visible window becomes current, or none. Returns true when the window is
+    /// minimized afterwards (also when it already was), false when the request was refused and nothing changed.
+    /// </summary>
+    public virtual bool Minimize()
+    {
+        if (_minimized) return true;
+        if (!CanMinimize || (state & Views.sfVisible) == 0) return false;
+        _minimized = true;
+        SetState(Views.sfVisible, false);
+        if ((state & Views.sfVisible) != 0) { _minimized = false; return false; }
+        return true;
+    }
+
+    /// <summary>
+    /// Restores a minimized window: it is shown again with its previous bounds (a zoomed window stays zoomed), brought
+    /// to the front and selected. Returns false, changing nothing, when the window is not minimized. Only reverses
+    /// <see cref="Minimize"/>; it never changes the zoom state.
+    /// </summary>
+    public virtual bool Restore()
+    {
+        if (!_minimized || _shutDownCompleted) return false;
+        TGroup? desktop = owner;
+        if (desktop != null)
+        {
+            // Relink in front while still hidden (no drawing), so the window is drawn once, on top.
+            if ((options & Views.ofTopSelect) != 0) MakeFirst();
+        }
+        SetState(Views.sfVisible, true); // clears _minimized
+        if (desktop != null && ReferenceEquals(owner, desktop)) Select();
+        return true;
     }
 
     /// <summary>Creates a frame occupying the supplied window-local cell bounds.</summary>
@@ -192,6 +266,8 @@ public class TWindow : TGroup
     /// <remarks>Selection also updates the active frame and enables or disables standard window commands.</remarks>
     public override void SetState(ushort aState, bool enable)
     {
+        // Any real show ends minimization, whoever asks for it, so the two facts can never disagree.
+        if ((aState & Views.sfVisible) != 0 && enable) _minimized = false;
         base.SetState(aState, enable);
         if ((aState & Views.sfSelected) != 0)
         {
@@ -204,6 +280,8 @@ public class TWindow : TGroup
             if ((flags & (Views.wfGrow | Views.wfMove)) != 0) C(Views.cmResize);
             if ((flags & Views.wfClose) != 0) C(Views.cmClose);
             if ((flags & Views.wfZoom)  != 0) C(Views.cmZoom);
+            // Selection of a window that may not be minimized now (modal, nested) leaves cmMinimize as it was.
+            if ((flags & Views.wfMinimize) != 0 && (!enable || CanMinimize)) C(Views.cmMinimize);
         }
     }
 
@@ -268,7 +346,13 @@ public class TWindow : TGroup
     /// <inheritdoc />
     public override void Write(Opstream os)
     {
-        base.Write(os);          // TGroup.Write: TView fields + children + currentIndex
+        // Minimization is session state and the stream format has no place for it: a minimized window is written as
+        // the shown window it will be when restored, so reading it back never yields an unreachable hidden window.
+        // The flag alone is set for the write; nothing is drawn and selection is untouched.
+        bool writeAsShown = _minimized && (state & Views.sfVisible) == 0;
+        if (writeAsShown) state |= Views.sfVisible;
+        try { base.Write(os); } // TGroup.Write: TView fields + children + currentIndex
+        finally { if (writeAsShown) state = (ushort)(state & ~Views.sfVisible); }
         os.WriteByte(flags);
         os.WriteTRect(zoomRect);
         os.WriteShort(number);

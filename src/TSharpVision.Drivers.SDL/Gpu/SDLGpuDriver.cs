@@ -63,7 +63,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         | KeyboardCapabilities.DistinctNumericKeypad | KeyboardCapabilities.StandaloneMetaTransitions;
 
     /// <summary>
-    /// Lead cells are drawn as whole grapheme clusters across their cells (TV13m), so <see cref="TextCapabilities.WideCells"/>
+    /// Lead cells are drawn as whole grapheme clusters across their cells, so <see cref="TextCapabilities.WideCells"/>
     /// and <see cref="TextCapabilities.ClusterText"/> always; <see cref="TextCapabilities.ColorGlyphs"/> once the renderer
     /// has loaded a colour emoji font that rasterises in colour on this machine.
     /// </summary>
@@ -246,7 +246,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             _attached = false;
             string message = $"{GetType().Name} initialization failed: {ex.Message}";
             // Everything this attempt started is released above, so a missing GPU device or swapchain lets automatic
-            // selection start the SDL renderer driver instead (TV13s). Any other failure is reported as before.
+            // selection start the SDL renderer driver instead. Any other failure is reported as before.
             if (ex is SdlGpuUnavailableException)
                 throw new DriverStartupFallbackException(message, nameof(SDLDriver), ex);
             throw new InvalidOperationException(message, ex);
@@ -254,12 +254,12 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     }
 
     /// <summary>
-    /// Test seam (TV13s): makes startup fail at a stage. Process-wide, read when an instance is constructed;
+    /// Test seam: makes startup fail at a stage. Process-wide, read when an instance is constructed;
     /// None in normal use.
     /// </summary>
     internal static SdlGpuStartupFault StartupFaultForAllInstancesForTesting { get; set; }
 
-    /// <summary>Test seam (TV13s): makes this instance's startup fail at a stage; None in normal use.</summary>
+    /// <summary>Test seam: makes this instance's startup fail at a stage; None in normal use.</summary>
     internal SdlGpuStartupFault StartupFaultForTesting { get; set; } = StartupFaultForAllInstancesForTesting;
 
     /// <inheritdoc />

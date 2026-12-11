@@ -96,6 +96,10 @@ See [command-line tools](https://github.com/lubomirklimes/TSharpVision/blob/main
 - [Source and issues](https://github.com/lubomirklimes/TSharpVision)
 - [Releases](https://github.com/lubomirklimes/TSharpVision/releases)
 
+## New in 1.4.0
+
+Window minimization (opt-in `wfMinimize`) and a keyboard-friendly window list (`TWindowListDialog`), asynchronous UI callbacks (`TView.Post(Action)`, `InvokeAsync`, `RunAsync` and `TProgram.HandleAsyncFailure`), hardened help files, Native AOT applications that name their driver with `TSharpVisionRuntime.UseDriver`, and configuration from code only with `TSharpVisionRuntime.UseConfiguration`, which reads no `.cfg` file. A text-driver application deploys as one executable. Native AOT is verified on `win-x64`; see the [platform support guide](https://github.com/lubomirklimes/TSharpVision/blob/main/docs/platform-support.md#native-aot) and the AotDemo sample. All changes are additive to 1.3.0.
+
 ## New in 1.3.0
 
 The Unicode text release: text is laid out by Unicode 16.0 grapheme cluster (wide CJK and emoji, combining marks, ZWJ sequences), drivers report `IDriver.TextCapabilities`, and the editor adds multi-level Undo/Redo (Ctrl+Z, Ctrl+Y), Select All, UTF-16 files and a prompt for mixed line endings. The AppContext switch `TSharpVision.Text.LegacyCellWidth` restores the 1.2 cell widths. Unicode data notices are in `THIRD-PARTY-NOTICES.md` at the package root (repository source: `resources/licences/THIRD-PARTY-NOTICES.md`). Borland C++ provenance and the original archive notices accompany them in `BORLAND-TURBO-VISION-NOTICE.md`, `BORLAND-README.txt` and `BORLAND-DISCLAIMER.txt`. Native deployment requirements and qualification limits are described in the [platform support guide](https://github.com/lubomirklimes/TSharpVision/blob/main/docs/platform-support.md).

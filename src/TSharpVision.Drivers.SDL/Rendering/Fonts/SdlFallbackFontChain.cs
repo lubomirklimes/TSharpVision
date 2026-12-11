@@ -17,7 +17,7 @@ internal enum SdlFallbackFontRole
 internal readonly record struct SdlFallbackFont(SdlFallbackFontRole Role, string Path);
 
 /// <summary>
-/// The per-OS chain of fallback fonts a grapheme cluster is resolved against after the base font (TV13m). Nothing is
+/// The per-OS chain of fallback fonts a grapheme cluster is resolved against after the base font. Nothing is
 /// bundled: every entry is a system font path, used only when the file exists. Windows order (verified on this host,
 /// U0-A): <c>seguiemj.ttf</c> (colour emoji, COLR) -> <c>YuGothM.ttc</c> / <c>msyh.ttc</c> (outline CJK; <c>msgothic.ttc</c>
 /// is deliberately absent: its small bitmap strikes render corrupted) -> <c>seguisym.ttf</c>. macOS and Linux lists are
@@ -134,7 +134,7 @@ internal enum SdlClusterCoverage
 }
 
 /// <summary>
-/// Picks ONE primary font for a whole cluster (TV13m, U0-A: SDL_ttf's own fallback splits ZWJ/flag/VS clusters, so the
+/// Picks ONE primary font for a whole cluster (SDL_ttf's own fallback splits ZWJ/flag/VS clusters, so the
 /// cluster must be shaped by a single font that covers it). Pure: font coverage comes through a delegate.
 /// </summary>
 internal static class SdlClusterFontResolver

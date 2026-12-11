@@ -139,4 +139,18 @@ resource strings "sharpvision.intl" {
   Table_Loading = "Načítání…";
   Table_NoColumns = "<žádné sloupce>";
   Table_RowUnavailable = "! řádek nebyl dodán";
+
+  WinList_Title = "Seznam oken";
+  WinList_Label_Windows = "~O~kna (zepředu dozadu):";
+  WinList_Btn_SwitchTo = "~P~řepnout na";
+  WinList_Btn_Minimize = "~M~inimalizovat";
+  WinList_Empty = "Nejsou otevřena žádná okna.";
+  WinList_State_Normal = "Normální";
+  WinList_State_Zoomed = "Zvětšené";
+  WinList_State_Minimized = "Minimalizované";
+  WinList_Untitled = "(bez názvu)";
+  WinList_Item = "{0} - {1}";
+  WinList_Duplicate = "{0} ({1})";
+  WinList_Err_Closed = "Okno již není otevřené.";
+  WinList_Err_CannotMinimize = "Okno \"{0}\" nelze minimalizovat.";
 }

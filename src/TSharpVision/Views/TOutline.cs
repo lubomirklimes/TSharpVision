@@ -101,6 +101,29 @@ public abstract class TOutlineViewer : TScroller
             WriteLine(0, firstBlank, size.x, size.y - firstBlank, buffer);
     }
 
+    /// <summary>One row as <see cref="Draw"/> writes it (see <see cref="VisitDrawnRows"/>).</summary>
+    internal delegate void DrawnRowVisitor(int y, int position, bool focused, bool selected, int graphCells, string text);
+
+    /// <summary>
+    /// The rows <see cref="Draw"/> writes, with the same decisions — the row's view-local line,
+    /// its position, the focused colour (focused position while the viewer has the focus), the selected colour
+    /// (<see cref="IsSelected"/> otherwise) and how many of its leading cells are the tree graph after horizontal
+    /// scrolling. Reads only; draws nothing.
+    /// </summary>
+    internal void VisitDrawnRows(DrawnRowVisitor visit)
+    {
+        int lastPosition = Math.Min(limit.y, delta.y + size.y);
+        for (int position = Math.Max(0, delta.y); position < lastPosition; position++)
+        {
+            GetTraversalData(position, out TNode? node, out int level, out long lines, out ushort flags);
+            if (node == null) break;
+            bool focused = position == foc && (state & Views.sfFocused) != 0;
+            bool selected = !focused && IsSelected(position);
+            int graphCells = Math.Clamp(CellText.Measure(GetGraph(level, lines, flags)) - delta.x, 0, Math.Max(0, size.x));
+            visit(position - delta.y, position, focused, selected, graphCells, GetText(node));
+        }
+    }
+
     /// <summary>Records a newly focused visible position; derived viewers may override focus bookkeeping.</summary>
     public virtual void Focused(int i) => foc = i;
 
@@ -317,7 +340,8 @@ public abstract class TOutlineViewer : TScroller
         return this;
     }
 
-    private void AdjustFocus(int newFocus)
+    // Internal (not private) so code in this assembly can move the focus exactly as the keys do.
+    internal void AdjustFocus(int newFocus)
     {
         if (limit.y == 0)
             newFocus = 0;

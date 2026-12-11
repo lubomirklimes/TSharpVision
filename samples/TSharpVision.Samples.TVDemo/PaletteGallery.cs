@@ -258,6 +258,6 @@ public partial class TVDemoApp
         // Inserted last, the blue window is on top; Alt+1/2/3 or F6 switch between the parents.
         foreach (TWindow window in new TWindow[] { gallery.Gray, gallery.Custom, gallery.Blue })
             if (ValidView(window) != null)
-                DeskTop.Insert(window);
+                DeskTop.Insert(DemoWindows.AllowMinimize(window));
     }
 }

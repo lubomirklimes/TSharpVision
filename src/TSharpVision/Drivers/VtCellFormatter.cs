@@ -8,7 +8,7 @@ namespace TSharpVision.Drivers;
 /// authority. Shared by the ANSI terminal driver and the Windows console driver's Windows Terminal tier.
 /// </summary>
 /// <remarks>
-/// <para>A terminal measures text by its own rules, which can differ from the core's (TV13j U0-B: legacy conhost
+/// <para>A terminal measures text by its own rules, which can differ from the core's (legacy conhost
 /// advances one column per UTF-16 unit; a lone regional indicator is one column in Windows Terminal but two in the
 /// core). The formatter therefore never trusts the terminal's advance for text whose width is uncertain: after each
 /// such cluster it moves the cursor back to the core's column with CUP before the next cell is written.</para>

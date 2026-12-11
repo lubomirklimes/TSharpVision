@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Minimal Native AOT sample. The application names its driver with TSharpVisionRuntime.UseDriver before it
+    constructs TApplication, so no assembly discovery runs. See README.md.
+
+    dotnet run keeps JIT behavior; PublishAot only affects dotnet publish.
+    Text tier (default): Core + Console + Terminal (+ NullDriver from Core).
+    Both tiers ship Help/aotdemo.hlp and aotdemo.tvr, compiled from Assets/ by the repository's svhc and svrc.
+    SDL tier: -p:AotDemoSdl=true adds TSharpVision.Drivers.SDL and its native libraries.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>TSharpVision.Samples.AotDemo</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- One warning per site, so a regression names its source. IL warnings are not silenced. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <!-- The publish directory carries the executable and its runtime files, not the libraries' XML documentation. -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <!-- The help and resource compilers are referenced only to be built and run at build time (see below). -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AotDemoSdl)' == 'true'">
+    <DefineConstants>$(DefineConstants);AOTDEMO_SDL</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TSharpVision\TSharpVision.csproj" />
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.Console\TSharpVision.Drivers.Console.csproj" />
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.Terminal\TSharpVision.Drivers.Terminal.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AotDemoSdl)' == 'true'">
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.SDL\TSharpVision.Drivers.SDL.csproj" />
+  </ItemGroup>
+
+  <!--
+    Help and resources. svhc and svrc compile the sources in Assets/ on every build; the outputs are copied to the
+    output and publish directories as Help/aotdemo.hlp and aotdemo.tvr, where the application finds them through
+    AppContext.BaseDirectory. The compilers are the repository's own tool projects, built for the SDK host
+    (no runtime identifier), whatever runtime the sample is published for.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\TSharpVision.ResourceCompiler\TSharpVision.ResourceCompiler.csproj"
+                      ReferenceOutputAssembly="false" Private="false"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot" />
+    <ProjectReference Include="..\..\tools\TSharpVision.HelpCompiler\TSharpVision.HelpCompiler.csproj"
+                      ReferenceOutputAssembly="false" Private="false"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot" />
+    <AotDemoResource Include="Assets/aotdemo.trc" />
+    <AotDemoHelp Include="Assets/aotdemo-help.txt" />
+    <None Remove="Assets/**" />
+  </ItemGroup>
+
+  <Target Name="ResolveAotDemoCompilers" DependsOnTargets="ResolveProjectReferences">
+    <!-- Set here: IntermediateOutputPath is not defined yet where the project's own properties are evaluated. -->
+    <PropertyGroup>
+      <AotDemoAssetDir>$(IntermediateOutputPath)assets\</AotDemoAssetDir>
+    </PropertyGroup>
+    <MSBuild Projects="..\..\tools\TSharpVision.ResourceCompiler\TSharpVision.ResourceCompiler.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained;PublishAot">
+      <Output TaskParameter="TargetOutputs" PropertyName="AotDemoResourceCompilerDll" />
+    </MSBuild>
+    <MSBuild Projects="..\..\tools\TSharpVision.HelpCompiler\TSharpVision.HelpCompiler.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained;PublishAot">
+      <Output TaskParameter="TargetOutputs" PropertyName="AotDemoHelpCompilerDll" />
+    </MSBuild>
+    <Error Condition="!Exists('$(AotDemoResourceCompilerDll)')" Text="Resource compiler not built: '$(AotDemoResourceCompilerDll)'." />
+    <Error Condition="!Exists('$(AotDemoHelpCompilerDll)')" Text="Help compiler not built: '$(AotDemoHelpCompilerDll)'." />
+  </Target>
+
+  <Target Name="CompileAotDemoAssets" DependsOnTargets="ResolveAotDemoCompilers"
+          Inputs="@(AotDemoResource);@(AotDemoHelp);$(AotDemoResourceCompilerDll);$(AotDemoHelpCompilerDll)"
+          Outputs="$(AotDemoAssetDir)aotdemo.tvr;$(AotDemoAssetDir)aotdemo.hlp">
+    <MakeDir Directories="$(AotDemoAssetDir)" />
+    <Exec Command="dotnet &quot;$(AotDemoResourceCompilerDll)&quot; compile &quot;%(AotDemoResource.FullPath)&quot; &quot;$(AotDemoAssetDir)aotdemo.tvr&quot;" />
+    <Exec Command="dotnet &quot;$(AotDemoHelpCompilerDll)&quot; --format v2 --warn-as-error &quot;%(AotDemoHelp.FullPath)&quot; &quot;$(AotDemoAssetDir)aotdemo.hlp&quot; &quot;$(AotDemoAssetDir)aotdemo-help.cs&quot;" />
+  </Target>
+
+  <!-- Separate from the compile step, so the items exist when that step is skipped as up to date. -->
+  <Target Name="IncludeAotDemoAssets" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileAotDemoAssets">
+    <ItemGroup>
+      <None Include="$(AotDemoAssetDir)aotdemo.tvr" Link="aotdemo.tvr"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <None Include="$(AotDemoAssetDir)aotdemo.hlp" Link="Help\aotdemo.hlp"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <FileWrites Include="$(AotDemoAssetDir)aotdemo.tvr;$(AotDemoAssetDir)aotdemo.hlp;$(AotDemoAssetDir)aotdemo-help.cs" />
+    </ItemGroup>
+  </Target>
+
+  <!-- What the TSharpVision package adds to a consuming application (a project reference does not import it):
+       driver discovery is switched off for trimmed and Native AOT publishing. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\src\TSharpVision\buildTransitive\TSharpVision.targets" />
+</Project>

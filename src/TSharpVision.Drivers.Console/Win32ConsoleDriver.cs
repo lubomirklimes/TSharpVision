@@ -517,7 +517,7 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
     /// <remarks>
     /// <para>Single cells keep their historical output. Under the legacy cell-width profile every cell is written
     /// as its <see cref="TScreenChar.Character"/>, exactly as before clusters existed.</para>
-    /// <para>Clusters, from the TV13j U0-B host evidence (conhost and Windows Terminal, code pages 437, 65001,
+    /// <para>Clusters, as measured on the hosts (conhost and Windows Terminal, code pages 437, 65001,
     /// 932 and 852):</para>
     /// <list type="bullet">
     /// <item>A double-width BMP character is a <c>COMMON_LVB_LEADING_BYTE</c> cell plus a

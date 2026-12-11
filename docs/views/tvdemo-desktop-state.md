@@ -41,13 +41,13 @@ reading the snapshot, and copies them back in `ShutDown`. Its changes therefore 
 
 | Key | Content |
 | --- | --- |
-| `metadata` | `TStringCollection`: `"TVDemo desktop 1"`, hex of the **Color** table (including its leading size byte), window count. Same layout as before TV12d. |
+| `metadata` | `TStringCollection`: `"TVDemo desktop 1"`, hex of the **Color** table (including its leading size byte), window count. Same layout as in 1.1. |
 | `window.00000` … | One streamed `TWindow` per saved window, back to front. |
-| `palettes` | `TStringCollection`: `"TVDemo palettes 1"`, `"mode=Color"` / `"mode=BlackWhite"` / `"mode=Monochrome"`, then `"Color=<t>"`, `"BlackWhite=<t>"`, `"Monochrome=<t>"`, where `<t>` is `default` or the table's hex. Added in TV12d. |
+| `palettes` | `TStringCollection`: `"TVDemo palettes 1"`, `"mode=Color"` / `"mode=BlackWhite"` / `"mode=Monochrome"`, then `"Color=<t>"`, `"BlackWhite=<t>"`, `"Monochrome=<t>"`, where `<t>` is `default` or the table's hex. Added in 1.2.0. |
 
 Compatibility:
 
-- **Snapshots without `palettes`** (written by TVDemo before TV12d) load as the Color table with the Color family
+- **Snapshots without `palettes`** (written by TVDemo 1.1 and earlier) load as the Color table with the Color family
   selected. The Black and white and Monochrome tables are left as they are, because the file does not record them.
   Trailing or extra data is never read as a family.
 - **Older TVDemo builds** ignore the `palettes` resource. They load the windows and the Color table from `metadata`,

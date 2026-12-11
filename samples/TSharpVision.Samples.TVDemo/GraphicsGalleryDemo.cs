@@ -149,7 +149,7 @@ public partial class TVDemoApp
         if (!PixelGraphicsAvailable("The graphics gallery")) return;
         int offset = _cascade++ % 4 * 2;
         var win = new TGraphicsGalleryDemo(new TRect(3 + offset, 2 + offset / 2, 63 + offset, 20 + offset / 2));
-        if (ValidView(win) is { } valid) DeskTop!.Insert(valid);
+        if (ValidView(win) is { } valid) DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     private bool PixelGraphicsAvailable(string what)

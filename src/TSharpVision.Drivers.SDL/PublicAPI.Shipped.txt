@@ -86,3 +86,5 @@ TSharpVision.Drivers.SDL.SDLDriver.CellPixelWidth.get -> int
 TSharpVision.Drivers.SDL.SDLDriver.RemoveGraphicsLayer(object! owner) -> void
 TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.SetGraphicsLayer(object! owner, System.ReadOnlySpan<TSharpVision.Drivers.PixelRect> clip, System.ReadOnlySpan<TSharpVision.Drivers.GraphicsPrimitive> primitives, System.ReadOnlySpan<TSharpVision.Drivers.PixelImage!> images = default(System.ReadOnlySpan<TSharpVision.Drivers.PixelImage!>)) -> void
 TSharpVision.Drivers.SDL.SDLDriver.SetGraphicsLayer(object! owner, System.ReadOnlySpan<TSharpVision.Drivers.PixelRect> clip, System.ReadOnlySpan<TSharpVision.Drivers.GraphicsPrimitive> primitives, System.ReadOnlySpan<TSharpVision.Drivers.PixelImage!> images = default(System.ReadOnlySpan<TSharpVision.Drivers.PixelImage!>)) -> void
+TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.TextCapabilities.get -> TSharpVision.Drivers.TextCapabilities
+TSharpVision.Drivers.SDL.SDLDriver.TextCapabilities.get -> TSharpVision.Drivers.TextCapabilities

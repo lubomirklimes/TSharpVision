@@ -83,3 +83,4 @@ TSharpVision.TableView.TTableView.RowHeaderWidth.get -> int
 TSharpVision.TableView.TTableView.RowHeaderWidth.set -> void
 TSharpVision.TableView.TTableView.SetDataSource(TSharpVision.TableView.ITableDataSource? dataSource, TSharpVision.TableView.TableViewPosition position) -> void
 TSharpVision.TableView.TableRow.TableRow(System.Collections.Generic.IReadOnlyList<TSharpVision.TableView.TableCell>! cells, object? tag = null, TSharpVision.TableView.TableRowRole role = TSharpVision.TableView.TableRowRole.Normal, string? label = null) -> void
+TSharpVision.TableView.TableAlignment.Center = 2 -> TSharpVision.TableView.TableAlignment

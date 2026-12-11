@@ -138,4 +138,18 @@ resource strings "sharpvision.intl" {
   Table_Loading = "Wird geladen…";
   Table_NoColumns = "<keine Spalten>";
   Table_RowUnavailable = "! Zeile nicht geliefert";
+
+  WinList_Title = "Fensterliste";
+  WinList_Label_Windows = "~F~enster (von vorn nach hinten):";
+  WinList_Btn_SwitchTo = "~W~echseln zu";
+  WinList_Btn_Minimize = "~M~inimieren";
+  WinList_Empty = "Es sind keine Fenster geöffnet.";
+  WinList_State_Normal = "Normal";
+  WinList_State_Zoomed = "Maximiert";
+  WinList_State_Minimized = "Minimiert";
+  WinList_Untitled = "(ohne Titel)";
+  WinList_Item = "{0} - {1}";
+  WinList_Duplicate = "{0} ({1})";
+  WinList_Err_Closed = "Das Fenster ist nicht mehr geöffnet.";
+  WinList_Err_CannotMinimize = "\"{0}\" kann nicht minimiert werden.";
 }

@@ -17,7 +17,7 @@ public partial class TVDemoApp
     private void InsertDemoWindow(TWindow window)
     {
         var valid = ValidView(window);
-        if (valid != null) DeskTop!.Insert(valid);
+        if (valid != null) DeskTop!.Insert(DemoWindows.AllowMinimize(valid));
     }
 
     private void OpenSelectionDemo()

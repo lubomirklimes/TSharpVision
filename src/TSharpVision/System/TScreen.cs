@@ -59,7 +59,11 @@ public class TScreen : TDisplay
     {
         SM requested = FixCrtMode(mode);
         SetCrtMode(requested);
+        // The caret shown now belongs to the focused view (a block in overwrite mode, or hidden), so it must not
+        // become the shape of insert mode.
+        ushort lines = CursorLines;
         SetCrtData();
+        CursorLines = lines;
         ScreenMode = requested;
     }
 
@@ -156,6 +160,11 @@ public class TScreen : TDisplay
     {
         TSharpVision.Drivers.PixelGraphicsSynchronization.BeforePresent();
         driver?.PumpMessages();
+        if (TGroup.LeavingLoops)
+        {
+            ev.What = Constants.Events.evNothing; // as in TProgram.GetEvent
+            return;
+        }
 
         // 1) queued events (commands, broadcasts, mouse) take priority
         TEventQueue.GetMouseEvent(ref ev);

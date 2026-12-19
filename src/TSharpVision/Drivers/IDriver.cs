@@ -35,7 +35,10 @@ public interface IDriver
     // ---- cursor --------------------------------------------------------
     /// <summary>Returns the backend's encoded caret shape and visibility value.</summary>
     ushort GetCursorType();
-    /// <summary>Requests an encoded caret shape; zero hides the caret.</summary>
+    /// <summary>
+    /// Requests an encoded caret shape: zero hides the caret, 100 is a block (overwrite mode), a smaller value or a pair
+    /// of BIOS scan lines (high byte set, such as <c>0x0C0D</c>) is a line at the bottom of the cell (insert mode).
+    /// </summary>
     void SetCursorType(ushort cursorType);
     /// <summary>Moves the caret to a zero-based screen column and row in character cells.</summary>
     void SetCaretPosition(int x, int y);
@@ -63,7 +66,10 @@ public interface IDriver
     // ---- capability flags ---------------------------------------------
     /// <summary>Whether the backend can deliver mouse input.</summary>
     bool SupportsMouse { get; }
-    /// <summary>Whether the backend supports RGB display colors.</summary>
+    /// <summary>
+    /// Whether the driver writes the 16 palette colours of <see cref="TScreenChar.Attr"/> as 24-bit values. It does not
+    /// say whether explicit colours (<see cref="TScreenChar.ForegroundRgb"/>) are drawn.
+    /// </summary>
     bool SupportsTrueColor { get; }
 
     /// <summary>

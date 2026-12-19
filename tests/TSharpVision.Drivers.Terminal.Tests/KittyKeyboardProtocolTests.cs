@@ -12,7 +12,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void NegotiationQueriesSupportBeforeEnabling()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
 
         Assert.Equal("\x1b[?u\x1b[c", decoder.BeginKeyboardNegotiation());
         Assert.Equal(KeyboardCapabilities.None, decoder.KeyboardCapabilities);
@@ -22,7 +22,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void SupportedNegotiationEnablesAndConfirmsRequestedFlags()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         var output = new List<string>();
         decoder.BeginKeyboardNegotiation();
 
@@ -42,7 +42,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void EventTypesWithoutAllKeysDoNotOverAdvertiseReleaseCapability()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\x1b[?0u"u8, _ => { });
         decoder.Feed("\x1b[?2u"u8, _ => { });
@@ -53,7 +53,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void DeviceAttributesBeforeKittyReplySelectsLegacyFallback()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
 
         decoder.Feed("\x1b[?1;2c"u8, _ => { });
@@ -66,7 +66,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void IgnoredNegotiationLeavesLegacyInputOperational()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
 
         decoder.Feed("\x1b[A"u8, _ => { });
@@ -80,7 +80,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void EndPopsExactlyOnceOnlyAfterPush()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\x1b[?0u"u8, _ => { });
 
@@ -92,12 +92,12 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void UnsupportedOrPartialNegotiationNeedsNoRestore()
     {
-        var unsupported = new TerminalInputDecoder();
+        var unsupported = new TerminalInputDecoder(() => 0);
         unsupported.BeginKeyboardNegotiation();
         unsupported.Feed("\x1b[?1c"u8, _ => { });
         Assert.Null(unsupported.EndKeyboardMode());
 
-        var waiting = new TerminalInputDecoder();
+        var waiting = new TerminalInputDecoder(() => 0);
         waiting.BeginKeyboardNegotiation();
         Assert.Null(waiting.EndKeyboardMode());
     }
@@ -105,7 +105,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void EndingModeClearsHeldModifiersWithoutFabricatingARelease()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         Feed(decoder, "\x1b[57441;2:1u");
         Assert.Equal(Keys.kbShift, Read(decoder).Modifiers);
@@ -138,7 +138,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void PressRepeatRepeatReleaseMapToThreeDownAndOneUpWithStableIdentity()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[1;1:1P\x1b[1;1:2P\x1b[1;1:2P\x1b[1;1:3P");
 
         TEvent[] events = ReadAll(decoder);
@@ -156,7 +156,7 @@ public sealed class KittyKeyboardProtocolTests
     [InlineData("\x1b[9;2:1u", Events.evKeyDown, Keys.kbShiftTab)]
     public void EnhancedFunctionalKeysUsePublicIdentities(string sequence, ushort what, ushort keyCode)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, sequence);
 
         TEvent ev = Read(decoder);
@@ -167,17 +167,46 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void CtrlAndAltLettersUseHistoricalIdentities()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[99;5:1u\x1b[120;3:1u");
 
         Assert.Equal(Keys.kbCtrlC, Read(decoder).keyDown.keyCode);
         Assert.Equal(Keys.kbAltX, Read(decoder).keyDown.keyCode);
     }
 
+    [Theory]
+    [InlineData("\x1b[1103:1071:122;10u", 'Z')]     // Russian, Super+Shift
+    [InlineData("\x1b[122:90:121;10u", 'Z')]        // German
+    [InlineData("\x1b[122:90;10u", 'Z')]            // US
+    public void ShiftWithSuperKeepsTheLetterOfTheShortcut(string sequence, char letter)
+    {
+        var decoder = new TerminalInputDecoder(() => 0);
+        Feed(decoder, sequence);
+        KeyDownEvent key = Read(decoder).keyDown;
+        Assert.Equal(letter, char.ToUpperInvariant((char)key.keyCode));
+        Assert.NotEqual(0u, key.controlKeyState & Keys.kbMetaShift);
+    }
+
+    [Theory]
+    [InlineData("\x1b[122::121;5u", Keys.kbCtrlZ)]    // German and Czech: Z is where the US layout has Y
+    [InlineData("\x1b[121::122;5u", Keys.kbCtrlY)]
+    [InlineData("\x1b[97::113;5u", Keys.kbCtrlA)]     // French
+    [InlineData("\x1b[122::121;3u", Keys.kbAltZ)]
+    [InlineData("\x1b[38::49;3u", Keys.kbAlt1)]       // French: "&" on the key 1
+    [InlineData("\x1b[43::49;3u", Keys.kbAlt1)]       // Czech: "+" on the key 1
+    [InlineData("\x1b[1079::112;5u", Keys.kbCtrlP)]   // Russian
+    [InlineData("\x1b[223::45;3u", Keys.kbAltMinus)]  // German: "\u00DF" where the US layout has "-"; punctuation goes by its place
+    public void ShortcutHasTheLetterOfTheLayoutAndTheDigitOfThePlace(string sequence, ushort keyCode)
+    {
+        var decoder = new TerminalInputDecoder(() => 0);
+        Feed(decoder, sequence);
+        Assert.Equal(keyCode, Read(decoder).keyDown.keyCode);
+    }
+
     [Fact]
     public void AlternateBaseLayoutSupportsShortcutsOnNonLatinLayout()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[1089::99;5:1;1089u");
 
         TEvent ev = Read(decoder);
@@ -192,7 +221,7 @@ public sealed class KittyKeyboardProtocolTests
     [InlineData("😀", "\x1b[0;1:1;128512u")]
     public void AssociatedTextPreservesUnicodeWithoutInventingUnicodeKeyCodes(string expected, string sequence)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, sequence);
 
         TEvent ev = Read(decoder);
@@ -204,7 +233,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void AssociatedTextCanContainComposedMultipleCodePoints()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[0;1:1;101:769u");
 
         Assert.Equal("e\u0301", Read(decoder).keyDown.text);
@@ -213,7 +242,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void UnicodeReleaseRetainsThePressIdentityWithoutForcingAKeyCode()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[1078;1:1;1046u\x1b[1078;1:3u");
 
         TEvent down = Read(decoder);
@@ -229,7 +258,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void ModifiedPrintableCarriesCompleteModifierStateAndText()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[97;6:1;65u");
 
         TEvent ev = Read(decoder);
@@ -241,7 +270,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void TruthfullyReportedLockStateIsTranslatedOnOrdinaryKeys()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[1;193:1P"); // 1 + Caps(64) + Num(128)
 
         TEvent ev = Read(decoder);
@@ -252,7 +281,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void StandaloneModifiersEmitOnlyCompleteLogicalTransitions()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder,
             "\x1b[57441;2:1u" + // left Shift down
             "\x1b[57442;6:1u" + // left Ctrl down
@@ -269,7 +298,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void LeftRightAggregationAndModifierRepeatSuppressRedundantEvents()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder,
             "\x1b[57441;2:1u" + // left down: transition
             "\x1b[57441;2:2u" + // repeat: none
@@ -286,7 +315,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void StandaloneAltUsesModifierChangedRatherThanOrdinaryKeyEvents()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[57443;3:1u\x1b[57443;1:3u");
 
         TEvent[] events = ReadAll(decoder);
@@ -302,7 +331,7 @@ public sealed class KittyKeyboardProtocolTests
         byte[] sequence = Encoding.ASCII.GetBytes("\x1b[97;1:1;97u");
         for (int split = 1; split < sequence.Length; split++)
         {
-            var decoder = new TerminalInputDecoder();
+            var decoder = new TerminalInputDecoder(() => 0);   // the clock stands still: a slow machine makes no Escape key
             decoder.Feed(sequence.AsSpan(0, split), _ => { });
             Assert.False(decoder.TryRead(out _));
             decoder.Feed(sequence.AsSpan(split), _ => { });
@@ -313,7 +342,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void ByteByByteInputMultipleSequencesAndFollowingUtf8RemainOrdered()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         byte[] bytes = Encoding.UTF8.GetBytes("\x1b[97;1:1;97u\x1b[97;1:3ué");
         foreach (byte value in bytes)
             decoder.Feed([value], _ => { });
@@ -328,7 +357,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void LegacyEscapeThenEnhancedSequenceRemainSeparate()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b\x1b[1;1:1A");
 
         Assert.Equal(Keys.kbEsc, Read(decoder).keyDown.keyCode);
@@ -338,7 +367,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void MouseWheelAndEnhancedKeysCoexistInNativeOrder()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder,
             "\x1b[97;1:1;97u" +
             "\x1b[<0;3;4M" +
@@ -357,7 +386,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void MalformedAndUnknownEnhancedSequencesAreConsumedWithoutCrashing()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[97;1:9u\x1b[99999;1:1uZ");
 
         TEvent[] events = ReadAll(decoder);
@@ -368,7 +397,7 @@ public sealed class KittyKeyboardProtocolTests
     [Fact]
     public void EditorProcessesPressAndRepeatsButNotRelease()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Feed(decoder, "\x1b[1;1:1B\x1b[1;1:2B\x1b[1;1:2B\x1b[1;1:3B");
         var editor = new ProbeEditor();
 

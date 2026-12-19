@@ -1,0 +1,26 @@
+{
+  "format": "tsharpvision-glyph-recipes",
+  "version": 1,
+  "expect": { "cell": "8x10", "baseline": 8 },
+  "defaults": { "onExisting": "fail", "overflow": "reject" },
+  "recipes": [
+    { "id": "o-slash-acute", "target": "U+01FF", "op": "accent", "source": "U+00F8", "marks": ["acute"],
+      "note": "Listed first on purpose: it reads the o with stroke, which the next recipe makes, so it runs after it." },
+    { "id": "o-slash", "target": "U+00F8", "op": "compose",
+      "components": ["o", "art=......#/.....#./....#../...#.../..#..../.#.....;dx=0;dy=2"] },
+    { "id": "turned-a", "target": "U+0250", "op": "transform", "source": "a", "transforms": ["rotate:180", "baseline"] },
+    { "id": "inverted-question", "target": "U+00BF", "op": "transform", "source": "?", "transforms": ["flip-v", "flip-h", "baseline:1"] },
+    { "id": "exclamation", "target": "!", "op": "copy", "source": "!", "font": "ref" },
+    { "id": "degree", "target": "U+00B0", "op": "bitmap", "art": ["........", "..##....", ".#..#...", ".#..#...", "..##....",
+      "........", "........", "........", "........", "........"] },
+    { "id": "hyphen", "target": "U+2010", "op": "alias", "source": "-" },
+    { "id": "minus", "target": "U+2212", "op": "transform", "source": "-", "transforms": ["thicken-h:1,both"] },
+    { "id": "bold-z", "target": "Z", "op": "transform", "source": "Z", "transforms": ["thicken-h:1"], "mode": "alternative",
+      "note": "An unmapped alternative: the Z itself stays." },
+    { "id": "light-shade", "target": "U+2591", "op": "generate", "tile": "#.../..#.", "phase": ["1", "0"] },
+    { "id": "t-caron", "target": "U+0164", "op": "accent", "source": "T", "marks": ["caron"], "room": "elide" },
+    { "id": "z-caron", "target": "U+017D", "op": "bitmap",
+      "art": ["..#.#...", "...#....", ".#####..", ".....#..", "....#...", "...#....", "..#.....", ".#####..", "........", "........"],
+      "note": "Z has no repeated rows to remove, so an accent recipe is refused; this one is drawn by hand." }
+  ]
+}

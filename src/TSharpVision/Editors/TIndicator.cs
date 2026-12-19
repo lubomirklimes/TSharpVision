@@ -28,6 +28,9 @@ public class TIndicator : TView
         location.y = 1;
     }
 
+    /// <summary>Line and column as drawn, and the mark of a modified text as a word.</summary>
+    internal string ShownState => System.FormattableString.Invariant($"{location.y + 1}:{location.x + 1}") + (modified ? " modified" : "");
+
     /// <inheritdoc />
     public override void Draw()
     {

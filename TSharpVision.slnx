@@ -26,6 +26,7 @@
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="samples/TSharpVision.Samples.AotDemo/TSharpVision.Samples.AotDemo.csproj" />
+    <Project Path="samples/TSharpVision.Samples.SDLHostedUI/TSharpVision.Samples.SDLHostedUI.csproj" />
     <Project Path="samples/TSharpVision.Samples.TVDemo/TSharpVision.Samples.TVDemo.csproj" />
     <Project Path="samples/TSharpVision.Samples.TVEdit/TSharpVision.Samples.TVEdit.csproj" />
     <Project Path="samples/TSharpVision.Samples.TVIntl/TSharpVision.Samples.TVIntl.csproj" Id="3d6694da-b801-45e9-8e1f-7ab20c785836" />
@@ -33,13 +34,17 @@
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="tests/TSharpVision.DialogDesigner.Tests/TSharpVision.DialogDesigner.Tests.csproj" />
+    <Project Path="tests/TSharpVision.FontDesigner.Tests/TSharpVision.FontDesigner.Tests.csproj" />
     <Project Path="tests/TSharpVision.HelpCompiler.Tests/TSharpVision.HelpCompiler.Tests.csproj" />
     <Project Path="tests/TSharpVision.ResourceCompiler.Tests/TSharpVision.ResourceCompiler.Tests.csproj" />
     <Project Path="tests/TSharpVision.ResourceTools.Tests/TSharpVision.ResourceTools.Tests.csproj" />
+    <Project Path="tests/TSharpVision.ThemeDesigner.Tests/TSharpVision.ThemeDesigner.Tests.csproj" />
     <Project Path="tools/TSharpVision.DialogDesigner/TSharpVision.DialogDesigner.csproj" />
+    <Project Path="tools/TSharpVision.FontDesigner/TSharpVision.FontDesigner.csproj" />
     <Project Path="tools/TSharpVision.HelpCompiler/TSharpVision.HelpCompiler.csproj" />
     <Project Path="tools/TSharpVision.ResourceCompiler/TSharpVision.ResourceCompiler.csproj" />
     <Project Path="tools/TSharpVision.ResourceTools/TSharpVision.ResourceTools.csproj" />
+    <Project Path="tools/TSharpVision.ThemeDesigner/TSharpVision.ThemeDesigner.csproj" />
   </Folder>
   <Project Path="src/TSharpVision/TSharpVision.csproj" />
   <Project Path="src/TSharpVision.Graphics/TSharpVision.Graphics.csproj" />

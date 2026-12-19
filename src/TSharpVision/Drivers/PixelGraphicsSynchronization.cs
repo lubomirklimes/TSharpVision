@@ -46,7 +46,7 @@ public static class PixelGraphicsSynchronization
         s_synchronizers = [.. current[..i], .. current[(i + 1)..]];
     }
 
-    // Internal scene observers (frame observation). They run after every public synchronizer,
+    // Internal scene observers (the semantic frame publisher). They run after every public synchronizer,
     // so they see the view tree and the screen exactly as the driver is about to present them. Same copy-on-write
     // array discipline; nothing is registered by default.
     private static Action<TProgram>[] s_sceneObservers = [];

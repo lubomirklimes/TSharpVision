@@ -73,7 +73,6 @@ public sealed class GpuShadowMaskNativeTests
                 : new SDLGpuRenderer(s.Window, SDLGpuOptions.FromEnvironment());
             s.Renderer.Initialize();
             Assert.True(s.Renderer.ShaderPipelineActive);
-            s.Renderer.StartRenderThread();
             s.Renderer.SetCursor(-1, -1, 0);
             return s;
         }
@@ -88,7 +87,7 @@ public sealed class GpuShadowMaskNativeTests
             Renderer.DisplayEffect = effect;
             var pending = Renderer.RequestCaptureForTesting(target.W, target.H, TimeSpan.FromSeconds(10));
             Renderer.Render(screen, 0, 0, screen.Width, screen.Height);
-            Assert.True(pending.Wait(TimeSpan.FromSeconds(20)), "capture timed out");
+            Assert.True(Renderer.Completes(pending), "capture timed out");
             LastFramePresented = Renderer.FramesPresented > presented;
             return pending.Result;
         }
@@ -365,10 +364,8 @@ public sealed class GpuShadowMaskNativeTests
             for (int warm = 0; warm < 2; warm++)
                 pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
                     GpuPhysicalPalette.Default, GpuDisplayEffect.ShadowMask, session.Renderer.Metrics.Density);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
-                GpuPhysicalPalette.Default, GpuDisplayEffect.ShadowMask, session.Renderer.Metrics.Density);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = AllocationMeter.Measure(() => pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
+                GpuPhysicalPalette.Default, GpuDisplayEffect.ShadowMask, session.Renderer.Metrics.Density));
             Assert.Equal(GpuDisplayEffect.ShadowMask, pipeline.LastDrawnEffect);
             SDL3.SDL.SubmitGPUCommandBuffer(cmd);
             SDL3.SDL.WaitForGPUIdle(device);

@@ -1,0 +1,9 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "steps": [
+    { "op": "open", "name": "font", "input": "../construction-base.tvf" },
+    { "op": "transform", "font": "font", "cellPad": "0,60,0,0" },
+    { "op": "save", "font": "font", "output": "out/never-written.tvf" }
+  ]
+}

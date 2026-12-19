@@ -10,7 +10,6 @@ public sealed class SDLGpuDiagnosticsTests
         {
             DiagnosticsEnabled    = enabled,
             DiagnosticsVerbose    = verbose,
-            Continuous            = false,
             Backend               = null,
             AllowedFramesInFlight = null,
             PresentMode           = null,

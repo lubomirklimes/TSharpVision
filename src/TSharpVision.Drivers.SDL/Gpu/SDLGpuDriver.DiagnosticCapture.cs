@@ -4,7 +4,7 @@ namespace TSharpVision.Drivers.SDL.Gpu;
 
 public partial class SDLGpuDriver
 {
-    /// <summary>GPU fence poll granted to the render worker for one borrowed capture.</summary>
+    /// <summary>How long the GPU may take for one borrowed capture.</summary>
     internal static readonly TimeSpan DiagnosticFenceTimeout = TimeSpan.FromSeconds(2);
     /// <summary>Caller deadline for one borrowed capture, measured after its frame was submitted.</summary>
     internal static readonly TimeSpan DiagnosticCaptureDeadline = TimeSpan.FromSeconds(3);
@@ -14,14 +14,16 @@ public partial class SDLGpuDriver
     /// <summary>
     /// UI owner thread: validates, registers one capture and submits exactly one frame through the
     /// application's MessageLoop, which pins that frame. Returns without waiting for the GPU: the
-    /// fence, readback and metadata complete on the render worker and the returned task.
+    /// readback is completed by the application's later pumps, so the caller must not block this thread for the task.
     /// </summary>
     internal Task<SdlDiagnosticCapture> BeginDiagnosticCapture(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var active = _gpuRenderer ?? throw new InvalidOperationException("GPU renderer detached.");
+        active.AssertOwner();
         if (MessageLoop is null || _window == IntPtr.Zero) throw new InvalidOperationException("GPU driver is not active.");
-        if (!SDL3.SDL.GetWindowSizeInPixels(_window, out int w, out int h)) throw new InvalidOperationException("GPU window geometry unavailable.");
+        int w = _scale.PixelWidth, h = _scale.PixelHeight; // a hosted interface is captured without its host
+        if (Host == null && !SDL3.SDL.GetWindowSizeInPixels(_window, out w, out h)) throw new InvalidOperationException("GPU window geometry unavailable.");
         DiagnosticCaptureLimits.Validate(w, h);
         uint props = SDL3.SDL.GetGPUDeviceProperties(active.DeviceForTesting);
         string adapter = SDL3.SDL.GetStringProperty(props, "SDL.gpu.device.name", "") ?? "";
@@ -37,6 +39,7 @@ public partial class SDLGpuDriver
         catch
         {
             active.CancelDiagnosticCapture(pending);
+            if (active.StoppedReason != null) active.ReportStopToPump(); // the application must learn it too
             throw;
         }
         return CompleteDiagnosticCapture(active, pending, submitted, token);

@@ -1,6 +1,7 @@
 using TSharpVision.Constants;
 using TSharpVision.CodeEditor.Syntax;
 using TSharpVision.CodeEditor.Syntax.TextMate;
+using TSharpVision.Semantics;
 
 namespace TSharpVision.CodeEditor;
 
@@ -84,6 +85,22 @@ public class TCodeEditor : TFileEditor
         }
 
         DrawCodeLines(0, size.y, drawPtr);
+    }
+
+    internal override void DescribeSemantics(SemanticNodeWriter w)
+    {
+        // DrawCodeLines may be overridden on its own, and then draws something this does not describe.
+        if (((Action<int, int, uint>)DrawCodeLines).Method.DeclaringType != typeof(TCodeEditor))
+        {
+            w.FallBack();
+            return;
+        }
+
+        w.Role = SemanticRole.CodeText;
+        w.Treatment = CellTreatment.GlyphOnly;
+        w.SetContent(new SemanticContentDraft { Number = GetColor(0x0201), TopItem = delta.y, CurrentItem = curPos.y });
+        VisitDrawnSelection(w, static (writer, y, x, width) =>
+            writer.AddPart(SemanticRole.TextSelection, x, y, width, 1, CellTreatment.GlyphOnly));
     }
 
     /// <summary>Draws a run of syntax-highlighted logical lines beginning at a buffer offset.</summary>

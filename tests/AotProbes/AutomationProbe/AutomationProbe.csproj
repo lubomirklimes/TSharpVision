@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    An independent consumer of TSharpVision.Automation: an ordinary application, driven from another thread through the public
+    API alone. Published as Native AOT and as an ordinary JIT program, run and compared by scripts/aot-automation-smoke.ps1;
+    exit code 0 = passed. Needs no desktop and no GPU. Not packaged, not in the solution, and no friend of any assembly.
+    tests/PackageConsumers/AutomationConsumer builds the same sources from NuGet packages.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TSharpVision.AutomationProbe</AssemblyName>
+    <RootNamespace>AutomationProbe</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <!-- Opts in to the experimental automation API. Nothing else is suppressed. -->
+    <NoWarn>$(NoWarn);TSVAUTO001</NoWarn>
+  </PropertyGroup>
+
+  <!-- What the program was built from (scripts/aot-automation-smoke.ps1 sets it); printed with the argument identify. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="ProbeSource" Value="$(ProbeSource)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\TSharpVision\TSharpVision.csproj" />
+    <ProjectReference Include="..\..\..\extensions\TSharpVision.TableView\TSharpVision.TableView.csproj" />
+    <ProjectReference Include="..\..\..\extensions\TSharpVision.HexView\TSharpVision.HexView.csproj" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)..\..\..\src\TSharpVision\buildTransitive\TSharpVision.targets" />
+</Project>

@@ -1,0 +1,20 @@
+{
+  "$schema": "../../MappingProfiles/mapping-profile.schema.json",
+  "schemaVersion": 1,
+  "id": "synthetic-base",
+  "name": "Synthetic base layout",
+  "description": "The invented layout of base.bin: capitals at 00-19, a space, digits, a dot, two free positions.",
+  "completeness": { "status": "partial", "note": "Position 27 is left unresolved on purpose." },
+  "layout": "raw positions 00-27, hexadecimal",
+  "source": { "space": "legacyCode", "maps": ["raw"] },
+  "expected": { "width": 8, "height": 8, "glyphs": 40 },
+  "entries": [
+    { "codes": "00-19", "unicode": "U+0041" },
+    { "codes": "1A", "unicode": "U+0020", "blank": true },
+    { "codes": "1B-24", "unicode": "U+0030" },
+    { "codes": "25", "unicode": "U+00B7",
+      "aliases": [{ "unicode": "U+2219", "intent": "bullet operator, drawn as the same dot in this invented font" }] },
+    { "codes": "26", "status": "reserved", "reason": "A blank position kept free in this invented layout." },
+    { "codes": "27", "status": "unresolved", "reason": "Deliberately unknown in this invented layout." }
+  ]
+}

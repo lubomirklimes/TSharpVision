@@ -12,6 +12,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using TSharpVision.Tests.Packaging;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -19,7 +20,9 @@ namespace TSharpVision.Tests.Localization;
 
 public sealed class PackageConsumerLocalizationTests(ITestOutputHelper output)
 {
-    private const string OptInVariable = "TSV_RUN_PACKAGE_CONSUMER_TESTS";
+    // The application and the package between are built for the runtime that these tests run on: the feed is local only,
+    // and an SDK brings the reference assemblies of its own version alone. TSharpVision is net10.0 in any case.
+    private static readonly string Framework = $"net{Environment.Version.Major}.0";
 
     private static string RepoRoot([CallerFilePath] string path = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", "..", ".."));
@@ -30,12 +33,9 @@ public sealed class PackageConsumerLocalizationTests(ITestOutputHelper output)
         System.Xml.Linq.XDocument.Load(Path.Combine(RepoRoot(), "Directory.Build.props"))
             .Descendants("Version").Single().Value.Trim();
 
-    [Fact]
+    [PackageConsumerFact]
     public void PackedTSharpVision_DeliversTranslations_ToTransitiveConsumer()
     {
-        if (Environment.GetEnvironmentVariable(OptInVariable) != "1")
-            return; // Opt-in; see the file header.
-
         string root = Path.Combine(Path.GetTempPath(), "tsv-loc-consumer-" + Guid.NewGuid().ToString("N")[..12]);
         string feed = Path.Combine(root, "feed");
         string packages = Path.Combine(root, "packages");
@@ -67,7 +67,7 @@ public sealed class PackageConsumerLocalizationTests(ITestOutputHelper output)
             File.WriteAllText(Path.Combine(middle, "TsvLocMiddle.csproj"), $"""
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>{Framework}</TargetFramework>
                     <Nullable>enable</Nullable>
                     <PackageId>TsvLocMiddle</PackageId>
                     <Version>1.0.0</Version>
@@ -90,11 +90,11 @@ public sealed class PackageConsumerLocalizationTests(ITestOutputHelper output)
 
             string app = Path.Combine(root, "app");
             Directory.CreateDirectory(app);
-            File.WriteAllText(Path.Combine(app, "TsvLocConsumer.csproj"), """
+            File.WriteAllText(Path.Combine(app, "TsvLocConsumer.csproj"), $"""
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
                     <OutputType>Exe</OutputType>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>{Framework}</TargetFramework>
                     <Nullable>enable</Nullable>
                   </PropertyGroup>
                   <ItemGroup>

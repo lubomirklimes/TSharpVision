@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Native AOT check of the semantic adapters' trust selection (which adapter describes a view, and when a view that
+    draws itself falls back). Published and run by scripts/aot-smoke.ps1; exit code 0 = passed. Not packaged, not in
+    the solution: dotnet run of this project checks the same logic under JIT.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TSharpVision.SemanticTrustProbe</AssemblyName>
+    <RootNamespace>TSharpVision.SemanticTrustProbe</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\TSharpVision\TSharpVision.csproj" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)..\..\..\src\TSharpVision\buildTransitive\TSharpVision.targets" />
+</Project>

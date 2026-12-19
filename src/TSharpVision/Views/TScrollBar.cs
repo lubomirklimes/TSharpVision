@@ -141,7 +141,7 @@ public class TScrollBar : TView
 
     /// <summary>
     /// The sb-prefixed part code at a local cell, or -1 outside <paramref name="extent"/>: the single source of
-    /// scroll-bar part geometry, used by mouse handling and by internal geometry queries.
+    /// scroll-bar part geometry, used by mouse handling and by semantic snapshots.
     /// </summary>
     /// <param name="mouse">Local cell.</param>
     /// <param name="extent">Hit extent (mouse handling grows the view extent by one cell).</param>

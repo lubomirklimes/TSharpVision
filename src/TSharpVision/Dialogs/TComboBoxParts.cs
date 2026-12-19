@@ -74,7 +74,9 @@ internal sealed class TComboBoxInputLine : TInputLine
         var b = new TDrawBuffer(row);
         ushort color = GetColor(5);
         b.moveChar(0, ' ', color, size.x);
-        if (size.x > 2 && FirstPos < Data.Length)
+        if (size.x > 2 && PasswordChar is char mask)
+            CellText.Fill(b.Data, 1, mask, color, MaskedCells(mask, size.x - 2));
+        else if (size.x > 2 && FirstPos < Data.Length)
             b.moveStr(1, TComboBox.ClipCells(Data.Substring(FirstPos), size.x - 2), color);
         WriteLine(0, 0, size.x, size.y, b);
     }
@@ -152,7 +154,7 @@ internal sealed class TComboBoxDropDown : TWindow
 
     internal TScrollBar? ScrollBar => _scrollBar;
 
-    /// <summary>The combo box this dropdown belongs to (the dropdown is described by its combo box).</summary>
+    /// <summary>The combo box this dropdown belongs to (automation names the dropdown after it).</summary>
     internal TComboBox Combo => _combo;
 
     public override TPalette GetPalette() => _palette;
@@ -175,12 +177,18 @@ internal sealed class TComboBoxDropDown : TWindow
 
     public override void GetEvent(ref TEvent @event)
     {
+        // Before reading, for what the last event has changed: a program whose dropdown must close has not settled.
+        if (Leaves(ref @event)) return;
         base.GetEvent(ref @event);
-        if (endState == 0 && !_combo.SyncDropDown(this))
-        {
-            EndModal(Views.cmCancel);
-            @event.What = Events.evNothing;
-        }
+        Leaves(ref @event);
+    }
+
+    private bool Leaves(ref TEvent @event)
+    {
+        if (endState != 0 || _combo.SyncDropDown(this)) return false;
+        EndModal(Views.cmCancel);
+        @event.What = Events.evNothing;
+        return true;
     }
 
     public override void HandleEvent(ref TEvent @event)
@@ -315,6 +323,8 @@ internal sealed class TComboBoxList : TListViewer
         // The text starts one cell in; keep it, and any surrogate pair, inside the list.
         return TComboBox.ClipCells(_combo.ItemText(item), Math.Min(maxChars, size.x - 1));
     }
+
+    internal string FullText(int item) => _combo.ItemText(item);
 
     public void Reset(int count, int highlight)
     {

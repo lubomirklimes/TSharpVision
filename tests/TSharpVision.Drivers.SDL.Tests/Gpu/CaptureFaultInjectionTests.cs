@@ -24,8 +24,16 @@ public sealed class CaptureFaultInjectionTests : IDisposable
 
     private SDLGpuRenderer Renderer() => new(IntPtr.Zero, new SDLGpuOptions()) { CaptureCallsForTesting = _gpu.Calls() };
 
-    private static byte[] Read(SDLGpuRenderer renderer, TimeSpan? timeout = null, CancellationToken token = default) =>
-        renderer.SubmitAndReadBack(Command, Texture, Transfer, Bytes, timeout ?? TimeSpan.FromSeconds(2), token, out _);
+    // One submission, then a poll per pump until it answers.
+    private static byte[] Read(SDLGpuRenderer renderer, TimeSpan? timeout = null, CancellationToken token = default)
+    {
+        SDLGpuRenderer.GpuReadback readback = renderer.SubmitReadback(Command, Texture, Transfer, Bytes, timeout ?? TimeSpan.FromSeconds(2), token);
+        while (true)
+        {
+            if (renderer.PollReadback(readback) is { } rgba) return rgba;
+            Thread.Sleep(1);
+        }
+    }
 
     [Fact]
     public void CompletedReadbackReleasesEachResourceOnceAndReturnsAnOwnedCopy()
@@ -99,14 +107,19 @@ public sealed class CaptureFaultInjectionTests : IDisposable
     }
 
     [Fact]
-    public void ShutdownWhileClaimedStopsPollingAndTeardownReleases()
+    public void ShutdownWhileInFlightStopsPollingAndTeardownReleases()
     {
         var renderer = Renderer();
         _gpu.SignalAfter = int.MaxValue;
-        _gpu.OnQuery = () => Get<CancellationTokenSource>(renderer, "_renderCts").Cancel();
-        Assert.ThrowsAny<OperationCanceledException>(() => Read(renderer, TimeSpan.FromSeconds(10)));
+        SDLGpuRenderer.GpuReadback readback = renderer.SubmitReadback(Command, Texture, Transfer, Bytes, TimeSpan.FromSeconds(10), default);
+        Assert.Null(renderer.PollReadback(readback)); // not yet: the poll does not wait
+        typeof(SDLGpuRenderer).GetField("_readback", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(renderer, readback);
+        renderer.Dispose();
+        int queries = _gpu.Queries;
+        renderer.ServiceCapture();
+        Assert.Equal(queries, _gpu.Queries);
         Assert.Equal(1, renderer.RetainedCaptureCount);
-        renderer.Dispose(TimeSpan.FromSeconds(1));
+        Assert.Equal((0, 0, 0), (_gpu.FenceReleases, _gpu.TextureReleases, _gpu.TransferReleases));
         // Without a device Dispose has nothing to idle; the device path releases right after WaitForGPUIdle.
         renderer.ReleaseRetainedCapturesAfterIdle();
         Assert.Equal((1, 1, 1), (_gpu.FenceReleases, _gpu.TextureReleases, _gpu.TransferReleases));
@@ -206,7 +219,7 @@ public sealed class CaptureFaultInjectionTests : IDisposable
             renderer.Render(later, 0, 0, 4, 2);
             byte[] live = renderer.CompositeForTesting(screen, 4, 2).ToArray();
             Assert.False(expected.SequenceEqual(live));
-            typeof(SDLGpuRenderer).GetMethod("CompositeCapturedFrame", BindingFlags.Instance | BindingFlags.NonPublic)!
+            typeof(SDLGpuRenderer).GetMethod("CompositeFrame", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(renderer, new[] { pinned });
             byte[] captured = Get<byte[]>(renderer, "_cpuPixels");
             Assert.Equal(expected, captured);

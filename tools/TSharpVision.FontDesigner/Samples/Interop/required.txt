@@ -1,0 +1,3 @@
+# The characters the interchange sample requires after every round trip: printable ASCII.
+U+0020-U+007E
+blank: U+0020

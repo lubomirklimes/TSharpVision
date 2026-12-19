@@ -51,10 +51,12 @@ public sealed class GpuShadowMaskTests
     {
         var frame = new GpuPostFrame(800, 600, 2f);
         GpuShadowMask.BuildUniforms(frame);
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sum = 0;
-        for (int i = 0; i < 1000; i++) sum += GpuShadowMask.BuildUniforms(frame).V1.Z;
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, AllocationMeter.Measure(() =>
+        {
+            sum = 0;
+            for (int i = 0; i < 1000; i++) sum += GpuShadowMask.BuildUniforms(frame).V1.Z;
+        }));
         Assert.Equal(2000f, sum);
     }
 

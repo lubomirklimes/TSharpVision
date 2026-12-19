@@ -5,6 +5,8 @@
     <AssemblyName>svrc</AssemblyName>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>svrc</ToolCommandName>
+    <!-- .NET 10 where it is installed; else the next newer .NET, so that the tool also starts there. -->
+    <RollForward>Major</RollForward>
     <PackageId>TSharpVision.ResourceCompiler</PackageId>
     <Description>TSharpVision resource compiler (svrc): compiles .trc resource scripts into binary .tvr resource files for TSharpVision applications.</Description>
     <PackageTags>tsharpvision;tui;resources;compiler;dotnet-tool</PackageTags>

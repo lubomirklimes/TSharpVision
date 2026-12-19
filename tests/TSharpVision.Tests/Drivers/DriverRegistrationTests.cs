@@ -215,6 +215,20 @@ public sealed class DriverRegistrationTests : IDisposable
         Assert.Contains("could not start: no device", log.ToString());
     }
 
+    // What a driver outside the framework can do: no name, no cause, only "not here".
+    [Fact]
+    public void ACustomDriverCanAskForTheApplicationsFallback()
+    {
+        var primary = new Factory(_ => new FakeDriver("own", () => new DriverStartupFallbackException("no device")));
+        var fallback = new Factory(_ => new FakeDriver("fallback"));
+        TSharpVisionRuntime.UseDriver(primary.Create, fallback.Create);
+
+        IDriver started = ScreenDriverFactory.CreateAndInitializeScreenDriver();
+
+        Assert.Same(fallback.Made[0], started);
+        Assert.Equal((1, 1), (primary.Made[0].Initialized, primary.Made[0].Disposed));
+    }
+
     [Fact]
     public void WithoutAFallbackTheSignalBecomesTheDriversOwnErrorAndTheDriverIsDisposed()
     {

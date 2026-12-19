@@ -235,7 +235,7 @@ internal sealed class ClusterAtlas : IDisposable
         int bytes = (y1 - y0) * Size * 4;
 
         IntPtr mapped = SDL3.SDL.MapGPUTransferBuffer(_device, _transferBuf, true);
-        if (mapped == IntPtr.Zero) return;
+        if (mapped == IntPtr.Zero) throw new InvalidOperationException($"cluster atlas upload: {SDL3.SDL.GetError()}");
         _cpu.AsSpan(y0 * Size * 4, bytes).CopyTo(new Span<byte>((void*)mapped, bytes));
         SDL3.SDL.UnmapGPUTransferBuffer(_device, _transferBuf);
 

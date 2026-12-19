@@ -1,0 +1,8 @@
+{
+  "format": "tsharpvision-glyph-recipes",
+  "version": 1,
+  "recipes": [
+    { "id": "one", "target": "U+00E6", "op": "compose", "components": ["U+0153", "e;dx=2"] },
+    { "id": "two", "target": "U+0153", "op": "compose", "components": ["U+00E6", "o;dx=-2"] }
+  ]
+}

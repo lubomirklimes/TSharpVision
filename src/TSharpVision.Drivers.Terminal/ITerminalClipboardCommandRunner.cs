@@ -73,8 +73,10 @@ internal sealed class TerminalClipboardCommandRunner : ITerminalClipboardCommand
             using var process = Start(fileName, args, redirectInput: true);
             process.StandardInput.Write(text ?? string.Empty);
             process.StandardInput.Close();
-            Task<string> output = process.StandardOutput.ReadToEndAsync();
-            Task<string> error = process.StandardError.ReadToEndAsync();
+            // Read so that the program cannot block on a full pipe, but never waited for: xclip and wl-copy leave a process
+            // that serves the clipboard and may hold the pipes until another program takes the clipboard.
+            _ = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
 
             if (!process.WaitForExit(TimeoutMs))
             {
@@ -82,8 +84,6 @@ internal sealed class TerminalClipboardCommandRunner : ITerminalClipboardCommand
                 return false;
             }
 
-            _ = output.GetAwaiter().GetResult();
-            _ = error.GetAwaiter().GetResult();
             return process.ExitCode == 0;
         }
         catch
@@ -106,7 +106,8 @@ internal sealed class TerminalClipboardCommandRunner : ITerminalClipboardCommand
         };
 
         if (redirectInput)
-            info.StandardInputEncoding = Encoding.UTF8;
+            // Without a byte order mark: the program would put it on the clipboard as the first character of the text.
+            info.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
         foreach (string arg in args)
             info.ArgumentList.Add(arg);

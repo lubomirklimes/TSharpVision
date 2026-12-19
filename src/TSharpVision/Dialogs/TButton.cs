@@ -67,7 +67,7 @@ public class TButton : TView
     /// The <c>down</c> argument of the last <see cref="DrawState"/> call: whether the cells this button last wrote show it
     /// pressed. Every pressed or released appearance goes through <see cref="DrawState"/> (the mouse-tracking loop in
     /// <see cref="HandleEvent"/> and <see cref="Draw"/>), so this is the pressed state as drawn, also while a buffered owner
-    /// shows cached cells. Internal geometry queries read it; it is not streamed and changes nothing that is drawn.
+    /// shows cached cells. Semantic snapshots read it; it is not streamed and changes nothing that is drawn.
     /// </summary>
     internal bool DrawnPressed { get; private set; }
 
@@ -160,6 +160,7 @@ public class TButton : TView
                 if ((state & Views.sfDisabled) == 0)
                 {
                     clickRect.b.x++;
+                    TProgram? program = FindProgram();
                     do
                     {
                         mouse = MakeLocal(@event.mouse.where);
@@ -169,7 +170,11 @@ public class TButton : TView
                             DrawState(down);
                         }
                     } while (MouseEvent(ref @event, Events.evMouseMove));
-                    if (down) { Press(); DrawState(false); }
+                    if (down)
+                    {
+                        if (!ProgramEnds && !HasLeft(program)) Press(); // the button was not released
+                        DrawState(false);
+                    }
                 }
                 ClearEvent(ref @event);
                 break;
@@ -183,7 +188,7 @@ public class TButton : TView
                                      && owner.phase == TView.phaseType.phPostProcess
                                      && c != '\0'
                                      && char.ToUpperInvariant(
-                                         (char)@event.keyDown.charScan.charCode) == c;
+                                         KeyText.MnemonicCharacter(@event.keyDown)) == c;
                 // kbEnter or Space on a focused button activates it.
                 bool focusedActivate = (state & Views.sfFocused) != 0
                                        && (@event.keyDown.charScan.charCode == ' '
@@ -264,7 +269,10 @@ public class TButton : TView
     /// <summary>Requests history recording, then broadcasts or queues the configured command according to the button flags.</summary>
     public virtual void Press()
     {
+        Func<bool>? mayGoOn = _mayGoOn;
+        _mayGoOn = null;                    // a handler of the broadcast may press this button too; that press is its own
         owner?.Message(Events.evBroadcast, Views.cmRecordHistory, null);
+        if (mayGoOn != null && !mayGoOn()) return;
         if ((Flags & ButtonConstants.bfBroadcast) != 0)
             owner?.Message(Events.evBroadcast, Command, this as IInfo);
         else
@@ -277,9 +285,22 @@ public class TButton : TView
         }
     }
 
+    private Func<bool>? _mayGoOn;
+
+    /// <summary>
+    /// <see cref="Press()"/> for automation: recording the history runs application code, so <paramref name="mayGoOn"/> is
+    /// asked between that and the command.
+    /// </summary>
+    internal void Press(Func<bool> mayGoOn)
+    {
+        _mayGoOn = mayGoOn;
+        try { Press(); }
+        finally { _mayGoOn = null; }
+    }
+
     /// <summary>
     /// The local cells where a mouse press starts: the extent without the left column, the right shadow column and the
-    /// bottom shadow row. <see cref="HandleEvent"/> and internal geometry queries both use it.
+    /// bottom shadow row. <see cref="HandleEvent"/> and semantic snapshots both use it.
     /// </summary>
     internal TRect PressRect()
     {

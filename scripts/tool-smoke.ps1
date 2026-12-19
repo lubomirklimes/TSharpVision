@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Installs the TSharpVision .NET tools (svhc, svrc, svres, svdlgdsn) from their .nupkg files into isolated locations
+Installs the TSharpVision .NET tools (svhc, svrc, svres, svdlgdsn, svtd, svfd) from their .nupkg files into isolated locations
 and runs the installed commands, the way a user does after `dotnet tool install`. Never pushes a package anywhere.
 
 .DESCRIPTION
@@ -9,10 +9,12 @@ For every selected tool:
    earlier, never repacked; SHA-256 is recorded and, with -PackageHashFile, checked against the producer's list),
    or packs the tool project into a local feed (developer use, when -PackageDirectory is omitted).
 2. Checks the package itself: nuspec id/version/DotnetTool type, DotnetToolSettings.xml command and entry point,
-   a framework-dependent payload under tools/<tfm>/any/, no apphost, no SDL or runtimes/ assets.
+   a framework-dependent payload under tools/<tfm>/any/, no apphost; no SDL or runtimes/ assets in the four text
+   tools, SDL3 for every platform in the two designers with a window (svtd, svfd).
 3. Installs with a nuget.config that clears every other source (so only the local feed can be used) and with an
    empty, per-tool NUGET_PACKAGES folder, three ways, each in its own folder:
-   --tool-path, a local tool manifest (`dotnet <command>`), and `--global` under a private DOTNET_CLI_HOME.
+   --tool-path, a local tool manifest (`dotnet <command>`), and `--global`, all under a private DOTNET_CLI_HOME: the
+   SDK keeps there which package a local tool came from, so an earlier run of the same version cannot interfere.
    DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false keeps the SDK from adding that private home to the user's persistent PATH.
 4. Proves provenance: the copy NuGet extracted into the empty cache and the copy kept in the tool store are the
    same bytes as the source package, and the cache holds that one package and nothing else (NuGet's own '.locks'
@@ -31,6 +33,9 @@ For every selected tool:
              Terminal drivers, svrc.dll, no apphost, no SDL, no runtimes/), --tool-path, local manifest and global
              installs, --version, --help, unknown option (exit 2), --check of the en/cs translations and AotDemo's
              script (lossless, compile, preview), byte-identical framework translations, broken and missing scripts.
+   svtd,     without opening a window: --version, --help, unknown option (exit 2); the installed SDL3 libraries of
+   svfd      this platform load. svfd also inspects and validates the sample font, reads an installed mapping
+             profile, and exports the font as BDF and imports it again.
 6. Checks that the user's persistent PATH (Windows user and machine environment; on Linux/macOS the shell profile
    files) and the process PATH are unchanged, and that the user's own ~/.dotnet/tools was not touched.
 
@@ -38,7 +43,7 @@ Every check prints "ok" or "FAIL" with the tool name; failing commands print the
 output is kept under <OutputDirectory>/<command>/. The script exits non-zero if any check failed.
 
 .PARAMETER Tool
-svhc, svrc, svres, svdlgdsn or all (the default). Several may be given.
+svhc, svrc, svres, svdlgdsn, svtd, svfd or all (the default). Several may be given.
 
 .PARAMETER Version
 Package version. Defaults to the repository version (Directory.Build.props).
@@ -64,7 +69,7 @@ pwsh ./scripts/tool-smoke.ps1 -Tool svrc,svres -PackageDirectory artifacts/nuget
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('all', 'svhc', 'svrc', 'svres', 'svdlgdsn')]
+    [ValidateSet('all', 'svhc', 'svrc', 'svres', 'svdlgdsn', 'svtd', 'svfd')]
     [string[]] $Tool = @('all'),
     [string] $Version,
     [string] $PackageDirectory,
@@ -83,7 +88,8 @@ function Resolve-RepoPath([string] $Path) {
     [IO.Path]::GetFullPath($Path)
 }
 
-# The four tools, in the order they run. Payload lists name files the installed tool folder must contain.
+# The tools, in the order they run. Payload lists name files the installed tool folder must contain.
+$desktopPayload = 'SDL3-CS.dll', 'TSharpVision.Drivers.SDL.dll', 'TSharpVision.Graphics.dll'
 $catalog = [ordered]@{
     svhc     = [pscustomobject]@{ PackageId = 'TSharpVision.HelpCompiler'; Assembly = 'svhc'; Banner = 'TSharpVision HelpCompiler'
                                   Project = 'tools/TSharpVision.HelpCompiler/TSharpVision.HelpCompiler.csproj'; Extra = @() }
@@ -94,7 +100,18 @@ $catalog = [ordered]@{
     svdlgdsn = [pscustomobject]@{ PackageId = 'TSharpVision.DialogDesigner'; Assembly = 'TSharpVision.DialogDesigner'; Banner = 'TSharpVision DialogDesigner'
                                   Project = 'tools/TSharpVision.DialogDesigner/TSharpVision.DialogDesigner.csproj'
                                   Extra = @('TSharpVision.Drivers.Console.dll', 'TSharpVision.Drivers.Terminal.dll', 'svrc.dll') }
+    svtd     = [pscustomobject]@{ PackageId = 'TSharpVision.ThemeDesigner'; Assembly = 'svtd'; Banner = 'TSharpVision ThemeDesigner'
+                                  Project = 'tools/TSharpVision.ThemeDesigner/TSharpVision.ThemeDesigner.csproj'
+                                  Extra = $desktopPayload + @('svtd.cfg', 'Help/theme-designer.hlp') }
+    svfd     = [pscustomobject]@{ PackageId = 'TSharpVision.FontDesigner'; Assembly = 'svfd'; Banner = 'TSharpVision FontDesigner'
+                                  Project = 'tools/TSharpVision.FontDesigner/TSharpVision.FontDesigner.csproj'
+                                  Extra = $desktopPayload + @('svfd.cfg', 'Help/font-designer.hlp', 'MappingProfiles/cp852.tvmap.json') }
 }
+$windowTools = 'svtd', 'svfd'
+# A tool that is released has to be in this table, or nothing would run it.
+. (Join-Path $PSScriptRoot 'verify-release-package.ps1')
+$released = @($ReleasePackages.Keys | Where-Object { $ReleasePackages[$_] })
+if (Compare-Object $released @($catalog.Values.PackageId)) { throw "The release has the tools '$($released -join ', ')'; this script covers '$($catalog.Values.PackageId -join ', ')'." }
 $selected = if ($Tool -contains 'all') { @($catalog.Keys) } else { @($catalog.Keys | Where-Object { $_ -in $Tool }) }
 if ($InteractiveStartup -and 'svdlgdsn' -notin $selected) { throw '-InteractiveStartup needs svdlgdsn.' }
 
@@ -158,13 +175,17 @@ function Invoke-Dotnet([string] $Log, [string[]] $Arguments, [string] $WorkingDi
 
 # Runs a program, keeps its output in <log folder>/<n>-<label>.log and returns exit code, stdout and stderr.
 $script:runNumber = 0
-function Invoke-Tool([string] $FileName, [string[]] $Arguments, [string] $WorkingDirectory, [string] $LogDirectory) {
+function Invoke-Tool([string] $FileName, [string[]] $Arguments, [string] $WorkingDirectory, [string] $LogDirectory, [string] $CliHome) {
     $info = [Diagnostics.ProcessStartInfo]::new($FileName)
     foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
     $info.WorkingDirectory = $WorkingDirectory
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
     $info.UseShellExecute = $false
+    if ($CliHome) {
+        $info.Environment['DOTNET_CLI_HOME'] = $CliHome
+        $info.Environment['DOTNET_ADD_GLOBAL_TOOLS_TO_PATH'] = 'false'
+    }
     $commandText = "$([IO.Path]::GetFileName($FileName)) $($Arguments -join ' ')"
     $process = [Diagnostics.Process]::Start($info)
     $stdout = $process.StandardOutput.ReadToEndAsync()
@@ -326,8 +347,16 @@ foreach ($name in $selected) {
             }
         }
         Assert-True (@($entries | Where-Object { $_ -like 'tools/*' -and ($_ -match '\.exe$' -or [IO.Path]::GetExtension($_) -eq '') -and -not $_.EndsWith('/') }).Count -eq 0) 'package has no apphost'
-        Assert-True (@($entries | Where-Object { $_ -match 'SDL' }).Count -eq 0) 'package has no SDL assets'
-        Assert-True (@($entries | Where-Object { $_ -match '(^|/)runtimes/' }).Count -eq 0) 'package has no runtimes/ assets (portable)'
+        if ($name -in $windowTools) {
+            foreach ($rid in 'win-x64', 'win-x86', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64') {
+                $natives = @($entries | Where-Object { $_ -match "/runtimes/$rid/native/(lib)?SDL3(_ttf|_shadercross)?\.(dll|so|dylib)$" })
+                Assert-True ($natives.Count -eq 3) "package has SDL3, SDL3_ttf and SDL3_shadercross for $rid"
+            }
+        }
+        else {
+            Assert-True (@($entries | Where-Object { $_ -match 'SDL' }).Count -eq 0) 'package has no SDL assets'
+            Assert-True (@($entries | Where-Object { $_ -match '(^|/)runtimes/' }).Count -eq 0) 'package has no runtimes/ assets (portable)'
+        }
     }
     finally { $archive.Dispose() }
     $provenance.Add([pscustomobject]@{ Tool = $name; Package = $fileName; Source = $source; Sha256 = $sourceHash
@@ -373,19 +402,15 @@ try {
         Write-Host "Install [$name]:"
         # An empty package cache per tool: nothing can come from an earlier install.
         $env:NUGET_PACKAGES = $paths.Cache
+        # A private home for every install: the user's own global tools and the SDK's cache of local tools are not touched.
+        $env:DOTNET_CLI_HOME = $paths.Home
         Invoke-Dotnet (Join-Path $paths.Logs 'install-tool-path.log') @('tool', 'install', $info.PackageId, '--version', $Version,
             '--tool-path', $paths.ToolPath, '--configfile', $config) $base
         Invoke-Dotnet (Join-Path $paths.Logs 'new-manifest.log') @('new', 'tool-manifest') $paths.Manifest
         Invoke-Dotnet (Join-Path $paths.Logs 'install-local.log') @('tool', 'install', $info.PackageId, '--version', $Version,
             '--configfile', $config) $paths.Manifest
-        # The documented command, `dotnet tool install --global`, with DOTNET_CLI_HOME pointing at a private home
-        # folder, so the user's own global tools are not touched.
-        $env:DOTNET_CLI_HOME = $paths.Home
-        try {
-            Invoke-Dotnet (Join-Path $paths.Logs 'install-global.log') @('tool', 'install', '--global', $info.PackageId,
-                '--version', $Version, '--configfile', $config) $base
-        }
-        finally { $env:DOTNET_CLI_HOME = $savedHome }
+        Invoke-Dotnet (Join-Path $paths.Logs 'install-global.log') @('tool', 'install', '--global', $info.PackageId,
+            '--version', $Version, '--configfile', $config) $base
 
         # Provenance: what NuGet extracted is the source package, byte for byte.
         $source = $sourceHashes[$name]
@@ -414,7 +439,7 @@ finally {
 
 function Get-CommandPath([string] $Directory, [string] $Command) { Join-Path $Directory ($IsWindows ? "$Command.exe" : $Command) }
 
-$helpMarker = @{ svhc = 'Syntax  svhc'; svrc = 'compile <input.trc> <output.tvr>'; svres = 'svres validate <file.tvr>'; svdlgdsn = 'svdlgdsn --check' }
+$helpMarker = @{ svhc = 'Syntax  svhc'; svrc = 'compile <input.trc> <output.tvr>'; svres = 'svres validate <file.tvr>'; svdlgdsn = 'svdlgdsn --check'; svtd = 'Usage: svtd '; svfd = 'Usage: svfd ' }
 $commands = @{}
 foreach ($name in $selected) {
     $script:current = $name
@@ -435,15 +460,27 @@ foreach ($name in $selected) {
         }
         $apphosts = @(Get-ChildItem $payload -Recurse -File | Where-Object { $_.Extension -in '.exe', '' })
         Assert-True ($apphosts.Count -eq 0) 'payload has no apphost (.exe or extensionless executable)'
-        Assert-True (@(Get-ChildItem $payload -Recurse -Filter '*SDL*').Count -eq 0) 'payload has no SDL assets'
-        Assert-True (-not (Test-Path (Join-Path $payload 'runtimes'))) 'payload has no runtimes/ folder (portable)'
+        if ($name -in $windowTools) {
+            # The libraries that the installed tool would load here, in the order in which they need each other.
+            $system = $IsWindows ? 'win' : ($IsMacOS ? 'osx' : 'linux')
+            $native = Join-Path $payload "runtimes/$system-$([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())/native"
+            foreach ($library in 'SDL3', 'SDL3_ttf', 'SDL3_shadercross') {
+                $file = Join-Path $native ($IsWindows ? "$library.dll" : ($IsMacOS ? "lib$library.dylib" : "lib$library.so"))
+                $problem = try { [void] [Runtime.InteropServices.NativeLibrary]::Load($file) } catch { $_.Exception.InnerException.Message }
+                Assert-True (-not $problem) "the installed $([IO.Path]::GetFileName($file)) loads on this platform $problem"
+            }
+        }
+        else {
+            Assert-True (@(Get-ChildItem $payload -Recurse -Filter '*SDL*').Count -eq 0) 'payload has no SDL assets'
+            Assert-True (-not (Test-Path (Join-Path $payload 'runtimes'))) 'payload has no runtimes/ folder (portable)'
+        }
     }
 
     Write-Host "Command line [$name]:"
     $expectedVersion = "$($info.Banner) $Version"
     $r = Invoke-Tool $exe @('--version') $paths.Work $logs
     Assert-True ($r.ExitCode -eq 0 -and $r.Out.Trim() -eq $expectedVersion) "tool path: '$name --version' prints '$expectedVersion' (got '$($r.Out.Trim())')" $r
-    $r = Invoke-Tool 'dotnet' @($name, '--version') $paths.Manifest $logs
+    $r = Invoke-Tool 'dotnet' @($name, '--version') $paths.Manifest $logs $paths.Home
     Assert-True ($r.ExitCode -eq 0 -and $r.Out.Trim() -eq $expectedVersion) "local manifest: 'dotnet $name --version'" $r
     $globalExe = Get-CommandPath (Join-Path $paths.Home '.dotnet/tools') $name
     Assert-True (Test-Path $globalExe) "--global install put '$name' in <home>/.dotnet/tools"
@@ -603,6 +640,36 @@ if ('svdlgdsn' -in $selected) {
         Assert-True $running "svdlgdsn started in a new console and was still running after 5 s (exit code: $(if ($running) { 'n/a' } else { $process.ExitCode }))"
         if ($running) { Stop-Process -Id $process.Id -Force }
     }
+}
+
+foreach ($name in $windowTools | Where-Object { $_ -in $selected }) {
+    $script:current = $name
+    $r = Invoke-Tool $commands[$name] @('--bogus') $installs[$name].Work $installs[$name].Logs
+    Assert-True ($r.ExitCode -eq 2 -and $r.Err.Contains("Usage: $name")) 'an unknown option exits with 2 and prints the usage' $r
+}
+
+if ('svfd' -in $selected) {
+    $script:current = 'svfd'
+    $paths = $installs.svfd; $exe = $commands.svfd; $work = $paths.Work; $logs = $paths.Logs
+    Write-Host ''
+    Write-Host 'Fonts without a window [svfd]:'
+    Copy-Item (Join-Path $root 'tools/TSharpVision.FontDesigner/Samples/tsharpvision-sample.tvf') (Join-Path $work 'sample.tvf')
+    $summary = '8x12, baseline 10, 125 glyphs, 125 Unicode mappings'
+    $r = Invoke-Tool $exe @('--inspect', 'sample.tvf') $work $logs
+    Assert-True ($r.ExitCode -eq 0 -and $r.Out.Contains($summary)) 'inspect the sample font' $r
+    $r = Invoke-Tool $exe @('--validate', 'sample.tvf') $work $logs
+    Assert-True ($r.ExitCode -eq 0) 'validate the sample font' $r
+    $r = Invoke-Tool $exe @('--profile', 'cp852') $work $logs
+    Assert-True ($r.ExitCode -eq 0) 'read the installed mapping profile cp852' $r
+    $r = Invoke-Tool $exe @('--export', 'sample.tvf', 'bdf', 'sample.bdf') $work $logs
+    Assert-True ($r.ExitCode -eq 0 -and (Test-Path (Join-Path $work 'sample.bdf'))) 'export the font as BDF' $r
+    $r = Invoke-Tool $exe @('--import', 'bdf', 'sample.bdf', 'again.tvf') $work $logs
+    Assert-True ($r.ExitCode -eq 0) 'import the BDF file' $r
+    $r = Invoke-Tool $exe @('--inspect', 'again.tvf') $work $logs
+    Assert-True ($r.ExitCode -eq 0 -and $r.Out.Contains($summary)) 'the imported font has the same cell, glyphs and mappings' $r
+    [IO.File]::WriteAllBytes((Join-Path $work 'broken.tvf'), [Text.Encoding]::ASCII.GetBytes('this is not a font'))
+    $r = Invoke-Tool $exe @('--validate', 'broken.tvf') $work $logs
+    Assert-True ($r.ExitCode -eq 1) 'a file that is not a TVF font exits with 1' $r
 }
 
 # -- 5. Nothing outside the output folder changed ------------------------------------------------------------------

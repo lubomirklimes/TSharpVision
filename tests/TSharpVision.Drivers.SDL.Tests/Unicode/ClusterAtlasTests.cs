@@ -278,10 +278,12 @@ public sealed unsafe class ClusterAtlasTests
         fixed (TerminalGpuPipeline.GlyphVertex* p = v)
         {
             TerminalGpuPipeline.BuildClusterVertices(p, v.Length, screen, 40, 4, CellW, CellH, -1, -1, 0, source, atlas, Palette);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++)
-                TerminalGpuPipeline.BuildClusterVertices(p, v.Length, screen, 40, 4, CellW, CellH, -1, -1, 0, source, atlas, Palette);
-            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            TerminalGpuPipeline.GlyphVertex* vertices = p; // a fixed local cannot be captured
+            Assert.Equal(0, AllocationMeter.Measure(() =>
+            {
+                for (int i = 0; i < 10; i++)
+                    TerminalGpuPipeline.BuildClusterVertices(vertices, v.Length, screen, 40, 4, CellW, CellH, -1, -1, 0, source, atlas, Palette);
+            }));
         }
         Assert.Equal(7, source.Calls);   // 4 emoji, e+acute and two ideographs, rasterised once each
     }

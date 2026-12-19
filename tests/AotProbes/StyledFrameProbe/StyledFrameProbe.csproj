@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Native AOT check of complete styled GPU frames (backlog R0-009): themes, theme fonts, input, a modal dialog and the
+    pixels of the drawn frames. Published as Native AOT and as an ordinary JIT program, run and compared by
+    scripts/aot-styled-smoke.ps1; exit code 0 = passed. Not packaged, not in the solution. Needs a GPU.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TSharpVision.StyledFrameProbe</AssemblyName>
+    <RootNamespace>TSharpVision.StyledFrameProbe</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <!-- What the program was built from (scripts/aot-styled-smoke.ps1 sets it); the program prints it with the argument identify. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="ProbeSource" Value="$(ProbeSource)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\TSharpVision\TSharpVision.csproj" />
+    <ProjectReference Include="..\..\..\src\TSharpVision.Drivers.SDL\TSharpVision.Drivers.SDL.csproj" />
+    <!-- The project's own test theme with a font file of its own, deployed as an application deploys a theme (TV20-R3d). -->
+    <None Include="..\..\Fixtures\Themes\fixture-computer\**" LinkBase="themes\fixture-computer"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)..\..\..\src\TSharpVision\buildTransitive\TSharpVision.targets" />
+</Project>

@@ -1,0 +1,24 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "report": "out/reimport-report.json",
+  "steps": [
+    { "op": "open", "name": "sample", "input": "../tsharpvision-sample.tvf" },
+    { "op": "import", "name": "from-ttf", "input": "out/sample.ttf", "format": "pixel-ttf" },
+    { "op": "import", "name": "from-raw", "input": "out/sample.bin", "format": "raw", "metadata": "out/sample.bin.json", "strict": true },
+    { "op": "import", "name": "from-atlas", "input": "out/sample.png", "format": "atlas", "metadata": "out/sample.png.json", "strict": true },
+    { "op": "import", "name": "from-psf", "input": "out/sample.psf", "format": "psf", "baseline": 10 },
+    { "op": "import", "name": "from-bdf", "input": "out/sample.bdf", "format": "bdf" },
+    { "op": "compare", "first": "sample", "second": "from-raw", "onDifference": "fail" },
+    { "op": "compare", "first": "sample", "second": "from-atlas", "onDifference": "fail" },
+    { "op": "compare", "first": "sample", "second": "from-ttf" },
+    { "op": "compare", "first": "sample", "second": "from-psf" },
+    { "op": "compare", "first": "sample", "second": "from-bdf" },
+    { "op": "coverage", "font": "from-ttf", "repertoire": "required.txt" },
+    { "op": "coverage", "font": "from-psf", "repertoire": "required.txt" },
+    { "op": "coverage", "font": "from-bdf", "repertoire": "required.txt" },
+    { "op": "save", "font": "from-ttf", "output": "back/from-ttf.tvf" },
+    { "op": "save", "font": "from-psf", "output": "back/from-psf.tvf" },
+    { "op": "save", "font": "from-bdf", "output": "back/from-bdf.tvf" }
+  ]
+}

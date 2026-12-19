@@ -49,10 +49,6 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
     private long _compositeTotalUs;
     private long _compositeMaxUs;
 
-    // Render-thread wake latency (from SubmitFrame semaphore release to thread wakeup)
-    private long _wakeTotalUs;
-    private long _wakeMaxUs;
-
     internal SDLGpuPerformanceDiagnostics(SDLGpuOptions options)
         : this(options, null, null) { }
 
@@ -156,14 +152,6 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
         if (us > _compositeMaxUs) _compositeMaxUs = us;
     }
 
-    internal void RecordWakeLatency(TimeSpan elapsed)
-    {
-        if (!_enabled) return;
-        long us = ToUs(elapsed);
-        _wakeTotalUs += us;
-        if (us > _wakeMaxUs) _wakeMaxUs = us;
-    }
-
     internal void MaybeReportSummary()
     {
         if (!_enabled) return;
@@ -194,8 +182,6 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
         double vertexBuildMaxMs = _vertexBuildMaxUs / 1000.0;
         double compositeAvgMs   = Avg(_compositeTotalUs, _frameCount);
         double compositeMaxMs   = _compositeMaxUs / 1000.0;
-        double wakeAvgMs        = Avg(_wakeTotalUs, _frameCount);
-        double wakeMaxMs        = _wakeMaxUs / 1000.0;
 
         bool gpuPath = _vertexBuildTotalUs > 0;
         _output.WriteLine(
@@ -203,13 +189,16 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
             $"window={windowSec:F1}s " +
             $"frames={_frameCount} skipped={_acquireSwapSkipped} " +
             $"frame.avg={avgFrameMs:F3}ms frame.max={maxFrameMs:F3}ms " +
-            $"wake.avg={wakeAvgMs:F3}ms wake.max={wakeMaxMs:F3}ms " +
             (gpuPath
                 ? $"vertexBuild.avg={vertexBuildAvgMs:F3}ms vertexBuild.max={vertexBuildMaxMs:F3}ms "
                 : $"composite.avg={compositeAvgMs:F3}ms composite.max={compositeMaxMs:F3}ms ") +
             $"acquireSwap.avg={acquireAvgMs:F3}ms acquireSwap.max={acquireMaxMs:F3}ms " +
             $"renderPass.avg={renderPassAvgMs:F3}ms renderPass.max={renderPassMaxMs:F3}ms " +
-            $"submit.avg={submitAvgMs:F3}ms submit.max={submitMaxMs:F3}ms");
+            $"submit.avg={submitAvgMs:F3}ms submit.max={submitMaxMs:F3}ms" +
+            // Only when styled frames were drawn in this window (classic output unchanged).
+            (_styledFrames > 0
+                ? $" styled.frames={_styledFrames} styledBuild.avg={Avg(_styledBuildTotalUs, _styledFrames):F3}ms styledBuild.max={_styledBuildMaxUs / 1000.0:F3}ms"
+                : ""));
 
         ResetWindow();
     }
@@ -231,9 +220,26 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
         _vertexBuildMaxUs      = 0;
         _compositeTotalUs      = 0;
         _compositeMaxUs        = 0;
-        _wakeTotalUs           = 0;
-        _wakeMaxUs             = 0;
+        _styledFrames          = 0;
+        _styledBuildTotalUs    = 0;
+        _styledBuildMaxUs      = 0;
     }
+
+    // Styled frames: CPU time of scene projection (when rebuilt), mask and instance staging.
+    private int  _styledFrames;
+    private long _styledBuildTotalUs;
+    private long _styledBuildMaxUs;
+
+    internal void RecordStyledBuild(TimeSpan elapsed)
+    {
+        if (!_enabled) return;
+        long us = ToUs(elapsed);
+        _styledFrames++;
+        _styledBuildTotalUs += us;
+        if (us > _styledBuildMaxUs) _styledBuildMaxUs = us;
+    }
+
+    internal int StyledFrames => _styledFrames;
 
     // Accessors for unit tests
     internal bool Enabled              => _enabled;
@@ -249,8 +255,6 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
     internal long VertexBuildMaxUs     => _vertexBuildMaxUs;
     internal long CompositeTotalUs     => _compositeTotalUs;
     internal long CompositeMaxUs       => _compositeMaxUs;
-    internal long WakeTotalUs          => _wakeTotalUs;
-    internal long WakeMaxUs            => _wakeMaxUs;
     internal bool FirstFrameReported   => _firstFrameReported;
 
     private static double Avg(long totalUs, int count) =>

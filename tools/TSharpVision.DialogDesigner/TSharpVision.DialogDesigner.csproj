@@ -7,6 +7,8 @@
 		<RootNamespace>TSharpVision.DialogDesigner</RootNamespace>
 		<PackAsTool>true</PackAsTool>
 		<ToolCommandName>svdlgdsn</ToolCommandName>
+		<!-- .NET 10 where it is installed; else the next newer .NET, so that the tool also starts there. -->
+		<RollForward>Major</RollForward>
 		<PackageId>TSharpVision.DialogDesigner</PackageId>
 		<Description>TSharpVision DialogDesigner (svdlgdsn): a text-mode visual designer for .trc resource scripts (dialogs, menus, status lines, string tables) that saves the script losslessly and compiles it to .tvr resource files.</Description>
 		<PackageTags>tsharpvision;tui;resources;designer;dialog;dotnet-tool</PackageTags>

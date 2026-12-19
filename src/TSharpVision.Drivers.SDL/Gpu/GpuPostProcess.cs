@@ -100,7 +100,7 @@ internal sealed unsafe class GpuPostProcess : IDisposable
                 _liveResources++;
                 Interlocked.Increment(ref s_liveResources);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!GpuDeviceLoss.In(ex))
             {
                 _failedEffects[slot] = true;
                 _unavailableReason = ex.Message;
@@ -119,7 +119,7 @@ internal sealed unsafe class GpuPostProcess : IDisposable
             if (_texture == IntPtr.Zero || width != _textureWidth || height != _textureHeight)
                 CreateTexture(width, height);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!GpuDeviceLoss.In(ex))
         {
             _infrastructureFailed = true;
             _unavailableReason = ex.Message;

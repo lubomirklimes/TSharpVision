@@ -17,10 +17,11 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     IPhysicalPaletteDriver, IDisplayEffectDriver
 {
     private readonly SdlIdleWait _idleWait = new();
+    internal SdlIdleWait IdleWaitForTesting { init => _idleWait = value; }
 
     private ushort _cols = 120;
     private ushort _rows = 37;
-    private ushort _cursorType = 100;
+    private ushort _cursorType = CursorShape.Line; // what TScreen keeps as the insert caret
     private int    _caretX;
     private int    _caretY;
 
@@ -37,6 +38,9 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     // Dirty-rect tracking (cell coordinates, inclusive bounds).
     // When _hasDirtyRegion is false the next render composites the full screen.
     private bool _hasDirtyRegion;
+
+    /// <summary>Settable for tests, which bring their own clock.</summary>
+    internal SdlResizeRepaint ResizeRepaint { get; set; } = new();
     private int  _dirtyX1, _dirtyY1, _dirtyX2, _dirtyY2;
 
     private IntPtr _window = IntPtr.Zero;
@@ -45,6 +49,8 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     private readonly Queue<TEvent> _pendingKeys = new();
     private readonly SdlModifierTranslator _modifierTranslator = new();
     private readonly SdlHeldKeyTracker _heldKeys = new();
+    internal SdlHeldKeyTracker HeldKeysForTesting => _heldKeys;
+    private readonly SdlTextInputArea _textInputArea = new();
 
     // Mouse state
     private byte   _heldButtons;
@@ -71,7 +77,12 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         TextCapabilities.WideCells | TextCapabilities.ClusterText
         | (_gpuRenderer?.ColorGlyphsAvailable == true ? TextCapabilities.ColorGlyphs : TextCapabilities.None);
 
-    /// <summary>Optional rendering callback invoked while pumping messages; initialization installs a callback that renders the screen buffer.</summary>
+    /// <summary>The callback that draws the cells when the screen has changed. It is part of the driver and no message loop.</summary>
+    /// <remarks>
+    /// The driver sets it itself in <see cref="AllocateScreenBuffer"/>, at the start and whenever the size changes, so another value does
+    /// not last. Applications have no need for it; it stays public for compatibility.
+    /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
     public Action<IRenderer>? MessageLoop { get; set; }
 
     /// <summary>The typed font fitting mode resolved during initialization.</summary>
@@ -150,16 +161,11 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     }
 
     /// <inheritdoc />
-    public void Initialize() => Initialize(() =>
+    public void Initialize()
     {
-        // One native close must reach the application as one cmQuit: by default SDL follows
-        // SDL_EVENT_WINDOW_CLOSE_REQUESTED on the last window with a synthesized SDL_EVENT_QUIT, and the
-        // second request would bypass an application's veto or quit confirmation. Genuine OS/signal
-        // quits still arrive as SDL_EVENT_QUIT.
-        SDL3.SDL.SetHint(SDL3.SDL.Hints.QuitOnLastWindowClose, "0");
-        if (!SDL3.SDL.Init(SDL3.SDL.InitFlags.Video))
-            throw new InvalidOperationException($"SDL_Init failed: {SDL3.SDL.GetError()}");
-    });
+        if (Host != null) InitializeHosted(Host);
+        else Initialize(SdlVideoStartup.Start);
+    }
 
     // Injectable first native operation for headless failure regression tests.
     internal void Initialize(Action initializeVideo)
@@ -186,6 +192,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 | ExtraWindowFlagsForTesting;
 
             string windowTitle = ScreenDriverFactory.WindowTitle ?? "TSharpVision";
+            SdlNativeCalls.Record("SDL_CreateWindow");
             _window = SDL3.SDL.CreateWindow(
                 windowTitle,
                 _cols * _metrics.LogicalWidth,
@@ -197,37 +204,23 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 throw new InvalidOperationException($"SDL window creation failed: {SDL3.SDL.GetError()}");
             }
 
-            var sdl      = ScreenDriverFactory.RegisterConfigSection<SdlDriverConfiguration>();
-            var graphics = ScreenDriverFactory.Configuration?.Graphics;
-            var options  = SDLGpuOptions.FromEnvironment(sdl);
-            _diagnosticsEnabled = options.DiagnosticsEnabled;
-            _gpuRenderer = new SDLGpuRenderer(
-                _window, options,
-                graphics?.FontName,
-                graphics?.FontSize,
-                FontFit)
-            {
-                SimulatePipelineFailureForTesting = SimulateShaderPipelineFailureForTesting,
-                StartupFaultForTesting = StartupFaultForTesting,
-            };
-            ApplyConfiguredPresentation(graphics);
-            _gpuRenderer.PhysicalPalette = _physicalPalette;
-            _gpuRenderer.DisplayEffect   = _displayEffect;
-            _gpuRenderer.GraphicsFrame   = _graphicsLayers.Frame;
-            _gpuRenderer.Initialize();
+            SDLGpuOptions options = CreateRenderer();
 
             // Size the window so its drawable holds exactly the default grid of drawable cells.
-            _metrics = _gpuRenderer.Metrics;
+            _metrics = _gpuRenderer!.Metrics;
             _scale   = SdlDisplayScale.Query(_window);
+            // TV20-R1f: a bitmap base font's grid is reduced to what the display holds; TrueType unchanged.
+            (_cols, _rows) = SdlStartupGeometry.StartupGrid(_gpuRenderer.BaseFont.IsBitmap, _cols, _rows, _metrics, _scale,
+                SdlStartupGeometry.UsableWindowArea(_window), "SDLGpu");
             var (windowW, windowH) = _metrics.WindowSizeForGrid(_cols, _rows, _scale);
-            SDL3.SDL.SetWindowSize(_window, windowW, windowH);
+            SdlStartupGeometry.ResizeWindow(_window, windowW, windowH);
             _scale   = SdlDisplayScale.Query(_window);
 
             _gpuRenderer.LogDiagnostics(_window);
             if (_diagnosticsEnabled)
                 Console.Error.WriteLine($"[SDLGpu] displayScale {_scale.Describe()} grid={_cols}x{_rows}");
-            _gpuRenderer.StartRenderThread();
 
+            _textInputArea.Forget();
             SDL3.SDL.StartTextInput(_window);
             ClipboardService.Current = new SdlClipboardService();
 
@@ -235,22 +228,47 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             _attached = true;
             TScreen.ScreenWidth  = _cols;
             TScreen.ScreenHeight = _rows;
+            // Styled rendering only when explicitly configured; classic creates nothing.
+            ApplyConfiguredStyle(_styledTheme ?? ResolveConfiguredStyle(options));
         }
         catch (Exception ex)
         {
-            // A render-worker timeout must also preserve its window and the SDL runtime.
             _gpuRenderer?.Dispose();
             _gpuRenderer = null;
             if (_window != IntPtr.Zero) { try { SDL3.SDL.DestroyWindow(_window); } catch { } _window = IntPtr.Zero; }
-            if (sdlInitialized) { try { SDL3.SDL.Quit(); } catch { } }
+            if (sdlInitialized) { try { SdlVideoStartup.QuitAfterFailedStart(); } catch { } }
             _attached = false;
-            string message = $"{GetType().Name} initialization failed: {ex.Message}";
+            string message = $"{GetType().Name} initialization failed: {SdlNativeLibraryFailure.Describe(ex)}";
             // Everything this attempt started is released above, so a missing GPU device or swapchain lets automatic
             // selection start the SDL renderer driver instead. Any other failure is reported as before.
             if (ex is SdlGpuUnavailableException)
                 throw new DriverStartupFallbackException(message, nameof(SDLDriver), ex);
             throw new InvalidOperationException(message, ex);
         }
+    }
+
+    // The renderer as the configuration asks for it, started on the window (or on the host's device).
+    private SDLGpuOptions CreateRenderer()
+    {
+        var sdl      = ScreenDriverFactory.RegisterConfigSection<SdlDriverConfiguration>();
+        var graphics = ScreenDriverFactory.Configuration?.Graphics;
+        var options  = SDLGpuOptions.FromEnvironment(sdl);
+        _diagnosticsEnabled = options.DiagnosticsEnabled;
+        _gpuRenderer = new SDLGpuRenderer(
+            _window, options,
+            SdlBaseFontOptions.From(graphics, sdl),
+            FontFit)
+        {
+            SimulatePipelineFailureForTesting = SimulateShaderPipelineFailureForTesting,
+            StartupFaultForTesting = StartupFaultForTesting,
+            Host = Host,
+        };
+        ApplyConfiguredPresentation(graphics);
+        _gpuRenderer.PhysicalPalette = _physicalPalette;
+        _gpuRenderer.DisplayEffect   = _displayEffect;
+        _gpuRenderer.GraphicsFrame   = _graphicsLayers.Frame;
+        _gpuRenderer.Initialize();
+        return options;
     }
 
     /// <summary>
@@ -275,7 +293,9 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     public void SetGridSize(ushort columns, ushort rows)
     {
         if (columns < 2 || rows < 1) throw new ArgumentOutOfRangeException(nameof(columns));
+        if (Host != null) throw new NotSupportedException("The host decides how large the interface is.");
         if (!_attached) { _cols = columns; _rows = rows; return; }
+        _gpuRenderer?.AssertOwner();
         var (w, h) = _metrics.WindowSizeForGrid(columns, rows, _scale);
         if (!SDL3.SDL.SetWindowSize(_window, w, h) || !SDL3.SDL.SyncWindow(_window))
             throw new NotSupportedException("SDL window resize rejected: " + SDL3.SDL.GetError());
@@ -302,7 +322,16 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             wakeSignal.WaitOne(timeoutMilliseconds < 0 ? 100 : Math.Min(timeoutMilliseconds, 100));
             return;
         }
+        _gpuRenderer?.AssertOwner();
+        ServiceGridState();
         if (_dirty || _pendingKeys.Count != 0 || _heldKeys.HasPendingKeypadPress) return;
+        // A frame that waits for a swapchain image, or a capture for its fence, is looked at again after this pause. Without
+        // either, or while the window shows nothing, the wait is the application's.
+        int pause = _gpuRenderer?.WorkDelayMilliseconds ?? -1;
+        if (pause == 0) return;
+        if (pause > 0) timeoutMilliseconds = timeoutMilliseconds < 0 ? pause : Math.Min(timeoutMilliseconds, pause);
+        timeoutMilliseconds = ResizeRepaint.Limit(timeoutMilliseconds);
+        if (Host != null) { Host.Wait(timeoutMilliseconds, wakeSignal); return; }
         _idleWait.Wait(timeoutMilliseconds, wakeSignal, ProcessSdlEvent);
         FlushPendingMotion();
     }
@@ -311,11 +340,16 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     public void PumpMessages()
     {
         if (!_attached) return;
+        _gpuRenderer?.AssertOwner(); // SDL's events too are only for this thread
+        ServiceGridState();
 
         // Render first — WriteBuf is called by the framework between PumpMessages
         // calls, so _dirty=true here means the screen buffer is already fresh.
         // Rendering before the event drain gives minimum WriteBuf→pixel latency,
         // matching the SDLDriver (SDLRenderer) approach.
+        // One presentation at most per pump: the new frame, or the one that still waits.
+        if (_gpuRenderer != null) _gpuRenderer.WindowVisible = WindowCanShow();
+        if (ResizeRepaint.TakeDue()) RequestFullRepaint();
         if (_dirty)
         {
             _dirty    = false;
@@ -327,10 +361,26 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             else
                 _gpuRenderer?.RenderFrame();
         }
+        else _gpuRenderer?.RetryPresentation();
+        if (_gpuRenderer != null)
+        {
+            _gpuRenderer.ServiceCapture();
+            if (_gpuRenderer.TakeMissedFrame()) _dirty = true;
+            if (_gpuRenderer.TakeCellRefusal() is { } refusal) KeepRendererCell(refusal);
+        }
+
+        ReportTextInputArea();
+        if (Host != null)
+        {
+            Host.Pump(); // polls, hands over what is ours, and presents
+            if (_attached) CompleteDrain();
+            return;
+        }
 
         // Drain all pending SDL events. Motion events are accumulated into the
         // coalescer; a single TEvent for the latest position is flushed after
         // the drain so a burst of motion events never piles up in TEventQueue.
+        SdlNativeCalls.Record("SDL_PollEvent");
         while (SDL3.SDL.PollEvent(out var e))
         {
             ProcessSdlEvent(e);
@@ -368,7 +418,8 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                     ProcessOrdinaryKeyUp(kc, mod);
                     break;
                 }
-                ProcessOrdinaryKeyDown(kc, mod);
+                _heldKeys.ReadOptionKeys(mod, _attached);
+                ProcessOrdinaryKeyDown(kc, mod, _heldKeys.HasAltGrSymbol(e.Key.Scancode, _attached));
                 break;
             }
 
@@ -391,7 +442,10 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             {
                 var kind = type == SDL3.SDL.EventType.MouseButtonDown
                     ? SdlMouseEventKind.Down : SdlMouseEventKind.Up;
-                var cell = WindowToCell(e.Button.X, e.Button.Y);
+                var (bx, by) = _scale.WindowToPixel(e.Button.X, e.Button.Y);
+                // Styled pointer routing (a no-op in classic mode): the first press picks the offset from the
+                // drawn gadget geometry, every event of the press uses it (capture).
+                var cell = RoutePointerButton(bx, by, kind == SdlMouseEventKind.Down);
                 var mev = SdlMouseTranslator.MakeEvent(
                     kind, e.Button.Button, cell.x, cell.y, e.Button.Clicks,
                     controlKeyState: _modifierTranslator.LogicalState);
@@ -400,6 +454,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                     _heldButtons |= changedButton;
                 else
                     _heldButtons &= (byte)~changedButton;
+                if (_heldButtons == 0) EndPointerCapture(bx, by);
 
                 // Flush any pending motion before the button event so that
                 // the TEventQueue ordering is: ...motion → button.
@@ -421,8 +476,16 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 // The coalescer holds drawable pixels; SDL reports window coordinates.
                 var (px, py) = _scale.WindowToPixel(e.Motion.X, e.Motion.Y);
                 _coalescer.Accumulate(px, py, _heldButtons, _modifierTranslator.LogicalState);
+                // Renderer-local hover (styled mode only; presents once when the hovered target changes).
+                // The hover follows the routed cell (the drawn gadget, not TFrame's old cells) and the native
+                // cursor follows the operation under the pointer.
+                if (StyledInputActive) UpdateStyledPointer(px, py);
                 break;
             }
+
+            case SDL3.SDL.EventType.WindowMouseLeave:
+                if (StyledInputActive) { UpdateStyledHover(-1, -1); PointerLeft(); }
+                break;
 
             case SDL3.SDL.EventType.MouseWheel:
             {
@@ -441,6 +504,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             case SDL3.SDL.EventType.WindowDisplayChanged:
                 FlushPendingMotion();
                 RefreshDisplayScale();
+                ResizeRepaint.SizeChanged();
                 break;
 
             case SDL3.SDL.EventType.WindowExposed:
@@ -457,6 +521,39 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 break;
         }
     }
+
+    /// <summary>
+    /// False while nothing of the window can be seen: hidden, minimized, or covered where the platform says so (SDL never
+    /// reports a covered window on Windows; a frame presented there is discarded by the compositor). Showing, restoring
+    /// and uncovering arrive as events that draw at once.
+    /// </summary>
+    private bool WindowCanShow()
+    {
+        if (_window == IntPtr.Zero) return true;
+        // A window a test creates hidden stands for a shown one.
+        SDL3.SDL.WindowFlags flags = (PresentationFlagsForTesting?.Invoke() ?? SDL3.SDL.GetWindowFlags(_window)) & ~ExtraWindowFlagsForTesting;
+        return (flags & (SDL3.SDL.WindowFlags.Hidden | SDL3.SDL.WindowFlags.Minimized | SDL3.SDL.WindowFlags.Occluded)) == 0;
+    }
+
+    /// <summary>Test seam: the window flags the presentation sees, for a state the test host cannot produce. Null in use.</summary>
+    internal Func<SDL3.SDL.WindowFlags>? PresentationFlagsForTesting { get; set; }
+
+    /// <summary>
+    /// The renderer could not build the cell that was asked for and kept the one it has: the layout goes back to it. The
+    /// grid is asked for again by the next theme change, the density by the next change of the display's.
+    /// </summary>
+    private void KeepRendererCell(SDLGpuRenderer.CellRefusal refusal)
+    {
+        _metrics = _gpuRenderer!.RequestedMetrics;
+        if (refusal.Grid) KeepRendererGrid(refusal.Reason);
+        else _refusedDensity = _scale.Density;
+        RequestFullRepaint();
+        HandleWindowResize(_scale.PixelWidth, _scale.PixelHeight);
+        _styledSession?.Invalidate();
+        if (refusal.Grid) ApplyDisplayScale(_scale); // a density that came with the refused grid is asked for without it
+    }
+
+    private float? _refusedDensity; // not asked for again until the display's density changes
 
     private void ExpandDirtyRegion(int x, int y, int w, int h)
     {
@@ -483,6 +580,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 out int px, out int py, out byte held, out uint controlKeyState))
             return;
         var cell = DrawablePixelToCell(px, py);
+        if (held != 0) cell = ApplyPointerCapture(cell);
         var mev  = SdlMouseTranslator.MakeEvent(
             SdlMouseEventKind.Move, 0, cell.x, cell.y,
             heldButtons: held, controlKeyState: controlKeyState);
@@ -512,12 +610,19 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     /// </summary>
     private TPoint DrawablePixelToCell(int px, int py)
     {
-        if (PresentedEffect == GpuDisplayEffect.Curvature)
-        {
-            int gridW = _cols * _metrics.PixelWidth, gridH = _rows * _metrics.PixelHeight;
-            GpuCurvature.MapPixelToSourcePixel(px, py, gridW, gridH, out px, out py);
-        }
+        DrawablePixelToSource(ref px, ref py);
         return SdlMouseTranslator.PixelToCell(px, py, _metrics.PixelWidth, _metrics.PixelHeight);
+    }
+
+    /// <summary>
+    /// The grid (source) pixel a drawable pixel shows: the Curvature inverse while that effect is presented,
+    /// else the same pixel. Every pointer path (cells, styled routing, hover, cursor) goes through here exactly once.
+    /// </summary>
+    private void DrawablePixelToSource(ref int px, ref int py)
+    {
+        if (PresentedEffect != GpuDisplayEffect.Curvature) return;
+        int gridW = _cols * _metrics.PixelWidth, gridH = _rows * _metrics.PixelHeight;
+        GpuCurvature.MapPixelToSourcePixel(px, py, gridW, gridH, out px, out py);
     }
 
     /// <summary>The effect the last presented frame actually drew (Default while detached).</summary>
@@ -529,20 +634,27 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
 
     /// <summary>
     /// Re-reads the window's size and pixel density. A density change asks the renderer to
-    /// re-rasterise at the new density (on its own thread, before the next frame) and forces a
+    /// re-rasterise at the new density (before the next frame) and forces a
     /// full repaint; the grid is then recomputed from the drawable size.
     /// </summary>
     private void RefreshDisplayScale()
     {
         if (!_attached || _window == IntPtr.Zero) return;
-        ApplyDisplayScale(SdlDisplayScale.Query(_window));
+        ApplyDisplayScale(Host != null ? HostedScale(Host) : SdlDisplayScale.Query(_window));
     }
 
     // Split from RefreshDisplayScale so unit tests can drive it with synthetic scales.
     internal void ApplyDisplayScale(SdlDisplayScale scale)
     {
         _scale = scale;
-        if (scale.Density != _metrics.Density)
+        if (Host != null && _gpuRenderer != null && (scale.PixelWidth, scale.PixelHeight) != _gpuRenderer.HostedSize)
+        {
+            _gpuRenderer.HostedSize = (scale.PixelWidth, scale.PixelHeight);
+            RequestFullRepaint(); // another texture, also when the grid stays the same
+            ResizeRepaint.SizeChanged(); // the host shows the later frame like any other new one
+        }
+        if (scale.Density != _refusedDensity) _refusedDensity = null;
+        if (scale.Density != _metrics.Density && _refusedDensity == null)
         {
             _metrics = _gpuRenderer?.RequestPixelDensity(scale.Density)
                 ?? SdlCellMetrics.ForDensity(_metrics.LogicalWidth, _metrics.LogicalHeight, scale.Density);
@@ -628,7 +740,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     {
         ExpandDirtyRegion(_caretX, _caretY, 1, 1); // cursor cell changes appearance
         _cursorType = cursorType;
-        _gpuRenderer?.SetCursor(_caretX, _caretY, _cursorType);
+        _gpuRenderer?.SetCursor(_caretX, _caretY, CursorShape.Normalize(_cursorType));
         _dirty = true;
     }
 
@@ -639,7 +751,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         _caretX = x;
         _caretY = y;
         ExpandDirtyRegion(_caretX, _caretY, 1, 1); // draw cursor at new position
-        _gpuRenderer?.SetCursor(_caretX, _caretY, _cursorType);
+        _gpuRenderer?.SetCursor(_caretX, _caretY, CursorShape.Normalize(_cursorType));
         _dirty = true;
     }
 
@@ -651,15 +763,27 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     /// <inheritdoc />
     public void Shutdown()
     {
+        // From another thread than the window's, or while a frame is drawn: refused before anything is stopped, so that it
+        // can still be done properly.
+        _gpuRenderer?.AssertCanClose();
         _idleWait.Stop();
         TEventQueue.Wake();
         _graphicsLayers.Clear();
+        // No scene observer or publisher outlives the renderer it fed.
+        _styledSession?.Dispose();
+        _styledSession = null;
+        ClearEmbedded();
+        _cursors?.Dispose();
+        _cursors = null;
         if (!_attached) return;
-        // Do not destroy the window or quit SDL if the worker is still accessing them.
+        if (Host != null) { ShutdownHosted(); return; }
+        // The renderer first: it releases the window from the GPU device and closes the fonts.
         _gpuRenderer?.Dispose();
         _gpuRenderer = null;
         if (_window != IntPtr.Zero) SDL3.SDL.StopTextInput(_window);
+        SdlNativeCalls.Record("SDL_DestroyWindow");
         if (_window != IntPtr.Zero) { SDL3.SDL.DestroyWindow(_window); _window = IntPtr.Zero; }
+        SdlNativeCalls.Record("SDL_Quit");
         SDL3.SDL.Quit();
         _attached = false;
         ClipboardService.Reset();
@@ -737,7 +861,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
 
     internal void ProcessTextInput(string text, ushort modifierState)
     {
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text) || _heldKeys.TakeTextOfShortcut()) return;
         FlushPendingMotion();
         TEvent ev = SdlTextInput.CreateEvent(text, SdlKeyTranslator.ToShiftState(modifierState));
         ev.keyDown = _heldKeys.TextCommitted(ev.keyDown);
@@ -758,16 +882,28 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         return true;
     }
 
-    internal bool ProcessOrdinaryKeyDown(uint keycode, ushort modifierState)
+    internal bool ProcessOrdinaryKeyDown(uint keycode, ushort modifierState) =>
+        ProcessOrdinaryKeyDown(keycode, modifierState, altGrSymbol: false);
+
+    internal bool ProcessOrdinaryKeyDown(uint keycode, ushort modifierState, bool altGrSymbol)
     {
         // A keypad press still waiting for text is followed by no commit once another key arrives.
         PublishPendingKeypadPress();
         // Layout-correct printable input arrives later through SDL_TEXTINPUT.
-        if (!_heldKeys.KeyDown(keycode, modifierState, out TEvent ev)) return false;
+        if (!_heldKeys.KeyDown(keycode, modifierState, out TEvent ev, altGrSymbol)) return false;
         FlushPendingMotion();
         _pendingKeys.Enqueue(ev);
         _dirty = true;
         return true;
+    }
+
+    // An input method shows its composition and candidates at the caret cell.
+    private void ReportTextInputArea()
+    {
+        if (_cursorType == 0) return;
+        if (Host != null) { ReportHostedTextInputArea(Host); return; }
+        _textInputArea.Report(_window, SdlTextInputArea.OfCaret(
+            _caretX, _caretY, _metrics.PixelWidth, _metrics.PixelHeight, _scale.ScaleX, _scale.ScaleY));
     }
 
     // Everything a drain of SDL events leaves pending is published once the queue is empty.

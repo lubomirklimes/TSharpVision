@@ -3,6 +3,7 @@ using System.Text;
 using TSharpVision.Tests.Infrastructure;
 using TSharpVision.Text;
 using Xunit;
+using AllocationMeter = TSharpVision.Drivers.SDL.Tests.AllocationMeter;
 
 namespace TSharpVision.Tests.Text;
 
@@ -360,9 +361,7 @@ public sealed class TextLayoutTests
         }
 
         Run();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Run();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, AllocationMeter.Measure(Run));
     }
 
     // ---- Hotkey markup -------------------------------------------------------------------------------

@@ -197,9 +197,5 @@ public sealed class GpuStartupFallbackNativeTests : IDisposable
 /// <summary>A theory that runs only with <c>TSV_NATIVE_GPU_TESTS=1</c>, like <see cref="NativeGpuFactAttribute"/>.</summary>
 public sealed class NativeGpuTheoryAttribute : TheoryAttribute
 {
-    public NativeGpuTheoryAttribute()
-    {
-        if (Environment.GetEnvironmentVariable(NativeGpuFactAttribute.EnvironmentVariable) != "1")
-            Skip = $"Native SDL_GPU test: set {NativeGpuFactAttribute.EnvironmentVariable}=1 on a machine with a GPU.";
-    }
+    public NativeGpuTheoryAttribute() => Skip = new NativeGpuFactAttribute().Skip;
 }

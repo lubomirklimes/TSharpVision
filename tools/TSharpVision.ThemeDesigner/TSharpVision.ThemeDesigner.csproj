@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The standalone Theme Designer, a .NET tool. Themes themselves are deployed as plain folders. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>svtd</AssemblyName>
+    <RootNamespace>TSharpVision.ThemeDesigner</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>svtd</ToolCommandName>
+    <!-- .NET 10 where it is installed; else the next newer .NET, so that the tool also starts there. -->
+    <RollForward>Major</RollForward>
+    <PackageId>TSharpVision.ThemeDesigner</PackageId>
+    <Description>TSharpVision Theme Designer (svtd): a desktop editor with live preview for the styled GPU themes (theme.json) of TSharpVision applications.</Description>
+    <PackageTags>tsharpvision;tui;theme;designer;sdl3;dotnet-tool</PackageTags>
+    <!-- The designer is the consumer the experimental StyledThemeDocument API exists for. -->
+    <!-- TSVHELP001: the help window's page colors (THelpColors). -->
+    <NoWarn>$(NoWarn);TSVTHEME001;TSVHELP001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TSharpVision.ThemeDesigner.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.SDL\TSharpVision.Drivers.SDL.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="svtd.cfg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- vkd3d (LGPL) compiles HLSL on Linux and macOS, which the SDL drivers never ask for, and no other library needs it.
+       The package goes without it. -->
+  <Target Name="ExcludeVkd3d" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="$([System.String]::new('%(Filename)').StartsWith('libvkd3d'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The package carries the SDL3 libraries of every platform (tools/net10.0/any/runtimes), so it carries their notices. -->
+  <ItemGroup>
+    <None Include="..\..\resources\licences\NATIVE-NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <Import Project="Help\ThemeDesignerHelp.targets" />
+
+</Project>

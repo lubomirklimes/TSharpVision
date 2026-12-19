@@ -189,8 +189,6 @@ view outlives the call.
 - String items only; there is no item-value association or data binding.
 - `DataSize()` is zero: the control takes no part in `TDialog.GetData` / `SetData` records. Use its properties.
 - It cannot be written to a stream (`Write` throws `NotSupportedException`) and is not registered for loading.
-- Text is laid out as one UTF-16 code unit per cell, as everywhere in the framework; wide (double-cell) characters
-  are not measured specially.
 - Long items are clipped in the field (with a `>` marker) and in the list; there is no horizontal scrolling of the
   list.
 - No autocomplete beyond highlighting the first item that starts with the draft when the dropdown opens.

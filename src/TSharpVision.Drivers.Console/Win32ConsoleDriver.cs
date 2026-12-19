@@ -432,6 +432,11 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
     /// <inheritdoc />
     public ushort GetCursorType() => _cursorType;
 
+    // The height of the caret in percent of a cell: insert mode is a line, overwrite mode a block (CursorShape). It must
+    // not be zero, also when hidden.
+    internal static uint CaretSize(ushort cursorType) =>
+        cursorType == 0 ? 1u : CursorShape.Normalize(cursorType) == CursorShape.Block ? 100u : 25u;
+
     /// <inheritdoc />
     public void SetCursorType(ushort cursorType)
     {
@@ -439,8 +444,7 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
         if (!_attached) return;
         var ci = new CONSOLE_CURSOR_INFO
         {
-            // tvision: 0 = hidden, 0x0607 = block, otherwise underline.
-            dwSize  = (uint)((cursorType >= 100) ? 100 : (cursorType == 0 ? 1 : 25)),
+            dwSize  = CaretSize(cursorType),
             bVisible = (cursorType == 0) ? 0 : 1,
         };
         SetConsoleCursorInfo(_hOut, ref ci);
@@ -807,6 +811,18 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint WaitForMultipleObjects(uint count, IntPtr[] handles, bool waitAll, uint milliseconds);
 
+    // A line of the input trace. A key that can type is not named, by its character, its virtual key or its scan code: letters,
+    // digits, Space, the keypad, the keys of the layout's signs, and the keys of input methods and VK_PACKET (from 0xBA). Without
+    // NumLock the keypad has the virtual keys of the cursor keys, but not their ENHANCED_KEY; Alt with it enters a character.
+    internal static string DescribeNativeKey(bool down, ushort virtualKey, ushort scanCode, char character, uint controlState, bool showText)
+    {
+        bool typed = character is >= ' ' and not '\x7F' || virtualKey is 0 or 0x20 or (>= 0x30 and <= 0x5A) or (>= 0x60 and <= 0x6F) or >= 0xBA
+            || scanCode is >= 0x47 and <= 0x53 && (controlState & 0x100) == 0;
+        string key = typed && !showText ? $"key={InputTrace.Redacted}"
+            : $"vk=0x{virtualKey:X2} scan=0x{scanCode:X2} ch=U+{(int)character:X4}";
+        return $"keyDown={down} {key} ctrl=0x{controlState:X4}";
+    }
+
     /// <inheritdoc />
     public void PumpMessages()
     {
@@ -825,8 +841,9 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
             {
                 case KEY_EVENT:
                     if (InputTrace.Enabled)
-                        InputTrace.Log("Stage1-NativeKey",
-                            $"keyDown={r.KeyEvent.bKeyDown != 0} vk=0x{r.KeyEvent.wVirtualKeyCode:X2} scan=0x{r.KeyEvent.wVirtualScanCode:X2} ch=U+{(int)r.KeyEvent.UnicodeChar:X4} ctrl=0x{r.KeyEvent.dwControlKeyState:X4}");
+                        InputTrace.Log("Stage1-NativeKey", DescribeNativeKey(
+                            r.KeyEvent.bKeyDown != 0, r.KeyEvent.wVirtualKeyCode, r.KeyEvent.wVirtualScanCode,
+                            r.KeyEvent.UnicodeChar, r.KeyEvent.dwControlKeyState, InputTrace.ShowsText));
                     if (ProcessKeyRecord(
                             r.KeyEvent.bKeyDown != 0, r.KeyEvent.wVirtualKeyCode,
                             r.KeyEvent.wVirtualScanCode, r.KeyEvent.UnicodeChar,

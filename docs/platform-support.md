@@ -1,14 +1,53 @@
 # Platform support
 
-All nine library packages target `net10.0`: core, the Console/SDL/Terminal drivers, and CodeEditor, Graphics, HexView, TableView and Terminal extensions. `TSharpVision.Graphics` is new in 1.2.0; the other eight were also released as 1.1.0. The command-line tool packages (`svrc`, `svhc`, `svres`, new in 1.2.0, and `svdlgdsn`, new in 1.5.0) are framework-dependent .NET tools for `net10.0` and run wherever the .NET 10 runtime does. `svdlgdsn` is interactive: it carries the Console and Terminal drivers and needs a Windows console or an interactive Linux/macOS terminal (its `--check` mode needs neither). It does not bundle the SDL drivers, and its interactive use has been verified in a Windows console only. Build with the .NET 10 SDK. Framework-dependent applications need the matching runtime and architecture.
+All nine library packages target `net10.0`: core, the Console, SDL and Terminal drivers, and the CodeEditor, Graphics, HexView, TableView and Terminal extensions. The command-line tools (`svrc`, `svhc`, `svres`, `svdlgdsn`, `svtd` and `svfd`) are framework-dependent .NET tools for `net10.0`. `svdlgdsn` is interactive: it carries the Console and Terminal drivers, not the SDL drivers, and needs a Windows console or an interactive Linux/macOS terminal (its `--check` mode needs neither); interactive use is untested in real Linux and macOS terminals. The Theme Designer `svtd` and the Font Designer `svfd` open a desktop window and carry the SDL drivers with their native libraries, so the SDL column [below](#supported-platforms) applies to them; the commands of `svfd` need no window. Build your application with the .NET 10 SDK or a newer one. Building this repository also needs the .NET 10 runtime, because some samples run its tools. Framework-dependent applications need the matching runtime and architecture.
+
+## .NET versions
+
+| Your application | Support |
+|---|---|
+| `net10.0` | Yes. .NET 10 is the long-term support release and the baseline of the packages |
+| `net11.0` | Yes on Windows; preview on Linux and macOS, where it is less tested. The same packages: NuGet takes `lib/net10.0` for a `net11.0` project. There are no separate `net11.0` assets |
+| `net9.0` or older | No |
+
+## Supported platforms
+
+| Platform | SDL drivers | Core, Console and Terminal drivers |
+|---|---|---|
+| Windows x64 | Supported, with Direct3D 12 or Vulkan | Supported |
+| macOS arm64 (Apple Silicon) | Preview, with Metal. See [macOS](#macos) for the known limits | Preview |
+| Linux x64, glibc 2.38 or newer | Preview, with Vulkan. Tested with software rendering only, not with graphics hardware or on Wayland | Preview |
+| Linux x64 with an older glibc | No: the native libraries do not load | Preview |
+| Windows arm64, Linux arm64, macOS x64 (Intel) | Untested. The SDL packages supply native libraries | Untested |
+| Linux with musl (Alpine) | No native libraries | Untested |
+
+*Preview* means that the platform is meant to work and is tested less than Windows x64. The 2.0 preview claims native desktop
+support for Windows x64 only.
 
 ## Intended support
 
 The Console driver requires Windows console handles. The ANSI Terminal driver targets interactive Linux/macOS terminals; its Windows initialization does not supply an interactive backend. SDL targets desktop Windows, Linux and macOS. Core's `NullDriver` supports headless use. Native child sessions in the Terminal extension have their own ConPTY/POSIX availability checks.
 
-## Native qualification
+## Platform notes
 
-CI build/unit-test coverage and manual native visual/input acceptance are separate checks. The locally recorded Unicode rendering and SDL GPU fallback qualification is on Windows; macOS/Linux native visual/input and device-failure acceptance is not established by that evidence. Run those scenarios on matching hosts before claiming qualification. A passing portable classifier test does not certify a terminal emulator or GPU. This is a qualification limit, not a different package version or release channel.
+### Linux
+
+Tested in WSL and in a container, not yet on a real Linux desktop. Display servers, GPU drivers, input methods and terminal emulators differ. When the GPU driver cannot start, automatic selection uses `SDLDriver`; see [Drivers](drivers.md#sdl).
+
+### macOS
+
+The SDL drivers have been tested on one Mac with Apple Silicon and macOS 27, with an earlier state of 2.0. The Terminal driver was tested there without a real terminal program. Older macOS versions, Intel Macs, displays with a pixel density other than Retina, and input methods are untested.
+
+Known limits of the SDL drivers on macOS:
+
+- Colour emoji are drawn as a box. The bundled SDL3_ttf opens Apple Color Emoji but cannot draw it.
+- Start and run the application on the main thread, the one that runs `Main`; macOS allows windows only there.
+- While a window edge is dragged the content is stretched, and drawn again after the release (see [Drivers](drivers.md#resizing-on-macos)).
+- Command+C, X, V, A, Z and Shift+Command+Z work in editors, input lines and terminal views (see [Key bindings](architecture/event-model.md#key-bindings)). Other Command chords have no command until the application gives them one. These bindings are new in 2.0 and untested on a Mac.
+
+### Clipboard on Linux
+
+The Terminal driver reaches the system clipboard through `wl-copy` and `wl-paste`, `xclip` or `xsel`; one of them has to be installed. See [Clipboard](drivers.md#clipboard).
 
 ## SDL deployment
 
@@ -20,9 +59,13 @@ Publish for the application's actual OS and architecture, for example:
 dotnet publish -c Release -r win-x64 --self-contained false
 ```
 
-Distribute the complete publish directory, preserving subdirectories. A successful build on one OS does not validate another target. Run on a matching host with the required system libraries, display, graphics support and monospace fonts. Without GPU support for `SDLGpuDriver`, automatic selection starts `SDLDriver` instead (see [Drivers](drivers.md#sdl)). Do not mix native libraries from different upstream versions or copy them from a developer's global NuGet cache.
+Distribute the complete publish directory, preserving subdirectories. Test on a matching host with the required system libraries, display, graphics support and monospace fonts. Without GPU support for `SDLGpuDriver`, automatic selection starts `SDLDriver` instead (see [Drivers](drivers.md#sdl)). Do not mix native libraries from different upstream versions or copy them from a developer's global NuGet cache.
 
-Linux system-library baselines, display servers, graphics backends and terminal emulators have not been certified. Mobile/browser targets, and trimming or single-file publishing of applications other than the Native AOT setup below, are not claimed.
+On Windows the SDL3, SDL3_ttf and shader libraries need the Microsoft Visual C++ Redistributable (2015 or later, for the architecture of the application). Most computers have it, a fresh installation of Windows need not; the packages do not contain it. Core, Console and Terminal drivers do not need it.
+
+When a native library does not load, the SDL drivers stop with an error that names the requirement and the loader's reason. They never fall back to a text driver by themselves: select one with `TSHARPVISION_DRIVER` if the application includes it.
+
+The bundled SDL3 and SDL3_ttf libraries for `linux-x64` and `linux-arm64` reference symbols of glibc 2.38, so the SDL drivers cannot start on a distribution with an older glibc, such as Ubuntu 22.04, or with musl. There, reference the Terminal driver and select it with `TSHARPVISION_DRIVER=terminal`; Core and the Terminal driver do not use these libraries; they need only what .NET itself needs on that system. Mobile and browser targets are not supported.
 
 ## Native AOT
 
@@ -38,18 +81,18 @@ The framework constructs and initializes the driver when the application starts 
 
 Without a named driver, startup fails with an error that names `UseDriver`. A `PublishAot` project turns dynamic code off under `dotnet run` too, so the requirement shows up before the first publish; the TSharpVision package also turns discovery off for trimmed publishing. Help files, `.tvr` resources and the built-in translations load as usual; register streamable types explicitly with `StreamableRegistration.RegisterAll()` (`TSharpVisionRuntime.Run` does).
 
-The libraries are built with the trim, AOT and single-file analyzers. All but `TSharpVision.Terminal` declare `IsAotCompatible`; the terminal extension reports no warnings but its pseudo-console and process paths have not been run as Native AOT.
+A trimmed managed application (`PublishTrimmed` without `PublishAot`) also has to name its driver. That form of publishing is not tested and not supported.
 
-| Target | Status |
-|---|---|
-| `win-x64`, text drivers (Console, Terminal, Null) | Published with no IL warnings and run, including help and resource files |
-| `win-x64`, SDL drivers (SDL GPU on Direct3D 12 and Vulkan, SDL renderer) | Published with no IL warnings and run, including help and resource files |
-| `win-x64`, CodeEditor (TextMate highlighting), HexView, TableView, Graphics | Published with no IL warnings and run headless |
-| `win-x64`, `TSharpVision.Terminal` | Published with no IL warnings, not run |
-| `win-arm64` | Published, not run |
-| Linux, macOS | Not verified |
+The libraries are built with the trim, AOT and single-file analyzers. All but `TSharpVision.Terminal` declare `IsAotCompatible`; the terminal extension publishes without warnings, but its pseudo-console and process paths are untested under Native AOT.
 
-[AotDemo](../samples/TSharpVision.Samples.AotDemo) is the reference application, with publish commands and its self-check; CI publishes it as Native AOT on Windows x64 and runs the self-check (`scripts/aot-smoke.ps1`). TVDemo is not a Native AOT application.
+| Target | Text drivers | SDL drivers | CodeEditor, HexView, TableView, Graphics |
+|---|---|---|---|
+| `win-x64` | Supported | Supported | Supported; tested without a window, CodeEditor with the analyzers only |
+| `linux-x64` | Preview | Preview, tested with software Vulkan on X11 only | Untested |
+| `osx-arm64` | Preview | Preview | Untested |
+| `win-arm64`, `linux-arm64`, `osx-x64` | Untested | Untested | Untested |
+
+[AotDemo](../samples/TSharpVision.Samples.AotDemo) is the reference application, with publish commands and a self-check. `scripts/aot-smoke.ps1` publishes it as Native AOT and runs the self-check; `scripts/aot-styled-smoke.ps1` presents styled frames and names the GPU backend that was used. Both need PowerShell 7 and the platform's C toolchain, and publish only for the system they run on. TVDemo is not a Native AOT application.
 
 ### One executable
 
@@ -59,7 +102,8 @@ What a published application needs besides its executable depends on what it use
 |---|---|---|
 | Text drivers (Console, Terminal, Null), configured with `UseConfiguration` and `UseDriver` | The executable alone (a `.pdb` is optional) | The executable alone (a `.pdb` is optional); nothing is extracted at run time |
 | Plus help (`.hlp`) or resource (`.tvr`) files | The executable and those files, loaded from `AppContext.BaseDirectory` | The same |
-| SDL drivers | The executable and the SDL native libraries (`SDL3.dll` and the image, font and shader libraries) beside it | Not verified |
+| SDL drivers | The executable and the SDL native libraries (`SDL3.dll` and the font and shader libraries) beside it | The same. With `IncludeNativeLibrariesForSelfExtract=true` one executable, which extracts the libraries to a temporary folder at the first start; tested on Windows x64 only |
+| Plus themes for `SDLGpuDriver` | Those of the row above, and the `themes` folder | The same |
 | Without `UseConfiguration` | Also reads `<AssemblyName>.cfg` beside the executable and `~/.tsvision.cfg`, when present | The same |
 
-`PublishSingleFile` has no effect on a Native AOT publish, whose output is already one native executable. Verified on `win-x64` with an application built from the NuGet packages, run from a working directory holding a malformed `.cfg` file (`scripts/portable-consumer-smoke.ps1`, also run in CI). The managed single-file executable is about 70 MB because it carries the .NET runtime untrimmed; the Native AOT one is about 3.4 MB.
+`PublishSingleFile` has no effect on a Native AOT publish, whose output is already one native executable. The managed single-file executable is about 70 MB because it carries the .NET runtime untrimmed; the Native AOT one is about 3.4 MB. Both forms are tested on `win-x64` (`scripts/portable-consumer-smoke.ps1`).

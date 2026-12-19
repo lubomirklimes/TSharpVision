@@ -10,6 +10,8 @@ Sessions exchange bytes. `SendInputAsync` copies input before returning; `Termin
 
 Output and exit callbacks can run on background threads. The widget parses output under `SyncRoot` and applies view changes on the event-loop thread. Hold `SyncRoot` when inspecting its `Emulator` while a session is attached. Session input must not block the caller on a child that is not reading.
 
+The local command editor (`TerminalInputMode.Command`) shows and keeps what is typed; it has no masking. Do not ask for a password with it: use an input line with `PasswordChar`, or let the child program read the password itself (`RawSession`).
+
 ## Child sessions
 
 Use `PtyAvailability` to check native support, then select `ConPtyTerminalSession` on supported Windows hosts or `PosixPtyTerminalSession` on supported POSIX hosts. Options select the executable, arguments, working directory and initial size; POSIX options also allow environment overrides. `ProcessTerminalSession` uses redirected pipes and does not provide a PTY's interactive terminal behavior.

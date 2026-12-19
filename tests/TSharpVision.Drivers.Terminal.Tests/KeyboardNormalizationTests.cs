@@ -20,7 +20,7 @@ public sealed class KeyboardNormalizationTests
     /// <summary>One key through the driver's decoder (legacy mode: no Kitty negotiation), all bytes consumed.</summary>
     private static TEvent Legacy(string sequence)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.Feed(Encoding.ASCII.GetBytes(sequence), _ => { });
         Assert.True(decoder.TryRead(out TEvent ev), $"no event for {Printable(sequence)}");
         Assert.False(decoder.TryRead(out TEvent extra), $"{Printable(sequence)} also produced 0x{extra.keyDown.keyCode:X4}");
@@ -96,7 +96,7 @@ public sealed class KeyboardNormalizationTests
     [InlineData("\u001b[2;5P")]
     public void OtherCsiWithFinalPToSIsNotAFunctionKey(string sequence)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.Feed(Encoding.ASCII.GetBytes(sequence), _ => { });
         Assert.False(decoder.TryRead(out _));
     }
@@ -139,7 +139,7 @@ public sealed class KeyboardNormalizationTests
 
     private static TEvent Kitty(string sequence)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\u001b[?0u"u8, _ => { });
         decoder.Feed("\u001b[?31u"u8, _ => { });
@@ -183,7 +183,7 @@ public sealed class KeyboardNormalizationTests
     [Fact]
     public void LegacyModeReportsNoReleaseOrModifierCapability()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\u001b[?1;2c"u8, _ => { });   // the terminal answers DA only: no Kitty protocol
 

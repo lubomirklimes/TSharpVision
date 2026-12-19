@@ -21,7 +21,7 @@ public sealed class KeyboardClosureTests
 
     private static TEvent[] LegacyAll(string sequence)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.Feed(Encoding.ASCII.GetBytes(sequence), _ => { });
         var events = new List<TEvent>();
         while (decoder.TryRead(out TEvent ev)) events.Add(ev);
@@ -38,7 +38,7 @@ public sealed class KeyboardClosureTests
 
     private static TEvent Kitty(string sequence)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\u001b[?0u"u8, _ => { });
         decoder.Feed("\u001b[?31u"u8, _ => { });
@@ -108,7 +108,7 @@ public sealed class KeyboardClosureTests
     [Fact]
     public void KittyKeypadEnterReleaseKeepsTheIdentity()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\u001b[?0u"u8, _ => { });
         decoder.Feed("\u001b[?31u"u8, _ => { });
@@ -194,7 +194,7 @@ public sealed class KeyboardClosureTests
     [Fact]
     public void TruncatedSs3CompletesWhenTheFinalByteArrives()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.Feed("\u001bO"u8, _ => { });
         decoder.Feed("2"u8, _ => { });
         Assert.False(decoder.TryRead(out _));

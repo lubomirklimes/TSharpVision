@@ -13,6 +13,10 @@ namespace TSharpVision;
 /// Ctrl+Break gracefully by posting <c>cmQuit</c> instead of aborting the
 /// process.
 /// </summary>
+/// <remarks>
+/// The active driver is shut down as well. A driver the framework started is then released, so the next application
+/// in the process starts a new one; a driver the application assigned to <see cref="TDisplay.driver"/> stays assigned.
+/// </remarks>
 public static class AppLifecycleGuard
 {
     /// <summary>
@@ -62,7 +66,8 @@ public static class AppLifecycleGuard
             // Isolated teardown: each step is guarded so a failure in one does
             // not prevent the others from running.
             try { app.ShutDown(); } catch { }
-            try { TDisplay.driver?.Shutdown(); } catch { }
+            try { TDisplay.EndDriver(); }
+            catch (Exception ex) { InputTrace.Log("Shutdown", $"the driver refused: {ex.GetType().Name}: {ex.Message}"); }
 
             if (caught != null)
             {

@@ -14,8 +14,9 @@ internal static class ShowcaseCmd
         Styx = 356, // not 340: ProgressDemo uses 340..344 for its own commands
         AsyncScan = 357; // its dialog uses 358..359
 
-    public const ushort FileOpenDialog = 500, FileSaveDialog = 501, ChangeDirectory = 502,
-        MessageBoxes = 503, InputBox = 504, ValidatedInput = 505, Memo = 506;
+    // Not in 500..599: those are the editor commands (Views.cmCharLeft ...), which an active editor takes for itself.
+    public const ushort FileOpenDialog = 460, FileSaveDialog = 461, ChangeDirectory = 462,
+        MessageBoxes = 463, InputBox = 464, ValidatedInput = 465, Memo = 466;
 }
 
 public partial class TVDemoApp
@@ -116,7 +117,7 @@ public partial class TVDemoApp
                 new TMenuItem("~M~ouse...", TVDemoCmd.cmMouseDlg, Keys.kbNoKey) +
                 new TMenuItem("~H~eap / memory", TVDemoCmd.cmHeap, Keys.kbNoKey) +
             new TSubMenu("~O~ptions", Keys.kbAltO) +
-                new TMenuItem("UI ~c~olors...", ShowcaseCmd.Colors, Keys.kbNoKey) +
+                WithThemeItems(new TMenuItem("UI ~c~olors...", ShowcaseCmd.Colors, Keys.kbNoKey)) +
                 WithDisplayPresetSubmenus(DemoSubmenu("~F~ramework palette", _paletteModeItems)) +
             new TSubMenu("~W~indow", Keys.kbAltW) +
                 new TMenuItem("~N~ext", Views.cmNext, Keys.kbF6, Views.hcNoContext, "F6") +
@@ -185,7 +186,7 @@ public partial class TVDemoApp
                 SelectPaletteMode(command); break;
             case Views.cmTile when DeskTop is TDeskTop tileDesktop: tileDesktop.Tile(tileDesktop.GetExtent()); break;
             case Views.cmCascade when DeskTop is TDeskTop cascadeDesktop: cascadeDesktop.Cascade(cascadeDesktop.GetExtent()); break;
-            default: return HandleDisplayPresetCommand(command) || HandleWindowListCommand(command);
+            default: return HandleDisplayPresetCommand(command) || HandleThemeCommand(command) || HandleWindowListCommand(command);
         }
         return true;
     }

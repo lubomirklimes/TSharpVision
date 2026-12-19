@@ -32,6 +32,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - name: Select the SDK
+        run: ./scripts/select-sdk.ps1 -Channel 10.0
       - name: Validate tag, MSBuild versions and changelog
         id: metadata
         env:
@@ -78,6 +80,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - name: Select the SDK
+        run: ./scripts/select-sdk.ps1 -Channel 10.0
       - name: Publish and archive self-contained TVDemo
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}

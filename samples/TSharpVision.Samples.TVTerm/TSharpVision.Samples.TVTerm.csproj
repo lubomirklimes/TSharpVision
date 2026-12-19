@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <HelpCompilerDll>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../tools/TSharpVision.HelpCompiler/bin/$(Configuration)/$(TargetFramework)/svhc.dll'))</HelpCompilerDll>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,15 +17,19 @@
     <None Update="TSharpVision.Samples.TVTerm.cfg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="Assets\Help\DEMOHELP.HLP">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
     <TVTermHelp Include="Assets/Help/tvterm.txt"
                 OutputName="Assets/Help/TVTERM.HLP"
                 SymbolName="Help/TVTermHelpCtx.cs" />
   </ItemGroup>
 
+  <!-- The help compiler that this build made, wherever its output folder is. -->
   <Target Name="CompileTVTermHelp" BeforeTargets="Build">
+    <MSBuild Projects="..\..\tools\TSharpVision.HelpCompiler\TSharpVision.HelpCompiler.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained;PublishSingleFile">
+      <Output TaskParameter="TargetOutputs" PropertyName="HelpCompilerDll" />
+    </MSBuild>
+    <Error Condition="!Exists('$(HelpCompilerDll)')" Text="Help compiler not built: '$(HelpCompilerDll)'." />
     <MakeDir Directories="$(OutDir)Assets/Help" />
     <MakeDir Directories="$(IntermediateOutputPath)Help" />
     <Exec Command="dotnet &quot;$(HelpCompilerDll)&quot; --format v2 &quot;%(TVTermHelp.FullPath)&quot; &quot;$(OutDir)%(TVTermHelp.OutputName)&quot; &quot;$(IntermediateOutputPath)%(TVTermHelp.SymbolName)&quot;" />

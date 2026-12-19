@@ -46,6 +46,14 @@ public partial class TView : TStreamable, IInfo, IDisposable
 
     /// <summary>Shared set of enabled command identifiers for the application.</summary>
     public static TCommandSet curCommandSet = InitCommands();
+
+    /// <summary>Gives the next application the command states that the first one of the process had.</summary>
+    internal static void ResetCommands()
+    {
+        curCommandSet = InitCommands();
+        commandSetChanged = false;
+    }
+
     /// <summary>Containing group, or null while the view is detached.</summary>
     public TGroup? owner;
     /// <summary>Whether controls draw selection markers in addition to color feedback.</summary>
@@ -298,13 +306,30 @@ public partial class TView : TStreamable, IInfo, IDisposable
     {
         bounds = GetBounds();
 
-        int s = owner != null ? owner.size.x : size.x;
-        int d = delta.x;
+        // A sequence of owner resizes is laid out from the bounds the view had before the first of them, not from the
+        // rounded and clamped result of the previous one. Otherwise what a size limit took away in a small owner is lost
+        // for good: a dialog clamped to a small desktop stays small, and a control squeezed to nothing comes back too
+        // wide or in the wrong place. For a single resize this is the classic calculation. Whatever else moves or sizes
+        // the view starts a new sequence, so bounds set at run time are respected.
+        TPoint now = owner != null ? owner.size : size;
+        TPoint before = now - delta;
+        TRect start = bounds;
+        TPoint from = before;
+        if (_layout is { } last && last.Result == bounds && last.ResultOwner == before && last.GrowMode == growMode
+            && last.Owner.TryGetTarget(out TGroup? group) && ReferenceEquals(group, owner))
+        {
+            start = last.Start;
+            from = last.StartOwner;
+            bounds = start;
+        }
+
+        int s = now.x;
+        int d = now.x - from.x;
         if ((growMode & Views.gfGrowLoX) != 0) bounds.a.x = Grow(bounds.a.x, s, d);
         if ((growMode & Views.gfGrowHiX) != 0) bounds.b.x = Grow(bounds.b.x, s, d);
 
-        s = owner != null ? owner.size.y : size.y;
-        d = delta.y;
+        s = now.y;
+        d = now.y - from.y;
         if ((growMode & Views.gfGrowLoY) != 0) bounds.a.y = Grow(bounds.a.y, s, d);
         if ((growMode & Views.gfGrowHiY) != 0) bounds.b.y = Grow(bounds.b.y, s, d);
 
@@ -312,7 +337,43 @@ public partial class TView : TStreamable, IInfo, IDisposable
         SizeLimits(ref minLim, ref maxLim);
         bounds.b.x = bounds.a.x + Range(bounds.b.x - bounds.a.x, minLim.x, maxLim.x);
         bounds.b.y = bounds.a.y + Range(bounds.b.y - bounds.a.y, minLim.y, maxLim.y);
+        KeepInReach(ref bounds, start, from, now);
+
+        _layout ??= new LayoutSequence();
+        _layout.Owner.SetTarget(owner);
+        _layout.Start = start;
+        _layout.StartOwner = from;
+        _layout.Result = bounds;
+        _layout.ResultOwner = now;
+        _layout.GrowMode = growMode;
     }
+
+    // Where the current sequence of owner resizes started and what it last gave (see CalcBounds). Session state only:
+    // never streamed. Allocated at the first resize of the owner.
+    private sealed class LayoutSequence
+    {
+        public TRect Start, Result;
+        public TPoint StartOwner, ResultOwner;
+        public byte GrowMode;
+        public readonly WeakReference<TGroup?> Owner = new(null); // a view keeps no owner alive that it left
+    }
+
+    private LayoutSequence? _layout;
+
+    /// <summary>
+    /// Describes what <see cref="Draw"/> shows, for a renderer that styles it. For the views of the extension packages,
+    /// which Core cannot know; the description is used only while <see cref="Draw"/>, <see cref="GetPalette"/>,
+    /// <see cref="GetColor"/>, <see cref="MapColor"/> and <c>WriteLine</c> all run implementations of the type that declares it or of a
+    /// base of it. Must not change the view.
+    /// </summary>
+    internal virtual void DescribeSemantics(Semantics.SemanticNodeWriter writer) { }
+
+    /// <summary>
+    /// Last step of <see cref="CalcBounds"/>: a view that the user moves by itself (a window) may be shifted here so that a
+    /// smaller owner does not leave it out of reach. <paramref name="start"/> are the bounds it had in an owner of the
+    /// size <paramref name="from"/>. Controls stay where their grow mode puts them.
+    /// </summary>
+    internal virtual void KeepInReach(ref TRect bounds, TRect start, TPoint from, TPoint now) { }
 
     private int Grow(int i, int s, int d)
     {
@@ -848,15 +909,106 @@ public partial class TView : TStreamable, IInfo, IDisposable
     /// <summary>Retrieves events until a key-down event is received.</summary>
     public virtual void KeyEvent(ref TEvent ev)
     {
-        do { GetEvent(ref ev); }
-        while (ev.What != Events.evKeyDown);
+        bool resized = false;
+        TProgram? program = FindProgram();
+        List<TEvent>? passedOver = null;
+        try
+        {
+            do
+            {
+                GetNext(program, ref ev);
+                resized |= IsScreenResize(ev);
+                if (IsPosted(ev, program)) (passedOver ??= new()).Add(ev);
+                if (HasLeft(program) || (ev.What != Events.evKeyDown && ProgramEnds))
+                {
+                    ev = default;
+                    ev.What = Events.evKeyDown;
+                    ev.keyDown.keyCode = Keys.kbEsc;
+                }
+            } while (ev.What != Events.evKeyDown);
+        }
+        finally
+        {
+            if (resized) KeepScreenResize();
+            if (passedOver != null) program!.KeepPassedOver(passedOver);
+        }
+    }
+
+    // The program was asked to end while a view waits for the pointer or a key. In a modal view GetEvent then answers
+    // cmCancel without reading any input, so the release or the key would never come: the wait ends as if the user had
+    // released the button elsewhere, or pressed Escape.
+    private protected bool ProgramEnds
+    {
+        get
+        {
+            if (TGroup.EventLoopDepth == 0) return false; // endState outlives the loop it has ended
+            TView root = this;
+            while (root.owner != null) root = root.owner;
+            return root is TProgram { endState: not 0 };
+        }
+    }
+
+    // Posted work closed the waiting view, or its window. No event reaches it any more, so its wait ends the same way,
+    // also when what it waits for arrived together with that: the next wait would have no program to read from.
+    private protected bool HasLeft(TProgram? program) => program != null && !ReferenceEquals(FindProgram(), program);
+
+    // A loop that waits for the pointer or a key passes over other events. A screen resize must not get lost there: the
+    // driver has already replaced the screen buffer, and the program takes the new one only with this command. It goes
+    // back into the queue, for the next wait or for the event loop.
+    private static bool IsScreenResize(in TEvent ev) =>
+        ev.What == Events.evCommand && ev.message.command == Constants.Views.cmScreenResized;
+
+    // A command put by posted work (TView.Post, InvokeAsync, automation) is nobody's input and has nothing to do with the
+    // wait it falls into, so it is kept for the event loop. Commands that come from keys and clicks during the wait stay
+    // ignored, as ever: the user is busy with this view.
+    private static bool IsPosted(in TEvent ev, TProgram? program) =>
+        program is { LastEventFromPost: true } && (ev.What & Events.evMessage) != 0 && !IsScreenResize(ev);
+
+    // An override of GetEvent may answer without the program's own, which would leave the mark of an earlier event.
+    private void GetNext(TProgram? program, ref TEvent ev)
+    {
+        if (program != null) program.LastEventFromPost = false;
+        // An override of a loop's GetEvent may wait here before it reads for the loop.
+        bool dispatching = TGroup.ReadsToDispatch;
+        TGroup.ReadsToDispatch = false;
+        GetEvent(ref ev);
+        TGroup.ReadsToDispatch = dispatching;
+    }
+
+    private static void KeepScreenResize()
+    {
+        TEvent resize = default;
+        resize.What = Events.evCommand;
+        resize.message.command = Constants.Views.cmScreenResized;
+        TEventQueue.Enqueue(resize);
     }
 
     /// <summary>Retrieves events until the mouse mask matches or a button is released; returns false on release.</summary>
     public virtual bool MouseEvent(ref TEvent ev, ushort mask)
     {
-        do { GetEvent(ref ev); }
-        while ((ev.What & (mask | Events.evMouseUp)) == 0);
+        bool resized = false;
+        TProgram? program = FindProgram();
+        List<TEvent>? passedOver = null;
+        try
+        {
+            do
+            {
+                GetNext(program, ref ev);
+                resized |= IsScreenResize(ev);
+                if (((ev.What & mask) == 0 || HasLeft(program)) && IsPosted(ev, program)) (passedOver ??= new()).Add(ev);
+                if (HasLeft(program) || ((ev.What & (mask | Events.evMouseUp)) == 0 && ProgramEnds))
+                {
+                    ev = default;
+                    ev.What = Events.evMouseUp;
+                    ev.mouse.where = new TPoint(-1, -1); // over no view: nothing is pressed or chosen by it
+                }
+            } while ((ev.What & (mask | Events.evMouseUp)) == 0);
+        }
+        finally
+        {
+            if (resized) KeepScreenResize();
+            if (passedOver != null) program!.KeepPassedOver(passedOver);
+        }
         return ev.What != Events.evMouseUp;
     }
 

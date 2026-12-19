@@ -35,7 +35,10 @@ internal static class SdlFallbackFontChain
 
     /// <summary>The chain for this machine: the override when set, otherwise the existing default candidates.</summary>
     internal static IReadOnlyList<SdlFallbackFont> Resolve() =>
-        Resolve(Environment.GetEnvironmentVariable(EnvironmentVariable), DefaultCandidates(), File.Exists);
+        Resolve(Environment.GetEnvironmentVariable(EnvironmentVariable), InstalledCandidates(), File.Exists);
+
+    private static IReadOnlyList<SdlFallbackFont> InstalledCandidates() => SdlFontFolders.Applies
+        ? SdlFontFolders.WithInstalled(DefaultCandidates(), File.Exists, SdlFontFolders.Installed) : DefaultCandidates();
 
     /// <summary>
     /// The chain from an override string (null or blank: <paramref name="defaults"/>) keeping only files that exist,
@@ -98,7 +101,8 @@ internal static class SdlFallbackFontChain
         }
         if (OperatingSystem.IsMacOS())
         {
-            // PENDING on macOS: Apple Color Emoji is sbix (fixed bitmap strikes); scaling unverified (U0-A K1g).
+            // Apple Color Emoji is sbix (fixed bitmap strikes). The bundled SDL_ttf opens it but cannot draw it, so an emoji is
+            // the missing-glyph box (TV20-R5b); the entry stays for a build of SDL_ttf that can.
             return new SdlFallbackFont[]
             {
                 new(SdlFallbackFontRole.Emoji, "/System/Library/Fonts/Apple Color Emoji.ttc"),
@@ -107,7 +111,8 @@ internal static class SdlFallbackFontChain
                 new(SdlFallbackFontRole.Symbol, "/System/Library/Fonts/Apple Symbols.ttf"),
             };
         }
-        // PENDING on Linux: Noto Color Emoji is CBDT (one 109 px strike); scaling unverified (U0-A K1g).
+        // Noto Color Emoji is CBDT (one 109 px strike). The bundled SDL_ttf 3.2.2 cannot draw it and it is then left out;
+        // another SDL_ttf may.
         return new SdlFallbackFont[]
         {
             new(SdlFallbackFontRole.Emoji, "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"),

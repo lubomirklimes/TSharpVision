@@ -40,6 +40,8 @@ static class NameDialog
 
 Bounds are owner-relative character cells with exclusive right and bottom edges. The label's `~N~` mnemonic selects the linked input. Tab and Shift+Tab move between controls; `SelectNext(false)` gives the first one focus.
 
+In an input line, Shift with Left, Right, Home and End selects. Backspace and Delete remove the selection, or one character when nothing is selected. A line that gets the focus has its whole text selected, so Backspace then empties it; Left, Right, Home or End ends the selection first. Ctrl+C, Ctrl+X and Ctrl+V, or Ctrl+Ins, Shift+Del and Shift+Ins, copy, cut and paste. Nothing is copied from a line that hides its text.
+
 Buttons dispatch commands. `TDialog` ends modal execution for `Views.cmOK` and `Views.cmCancel`; Enter activates the default button and Escape cancels. Read values only after OK.
 
 `ExecView` temporarily inserts an unowned dialog and detaches it on return. Read its controls before `finally` calls `ShutDown`. For group records, `TProgram.ExecuteDialog` handles execution, accepted data transfer and teardown together; see [lifecycle and ownership](architecture/lifecycle-and-ownership.md).

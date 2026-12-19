@@ -86,9 +86,95 @@ public class TProgram : TGroup
     /// <summary>Single pending event returned before normal queued input.</summary>
     protected static TEvent Pending;
 
+    /// <summary>The program constructed last, until it shuts down: how one whose constructor failed is found.</summary>
+    /// <remarks>Keeps no program alive; one with posted work or a pending event is alive because of that.</remarks>
+    internal static TProgram? Newest => s_newest != null && s_newest.TryGetTarget(out TProgram? program) ? program : null;
+    private static WeakReference<TProgram>? s_newest;
+
+    /// <summary>
+    /// Ends what was constructed of a program whose constructor failed, with the work it has posted: nobody else can.
+    /// <paramref name="earlier"/>, the newest one before, stays.
+    /// </summary>
+    internal static void EndUnfinished(TProgram? earlier)
+    {
+        if (Newest is not { } unfinished || unfinished == earlier) return;
+        try { unfinished.ShutDown(); }
+        catch (Exception ex) { InputTrace.Log("Shutdown", $"the unfinished application: {ex.GetType().Name}: {ex.Message}"); }
+        TDisplay.ForgetApplication();
+    }
+
     // The program whose PutEvent wrote Pending, or null once it is read or when a subclass wrote the slot itself.
     // The slot is process-wide, but its event belongs to that program and ends with it (DiscardOwnPendingEvent).
     private static TProgram? _pendingOwner;
+
+    // Commands and broadcasts of posted work that a view read while it waited for the pointer or a key (TView.KeyEvent,
+    // TView.MouseEvent), each with the modal view whose loop read it (null: the program's own). They are read after the
+    // pending slot and before new input, only by that loop: another dialog could take a cmOK for its own. They end with it.
+    private List<(TEvent Event, TView? Modal)>? _passedOver;
+
+    private TView? RunningModal => ReferenceEquals(ModalTopView, this) ? null : ModalTopView;
+
+    private int NextPassedOver => _passedOver is { Count: > 0 } waiting ? waiting.FindIndex(kept => ReferenceEquals(kept.Modal, RunningModal)) : -1;
+
+    /// <summary>Whether the last event <see cref="GetEvent"/> gave out was put by posted work, not by input or idle work.</summary>
+    internal bool LastEventFromPost { get; set; }
+
+    /// <summary>Whether an event waits that the event loop reads before new input; another PutEvent could replace it.</summary>
+    internal bool HasWaitingEvent => Pending.What != Events.evNothing || NextPassedOver >= 0;
+
+    // The event that waited in the slot when an automation action began. The action may run application code, whose PutEvent
+    // would replace it. An action can run a loop in which others are performed, so they nest.
+    private sealed record HeldEvent(TEvent Event, TProgram? Owner, TView? Modal, HeldEvent? Outer);
+
+    private HeldEvent? _held;
+
+    /// <summary>
+    /// <see cref="HasWaitingEvent"/> as an action sees it: also when the event is held back for the running loop meanwhile. For the
+    /// loop itself there is nothing to read then.
+    /// </summary>
+    internal bool HasWaitingOrHeldEvent
+    {
+        get
+        {
+            if (HasWaitingEvent) return true;
+            for (HeldEvent? held = _held; held != null; held = held.Outer)
+                if (ReferenceEquals(held.Modal, RunningModal)) return true;
+            return false;
+        }
+    }
+
+    /// <summary>Takes the event out of the pending slot until <see cref="ReleaseWaitingEvent"/>. Null when there is none of this program.</summary>
+    internal object? HoldWaitingEvent()
+    {
+        if (Pending.What == Events.evNothing || (_pendingOwner != null && _pendingOwner != this)) return null;
+        _held = new(Pending, _pendingOwner, RunningModal, _held);
+        Pending = default;
+        _pendingOwner = null;
+        return _held;
+    }
+
+    /// <summary>Puts the event back. One that was put meanwhile is read right after it.</summary>
+    internal void ReleaseWaitingEvent(object? token)
+    {
+        if (token is not HeldEvent held || !ReferenceEquals(_held, held)) return;   // none, or the program has shut down
+        _held = held.Outer;
+        if (Pending.What != Events.evNothing) KeepPassedOver([Pending]);
+        Pending = held.Event;
+        _pendingOwner = held.Owner;
+        TEventQueue.Wake();
+    }
+
+    /// <summary>Gives events back that a waiting view passed over, in their order.</summary>
+    internal void KeepPassedOver(List<TEvent> events)
+    {
+        if (_shutDown) return;
+        TView? modal = RunningModal;
+        (_passedOver ??= new()).InsertRange(0, events.ConvertAll(ev => (ev, modal)));   // read before what is left
+        TEventQueue.Wake();
+    }
+
+    /// <summary>Drops what was kept for the loop of a modal view that has ended.</summary>
+    internal void DropPassedOver(TView modal) => _passedOver?.RemoveAll(kept => ReferenceEquals(kept.Modal, modal));
 
     // Idle / CPU-throttle bookkeeping.
     /// <summary>Environment tick count, in milliseconds, at the last idle-time measurement.</summary>
@@ -120,6 +206,7 @@ public class TProgram : TGroup
         TEventQueue.ClaimUiThread();
 
         Application = this;
+        s_newest = new(this);
         InitScreen();
         state = Views.sfVisible | Views.sfSelected | Views.sfFocused | Views.sfModal | Views.sfExposed;
         size.x = TScreen.ScreenWidth;
@@ -144,6 +231,13 @@ public class TProgram : TGroup
             Insert(DeskTop);
     }
 
+    /// <summary>
+    /// Keys that mean a command in this program, beside those of its menus, its status line and its controls. They belong to
+    /// this program alone and end with it. On macOS they begin with the Command keys for the clipboard, undo and redo;
+    /// elsewhere there are none.
+    /// </summary>
+    public TKeyBindings KeyBindings { get; } = new(OperatingSystem.IsMacOS());
+
     /// <summary>Finalizer hook for the root program; deterministic shutdown remains the caller's responsibility.</summary>
     ~TProgram()
     {
@@ -156,34 +250,55 @@ public class TProgram : TGroup
     /// <inheritdoc />
     public override void GetEvent(ref TEvent @event)
     {
+        LastEventFromPost = false;
+        bool dispatching = TGroup.ReadsToDispatch;
+        TGroup.ReadsToDispatch = false;   // what runs inside this pass reads for itself
         if (TGroup.EventLoopDepth != 0) ObjectDisposedException.ThrowIf(_shutDown, this);
         // Unwind nested modal loops after the root accepted termination. Menus
         // also understand cmCancel; leave final quit validation to the root loop.
         if (endState != 0 && ModalTopView != null && ModalTopView != this)
         {
-            @event = default;
-            @event.What = Events.evCommand;
-            @event.message.command = Views.cmCancel;
+            CancelModalView(out @event);
             return;
         }
         long wakeGeneration = TEventQueue.WakeGeneration;
         // Pixel-graphics layers follow views opened/moved/closed over them before this frame is presented.
         TSharpVision.Drivers.PixelGraphicsSynchronization.BeforePresent(this);
         TScreen.ActiveDriver.PumpMessages();
+        if (TGroup.LeavingLoops)
+        {
+            // Left just now: what is queued waits for the next run instead of being lost in a loop that ends.
+            @event = default;
+            if (ModalTopView != null && ModalTopView != this) CancelModalView(out @event);
+            return;
+        }
 
         // One posted event per pass. Every loop reaches this method through the owner chain,
         // including the nested one a modal view runs via TGroup.ExecView, so a post always
         // gets delivered straight to its target no matter who currently owns dispatch.
         // Taking only one keeps posts and input from starving each other.
-        bool deliveredPost = TEventQueue.DeliverPostedEvent();
+        // Posted work may put an event, and there is one pending slot: while an earlier event waits
+        // to be read, the post waits too, as new input does. It is read below, so the post has its
+        // turn on the next pass unless the handler of that event puts another one.
+        bool deliveredPost = !HasWaitingEvent && TEventQueue.DeliverPostedEvent();
+        LastEventFromPost = false;   // the post may have run a loop of its own
 
         if (Pending.What != Events.evNothing)
         {
             @event = Pending;
-            Pending.What = Events.evNothing;
+            Pending = default;   // with the object it names, such as a closed window
             _pendingOwner = null;
+            LastEventFromPost = deliveredPost;   // the slot was empty before the post
             if (InputTrace.Enabled)
                 InputTrace.LogEvent("Stage4-GetEvent(Pending)", @event);
+        }
+        else if (NextPassedOver is >= 0 and int next)
+        {
+            @event = _passedOver![next].Event;
+            _passedOver.RemoveAt(next);
+            LastEventFromPost = true;
+            if (InputTrace.Enabled)
+                InputTrace.LogEvent("Stage4-GetEvent(PassedOver)", @event);
         }
         else
         {
@@ -191,12 +306,13 @@ public class TProgram : TGroup
             if (@event.What == Events.evNothing)
             {
                 Idle();
-                NotifyIdleBoundary();
+                // Posted work of this pass may still be followed by what an override does after this method; the next pass tells.
+                NotifyIdleBoundary(dispatching && !deliveredPost, wakeGeneration);
                 // All owning/modal loops retrieve through here. A direct non-loop probe
                 // remains nonblocking, as before. Finish the current Idle pass before waiting.
                 if (TGroup.EventLoopDepth != 0 && !deliveredPost && DoNotReleaseCPU == 0
                     && !_shutDown && endState == 0 && (ModalTopView is not TGroup modal || modal.endState == 0)
-                    && Pending.What == Events.evNothing)
+                    && !HasWaitingEvent)
                 {
                     int timeout = GetIdleWaitTimeout();
                     if (timeout < -1) throw new InvalidOperationException("Idle wait timeout must be -1 or nonnegative.");
@@ -214,6 +330,7 @@ public class TProgram : TGroup
                 InputTrace.LogEvent("Stage4-GetEvent(driver)", @event);
         }
 
+        if (deliveredPost || @event.What != Events.evNothing) _refreshPasses = 0;
         // Before the status line and every view, modal loops and menus included: they all read through here.
         if (@event.What == Events.evKeyDown || @event.What == Events.evKeyUp)
             NormalizeKeyEvent(ref @event);
@@ -243,20 +360,76 @@ public class TProgram : TGroup
 
     }
 
+    private static void CancelModalView(out TEvent @event)
+    {
+        @event = default;
+        @event.What = Events.evCommand;
+        @event.message.command = Views.cmCancel;
+    }
+
     // True while an IEventLoopObserver callback runs; loops it starts are not observed.
     private bool _observingIdleBoundary;
 
-    // The opt-in observer boundary; IEventLoopObserver documents the contract enforced here.
-    private void NotifyIdleBoundary()
+    // The opt-in observer boundary (IEventLoopObserver documents the contract enforced here), and after it the callers of
+    // WaitForSettledAsync. What the observer queues is still to be done.
+    private void NotifyIdleBoundary(bool mayBeSettled, long generation)
     {
-        if (_observingIdleBoundary || TGroup.EventLoopDepth == 0 || _shutDown || endState != 0
-            || (ModalTopView is TGroup modal && modal.endState != 0)
-            || Pending.What != Events.evNothing || TEventQueue.HasPendingWork
-            || TScreen.ActiveDriver is not TSharpVision.Drivers.IEventLoopObserver observer)
-            return;
-        _observingIdleBoundary = true;
-        try { observer.OnIdleBoundary(this); }
-        finally { _observingIdleBoundary = false; }
+        if (!_observingIdleBoundary && TScreen.ActiveDriver is TSharpVision.Drivers.IEventLoopObserver observer && IsAtIdleBoundary)
+        {
+            _observingIdleBoundary = true;
+            try { observer.OnIdleBoundary(this); }
+            finally { _observingIdleBoundary = false; }
+        }
+        if (_settled.Any && mayBeSettled) CompleteSettled(generation);
+    }
+
+    private bool IsAtIdleBoundary => TGroup.EventLoopDepth != 0 && !_shutDown && endState == 0
+        && (ModalTopView is not TGroup modal || modal.endState == 0) && !HasWaitingEvent && !TEventQueue.HasPendingWork;
+
+    // ── settled ───────────────────────────────────────────────────────────────
+
+    private readonly SettledWaiters _settled = new();
+
+    // Idle passes in a row that were asked for only because idle work itself had changed the enabled commands.
+    private int _refreshPasses;
+    private const int MaxRefreshPasses = 4;
+
+    /// <summary>
+    /// Completes at the end of an idle pass, begun after this call, that found nothing to do; see TAutomation.WaitForSettledAsync.
+    /// </summary>
+    internal Task WaitForSettledAsync(CancellationToken cancellationToken) => _settled.Add(cancellationToken);
+
+    internal int SettledWaiterCount => _settled.Count;
+
+    private void CompleteSettled(long generation)
+    {
+        if (!IsAtIdleBoundary || HasWaitingOrHeldEvent || TGroup.LeavingLoops || !_settled.AnySince(generation)) return;
+        if (!commandSetChanged)
+        {
+            _refreshPasses = 0;
+            _settled.Complete(generation);
+        }
+        // Idle work changed commands after Idle had told the views; the next pass tells them. A program that changes them in
+        // every pass is not kept running for that: it stays unsettled and goes on at its own pace.
+        else if (_refreshPasses < MaxRefreshPasses)
+        {
+            _refreshPasses++;
+            TEventQueue.Wake();
+        }
+    }
+
+    private int _loops;   // more than one when the program is run again from inside its own loop
+
+    internal void LoopBegins()
+    {
+        _loops++;
+        _refreshPasses = 0;
+        if (!_shutDown) _settled.Open();
+    }
+
+    internal void LoopEnded()
+    {
+        if (--_loops == 0) _settled.Close();
     }
 
     /// <summary>
@@ -323,6 +496,16 @@ public class TProgram : TGroup
         }
 
         base.HandleEvent(ref @event);
+
+        // A key that nothing has used, as a menu shortcut (TMenuView.KeyToHotKey): the command is read with the next event.
+        if (@event.What == Events.evKeyDown && KeyBindings.TryGetCommand(@event.keyDown, out ushort bound) && CommandEnabled(bound))
+        {
+            TEvent command = default;
+            command.What = Events.evCommand;
+            command.message.command = bound;
+            PutEvent(ref command);
+            ClearEvent(ref @event);
+        }
 
         if (@event.What == Events.evCommand)
         {
@@ -521,10 +704,24 @@ public class TProgram : TGroup
     // application at a time per process, the program that is ending is the one it was meant for.
     internal void DiscardOwnPendingEvent()
     {
+        _passedOver = null;
+        _held = null;
+        DiscardOwnPendingSlot();
+    }
+
+    private void DiscardOwnPendingSlot()
+    {
         if (Pending.What == Events.evNothing || (_pendingOwner != null && _pendingOwner != this))
             return;
         Pending = default;
         _pendingOwner = null;
+    }
+
+    /// <summary>The same for input and a cancel only; another command or broadcast waits for the next <see cref="Run"/>.</summary>
+    internal void DiscardOwnPendingInput()
+    {
+        if ((Pending.What & Events.evMessage) == 0 || Pending.message.command == Views.cmCancel) DiscardOwnPendingSlot();
+        _passedOver?.RemoveAll(static kept => kept.Event.What == Events.evCommand && kept.Event.message.command == Views.cmCancel);
     }
 
     /// <summary>Claims the calling thread as the UI thread and runs the modal application event loop until termination.</summary>
@@ -729,6 +926,8 @@ public class TProgram : TGroup
     public override void ShutDown()
     {
         _shutDown = true;
+        if (Newest == this) s_newest = null;
+        _settled.Close();
         EndModal(Views.cmQuit);
         TEventQueue.Wake();
         _helpWindow = null;

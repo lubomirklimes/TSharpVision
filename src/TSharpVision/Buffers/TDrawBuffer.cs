@@ -58,7 +58,11 @@ public ref struct TDrawBuffer
                     _data[indent + i] = new TScreenChar(c, ca);
             else
                 for (int i = 0; i < count; i++)
+                {
+                    // A new palette attribute: the cell's explicit RGB channels end here too.
                     _data[indent + i].Attr = ca;
+                    _data[indent + i].ResetRgbColors();
+                }
         }
         else
         {
@@ -79,15 +83,15 @@ public ref struct TDrawBuffer
     /// attribute already in the buffer is preserved. Truncates at end of
     /// buffer. Mirrors <c>TDrawBuffer::moveStr</c>.
     /// </summary>
-    public void moveStr(int indent, string str, ushort attr)
+    public void moveStr(int indent, string str, ushort attr) => MoveStr(indent, str, attr);
+
+    // moveStr proper; returns the cells written.
+    private int MoveStr(int indent, string str, ushort attr)
     {
-        if (str is null || indent < 0 || indent >= _data.Length) return;
+        if (str is null || indent < 0 || indent >= _data.Length) return 0;
         TColorAttr ca = (TColorAttr)attr;
         if (!CellText.Legacy)
-        {
-            CellText.Write(_data, indent, str, attr != 0 ? ca : null, _data.Length - indent);
-            return;
-        }
+            return CellText.Write(_data, indent, str, attr != 0 ? ca : null, _data.Length - indent);
         int max = _data.Length - indent;
         int n = System.Math.Min(str.Length, max);
         if (attr != 0)
@@ -96,6 +100,46 @@ public ref struct TDrawBuffer
         else
             for (int i = 0; i < n; i++)
                 _data[indent + i].Character = str[i];
+        return n;
+    }
+
+    // ---- explicit RGB ------------------------------------------------------------------------------------------------
+    // Each overload performs the palette operation of the same name exactly, then sets the explicit channels of the cells
+    // it wrote: a null channel uses the palette colour of the cell's attribute (Classic drivers draw that attribute).
+
+    /// <summary>
+    /// <see cref="moveChar(int, char, ushort, int)"/>, then gives the <paramref name="count"/> cells the exact
+    /// <paramref name="foreground"/> / <paramref name="background"/> colours (<c>null</c>: the palette colour of the
+    /// cell's attribute). <paramref name="attr"/> stays the palette fallback of drivers without RGB output.
+    /// </summary>
+    public void moveChar(int indent, char c, ushort attr, int count, TColorRGB? foreground, TColorRGB? background)
+    {
+        if (count <= 0 || indent < 0 || indent >= _data.Length) return;
+        moveChar(indent, c, attr, count);
+        putRgbColors(indent, foreground, background, Math.Min(count, _data.Length - indent));
+    }
+
+    /// <summary>
+    /// <see cref="moveStr(int, string, ushort)"/>, then gives every cell the string wrote (a wide cluster: all of its
+    /// cells) the exact <paramref name="foreground"/> / <paramref name="background"/> colours (<c>null</c>: palette).
+    /// </summary>
+    public void moveStr(int indent, string str, ushort attr, TColorRGB? foreground, TColorRGB? background)
+    {
+        int written = MoveStr(indent, str, attr);
+        if (written > 0) putRgbColors(indent, foreground, background, written);
+    }
+
+    /// <summary>
+    /// Sets only the explicit RGB channels of <paramref name="count"/> cells from <paramref name="indent"/>, keeping their
+    /// characters and attributes; <c>null</c> returns a channel to the palette colour of the cell's attribute, so
+    /// <c>putRgbColors(i, null, null, n)</c> resets the cells to palette colours.
+    /// </summary>
+    public void putRgbColors(int indent, TColorRGB? foreground, TColorRGB? background, int count = 1)
+    {
+        if (count <= 0 || indent < 0 || indent >= _data.Length) return;
+        if (indent + count > _data.Length) count = _data.Length - indent;
+        uint fg = TScreenChar.Pack(foreground), bg = TScreenChar.Pack(background);
+        foreach (ref TScreenChar cell in _data.Slice(indent, count)) cell.SetPackedRgb(fg, bg);
     }
 
     /// <summary>
@@ -186,20 +230,24 @@ public ref struct TDrawBuffer
                 _data[indent + i].Character = source[i];
     }
 
-    /// <summary>Sets only the attribute byte at <paramref name="indent"/>.</summary>
+    /// <summary>
+    /// Sets only the attribute byte at <paramref name="indent"/>. A new palette attribute also returns both channels to
+    /// the palette (clears explicit RGB, see <see cref="putRgbColors"/>).
+    /// </summary>
     public void putAttribute(int indent, ushort attr)
     {
         if ((uint)indent >= (uint)_data.Length) return;
         _data[indent].Attr = (TColorAttr)attr;
+        _data[indent].ResetRgbColors();
     }
 
-    /// <summary>Sets only the character at <paramref name="indent"/>.</summary>
+    /// <summary>Sets only the character at <paramref name="indent"/>; the cell keeps its attribute and RGB channels.</summary>
     public void putChar(int indent, char c)
     {
         if ((uint)indent >= (uint)_data.Length) return;
         if (!CellText.Legacy)
         {
-            _data[indent] = new TScreenChar(c, _data[indent].Attr);
+            _data[indent] = TScreenChar.WithCharacter(_data[indent], c);
             CellText.RepairBoundary(_data, indent);
             CellText.RepairBoundary(_data, indent + 1);
             return;

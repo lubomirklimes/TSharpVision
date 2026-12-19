@@ -53,28 +53,4 @@ public sealed class SDLGpuOptionsTests
     {
         Assert.Equal(expected, SDLGpuOptions.ParsePresentMode(input));
     }
-
-    // ── ParseBool ────────────────────────────────────────────────────────────
-
-    [Theory]
-    [InlineData("1",     true,  true)]
-    [InlineData("on",    true,  true)]
-    [InlineData("ON",    true,  true)]
-    [InlineData("true",  true,  true)]
-    [InlineData("TRUE",  true,  true)]
-    [InlineData("0",     false, false)]
-    [InlineData("off",   false, false)]
-    [InlineData("OFF",   false, false)]
-    [InlineData("false", false, false)]
-    [InlineData("FALSE", false, false)]
-    [InlineData(null,    true,  true)]   // null → default=true
-    [InlineData(null,    false, false)]  // null → default=false
-    [InlineData("",      true,  true)]   // empty → default
-    [InlineData("  ",    true,  true)]   // whitespace → default
-    [InlineData("yes",   true,  true)]   // unrecognised → default
-    [InlineData("yes",   false, false)]  // unrecognised → default
-    public void ParseBool_ReturnsExpected(string? input, bool defaultValue, bool expected)
-    {
-        Assert.Equal(expected, SDLGpuOptions.ParseBool(input, defaultValue));
-    }
 }

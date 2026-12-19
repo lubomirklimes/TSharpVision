@@ -157,6 +157,31 @@ public sealed class FileDialogLayoutAndModalHelpTests : IDisposable
         finally { dialog.ShutDown(); }
     }
 
+    // The pane once showed the working directory in front of a wildcard that names its own, "C:\work\C:\other\*.txt".
+    [Fact]
+    public void InfoPaneShowsAnAbsoluteWildcardAlone()
+    {
+        using var driver = new DriverScope(200, 50);
+        string folder = Directory.CreateTempSubdirectory("tsv-pane-").FullName;
+        try
+        {
+            string wildcard = Path.Combine(folder, "*.txt"), here = Directory.GetCurrentDirectory();
+            Assert.Equal(wildcard, Shown(wildcard));
+            string missing = Path.Combine(folder, "missing", "*.txt");
+            Assert.Equal(missing, Shown(missing));
+            Assert.Equal(Path.Combine(here, "*.txt"), Shown("*.txt"));
+            Assert.Equal(Path.Combine(here, "sub", "*.txt"), Shown(Path.Combine("sub", "*.txt")));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+
+        static string? Shown(string wildcard)
+        {
+            var dialog = new TFileDialog(wildcard, "Probe", "~N~ame", Open, 100);
+            try { return Assert.Single(Children(dialog).OfType<TFileInfoPane>()).ShownPath; }
+            finally { dialog.ShutDown(); }
+        }
+    }
+
     // The info pane spans the inner width, and a blank column separates the list's scroll bar from the
     // encoding choices.
     [Theory]

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../themes/theme.schema.json",
+  "schemaVersion": 1,
+  "id": "scrollbar-thickness-fixture",
+  "name": "Scroll Bar Thickness (engine fixture)",
+  "description": "Test fixture, not a finished visual family: proves per-axis scroll-bar thickness (a full-width vertical bar, a thin horizontal bar) and frame-anchored window gadgets with insets are data. Inherits everything else from fixture-bevel.",
+  "baseTheme": "fixture-bevel",
+  "metrics": {
+    "verticalScrollBarThickness": 12,
+    "horizontalScrollBarThickness": 7,
+    "windowCloseInset": 1,
+    "windowZoomInset": 1
+  },
+  "decoration": {
+    "windowButtonPlacement": "frame"
+  }
+}

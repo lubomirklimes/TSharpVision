@@ -2,9 +2,10 @@
 
   <PropertyGroup>
     <PackageId>TSharpVision.Drivers.SDL</PackageId>
+    <TSharpVisionExactCore>true</TSharpVisionExactCore>
     <!-- Native AOT and trimming compatible: analyzers clean, SDL3-CS included; executed under Native AOT on win-x64 with D3D12, Vulkan and the SDL renderer (AotDemo). -->
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>SDL3 graphical display and input drivers for TSharpVision, including SDL renderer and GPU renderer backends.</Description>
+    <Description>Desktop window drivers (SDL3) for TSharpVision on Windows, Linux and macOS, with optional themes on the GPU driver.</Description>
     <PackageTags>tsharpvision;tui;sdl3;graphics;gpu;driver</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -25,17 +26,23 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TSharpVision\TSharpVision.csproj" />
+    <!-- The TVF bitmap fonts. -->
+    <ProjectReference Include="..\TSharpVision.Graphics\TSharpVision.Graphics.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="TSharpVision.Drivers.SDL.Tests" />
     <InternalsVisibleTo Include="TSharpVision.Diagnostics.SdlGlyphs" />
-    <!-- Driver-output qualification (TW-4): observes the real translation through internal seams. -->
+    <!-- TSharpWorkbench is a separate repository with diagnostic programs; this one observes the output of the driver. -->
     <InternalsVisibleTo Include="TSharpWorkbench.Diagnostics.DriverOutput" />
-    <!-- Native-pixel qualification (TW-5A): framebuffer / GPU render-target readback seams. -->
+    <!-- Also of TSharpWorkbench: framebuffer / GPU render-target readback seams. -->
     <InternalsVisibleTo Include="TSharpWorkbench.Diagnostics.NativePixels" />
     <!-- Borrowed capture only; Proxy remains the sole driver lifecycle owner. -->
     <InternalsVisibleTo Include="TSharpWorkbench.Proxy" />
+    <!-- Experimental hosting in a foreign SDL window (Gpu/Hosting); no supported API. -->
+    <InternalsVisibleTo Include="TSharpVision.Samples.SDLHostedUI" />
+    <!-- Native AOT check of complete styled frames (tests/AotProbes/StyledFrameProbe, run by scripts/aot-styled-smoke.ps1). -->
+    <InternalsVisibleTo Include="TSharpVision.StyledFrameProbe" />
   </ItemGroup>
 
   <ItemGroup>

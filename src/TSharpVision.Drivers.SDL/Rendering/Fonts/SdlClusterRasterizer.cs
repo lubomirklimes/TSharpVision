@@ -73,9 +73,9 @@ internal sealed class SdlClusterRasterizer : IDisposable
         if (!Open(_slots[0]))
             throw new InvalidOperationException($"[SDL] Could not open font '{basePath}': {SDL3.SDL.GetError()}");
 
-        // One reference emoji tells whether this machine decodes colour glyphs (COLR/CBDT/sbix through FreeType).
-        int emoji = Array.IndexOf(_roles, SdlFallbackFontRole.Emoji);
-        if (emoji >= 0 && Open(_slots[emoji]) && SDL3.TTF.FontHasGlyph(_slots[emoji].Handle, 0x1F600))
+        // One reference emoji tells whether this machine decodes colour glyphs (COLR, sbix; not every library draws CBDT).
+        int emoji = Array.FindIndex(_slots, s => s.Font.Role == SdlFallbackFontRole.Emoji && Open(s));
+        if (emoji >= 0 && SDL3.TTF.FontHasGlyph(_slots[emoji].Handle, 0x1F600))
             ColorGlyphsAvailable = Rasterize("\U0001F600", 2).IsColor;
     }
 
@@ -209,6 +209,7 @@ internal sealed class SdlClusterRasterizer : IDisposable
     {
         if (slot.Handle != IntPtr.Zero) return true;
         if (slot.Failed) return false;
+        SdlNativeCalls.Record("TTF_OpenFont");
         slot.Handle = SDL3.TTF.OpenFont(slot.Font.Path, TextPointSize);
         if (slot.Handle == IntPtr.Zero)
         {
@@ -220,7 +221,14 @@ internal sealed class SdlClusterRasterizer : IDisposable
         {
             case SdlFallbackFontRole.Emoji:
                 // U0-A: the emoji font at the text size overflows two cells; fit the reference emoji's ink.
-                FitSize(slot, "\U0001F600", 2 * CellWidth - (CellWidth >= 4 ? 2 : 0), CellHeight - (CellHeight >= 10 ? 2 : 0));
+                if (!FitSize(slot, "\U0001F600", 2 * CellWidth - (CellWidth >= 4 ? 2 : 0), CellHeight - (CellHeight >= 10 ? 2 : 0)))
+                {
+                    // SDL_ttf opens Noto Color Emoji on Linux but draws nothing of it: the next font has to stand in.
+                    SDL3.TTF.CloseFont(slot.Handle);
+                    slot.Handle = IntPtr.Zero;
+                    slot.Failed = true;
+                    return false;
+                }
                 break;
             case SdlFallbackFontRole.Cjk:
                 FitSize(slot, "\u6F22", 2 * CellWidth, CellHeight);
@@ -232,18 +240,20 @@ internal sealed class SdlClusterRasterizer : IDisposable
     }
 
     // Largest size (0.5 pt steps, down to half the text size) at which the reference's ink fits maxW x maxH.
-    private void FitSize(Slot slot, string reference, int maxW, int maxH)
+    // False: the font has the reference but cannot draw it.
+    private bool FitSize(Slot slot, string reference, int maxW, int maxH)
     {
         int scalar = char.ConvertToUtf32(reference, 0);
-        if (!SDL3.TTF.FontHasGlyph(slot.Handle, (uint)scalar)) return;
+        if (!SDL3.TTF.FontHasGlyph(slot.Handle, (uint)scalar)) return true;
         for (float size = TextPointSize; size >= TextPointSize / 2; size -= 0.5f)
         {
-            if (size != slot.PointSize && !SDL3.TTF.SetFontSize(slot.Handle, size)) return;
+            if (size != slot.PointSize && !SDL3.TTF.SetFontSize(slot.Handle, size)) return true;
             slot.PointSize = size;
             Surface? s = RenderText(slot.Handle, reference);
-            if (s == null) return;
-            if (s.InkWidth <= maxW && s.InkHeight <= maxH) return;
+            if (s == null || s.InkWidth <= 0) return false;
+            if (s.InkWidth <= maxW && s.InkHeight <= maxH) return true;
         }
+        return true;
     }
 
     // --- Raster helpers ------------------------------------------------------
@@ -257,6 +267,7 @@ internal sealed class SdlClusterRasterizer : IDisposable
 
     private static Surface? RenderText(IntPtr font, string text)
     {
+        SdlNativeCalls.Record("TTF_RenderText_Blended");
         IntPtr surface = SDL3.TTF.RenderTextBlended(font, text, 0, White);
         if (surface == IntPtr.Zero) return null;
         IntPtr argb = SDL3.SDL.ConvertSurface(surface, SDL3.SDL.PixelFormat.ARGB8888);
@@ -388,6 +399,7 @@ internal sealed class SdlClusterRasterizer : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        SdlNativeCalls.Record("TTF_CloseFont");
         foreach (Slot slot in _slots)
         {
             if (slot.Handle != IntPtr.Zero) SDL3.TTF.CloseFont(slot.Handle);

@@ -12,6 +12,7 @@ public partial class SDLDriver
     internal SdlDiagnosticCapture CaptureDiagnosticPixels()
     {
         var active = sdlRenderer ?? throw new InvalidOperationException("SDL renderer detached.");
+        AssertOwner();
         if (!_attached || MessageLoop is null) throw new InvalidOperationException("SDL driver is not active.");
         if (active.BeforePresentForTesting is not null) throw new InvalidOperationException("Capture already active.");
         SdlDiagnosticCapture? captured = null;

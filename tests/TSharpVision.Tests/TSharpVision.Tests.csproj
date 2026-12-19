@@ -28,7 +28,10 @@
     <ProjectReference Include="..\TSharpVision.TestSupport\TSharpVision.TestSupport.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The examples of docs/tvf-format.md. -->
+    <Compile Include="..\PackageConsumers\TvfConsumer\TvfExamples.cs" Link="Graphics\TvfExamples.cs" />
     <!-- AotDemo: only its help and resource loading; the rest needs its explicit drivers. -->
+    <Compile Include="..\TSharpVision.Drivers.SDL.Tests\AllocationMeter.cs" Link="AllocationMeter.cs" />
     <Compile Include="..\..\samples\TSharpVision.Samples.AotDemo\DemoAssets.cs" Link="Samples\AotDemo\DemoAssets.cs" />
     <!-- Exercise the sample against NullDriver without referencing executable drivers. -->
     <Compile Include="..\..\samples\TSharpVision.Samples.TVDemo\*.cs"

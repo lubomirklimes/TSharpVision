@@ -4,26 +4,33 @@ Builds a TSharpVision application from freshly packed NuGet packages, the way a 
 deploys as one Native AOT executable and as one self-contained single-file executable, configured from code only.
 
 .DESCRIPTION
-1. Packs TSharpVision and TSharpVision.Drivers.Console into a local feed (or takes -PackageDirectory).
+1. Packs TSharpVision, TSharpVision.Drivers.Console and TSharpVision.Graphics into a local feed (or takes -PackageDirectory).
 2. Copies tests/PackageConsumers/PortableApp to a temporary folder outside the repository, with a nuget.config that
    maps TSharpVision* to the local feed only, and an empty package folder for those packages. The restored packages
    must be byte-identical to the feed's (SHA-512 from project.assets.json).
 3. Checks that the package's buildTransitive targets are imported and set the discovery switch off under Native AOT.
-4. Publishes with PublishAot (no IL warnings allowed). The runtime payload must be the executable alone (a .pdb is
-   allowed and reported separately). The executable is copied alone to a clean folder and run there; then a
+4. Publishes with PublishAot (no IL warnings allowed). The runtime payload must be the executable alone (debug
+   symbols, .pdb, .dbg or .dSYM, are allowed and reported separately). The executable is copied alone to a clean folder and run there; then a
    malformed, conflicting PortableApp.cfg is put beside it and in the working directory, and the output must not
    change. Controls: --legacy-config must reject that file (exit 6), --discover must be refused (exit 4).
 5. Publishes a self-contained managed single-file executable (PublishAot=false) and runs the same checks, with
    DOTNET_BUNDLE_EXTRACT_BASE_DIR set to an empty folder, which must stay empty.
+6. Publishes tests/PackageConsumers/TvfConsumer with PublishAot from TSharpVision.Graphics alone, and runs it: it creates,
+   saves, reads and changes a TVF font. No driver and no SDL package may be restored for it.
 
-Windows x64 only (the Native AOT step needs the MSVC linker). It never pushes a package anywhere.
+Needs the Native AOT linker of the system (MSVC, clang or the Xcode command line tools). summary.txt says where it was
+executed. It never pushes a package anywhere.
 
 .PARAMETER OutputDirectory
 Where packages, publish outputs and logs go. Defaults to artifacts/portable-consumer.
 
 .PARAMETER PackageDirectory
-A folder that already holds TSharpVision.<version>.nupkg and TSharpVision.Drivers.Console.<version>.nupkg.
-When omitted, both are packed from the repository.
+A folder that already holds the three packages.
+When omitted, they are packed from the repository.
+
+.PARAMETER Framework
+The framework of the application: net10.0 (default) or net11.0. The packages and libraries are net10.0 in both cases.
+net11.0 needs the .NET 11 SDK; the .NET 10 runtime must be there as well, for the tools that the build runs.
 
 .EXAMPLE
 pwsh ./scripts/portable-consumer-smoke.ps1
@@ -31,20 +38,24 @@ pwsh ./scripts/portable-consumer-smoke.ps1
 [CmdletBinding()]
 param(
     [string] $OutputDirectory,
-    [string] $PackageDirectory
+    [string] $PackageDirectory,
+    [ValidateSet('net10.0', 'net11.0')]
+    [string] $Framework = 'net10.0'
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'platform.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $root 'artifacts/portable-consumer' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
-$runtime = 'win-x64'
-$packages = @('TSharpVision', 'TSharpVision.Drivers.Console')
+$runtime = Get-LocalRuntimeIdentifier
+$exeName = Get-ExecutableName 'PortableApp'
+$packages = @('TSharpVision', 'TSharpVision.Drivers.Console') # of PortableApp
+$packed = $packages + 'TSharpVision.Graphics'
 
-$installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
-if ((Test-Path $installer) -and ($env:PATH -split ';') -notcontains $installer) { $env:PATH += ";$installer" }
+Initialize-NativeToolchain
 
 function Invoke-Logged([string] $Name, [string[]] $Arguments) {
     $log = Join-Path $OutputDirectory "$Name.log"
@@ -102,6 +113,9 @@ New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $work = Join-Path ([IO.Path]::GetTempPath()) ("tsharpvision-portable-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
 $summary = [Collections.Generic.List[string]]::new()
+$summary.Add((Get-PlatformLine))
+$source = Get-TreeFingerprint $root @('src/TSharpVision', 'src/TSharpVision.Drivers.Console', 'src/TSharpVision.Graphics', 'resources/localization', 'tests/PackageConsumers/PortableApp', 'tests/PackageConsumers/TvfConsumer') @('.', 'src') @('scripts/portable-consumer-smoke.ps1', 'scripts/platform.ps1')
+$summary.Add($PackageDirectory ? "source of the packages unknown, consumer and scripts with $source, programs for $runtime" : "source $source, programs for $runtime")
 
 try {
     # 1. Packages.
@@ -110,20 +124,21 @@ try {
     }
     else {
         $feed = Join-Path $OutputDirectory 'feed'
-        foreach ($id in $packages) {
+        $restore = New-RestoreArgument (Join-Path $work 'pack')
+        foreach ($id in $packed) {
             $project = if ($id -eq 'TSharpVision') { 'src/TSharpVision/TSharpVision.csproj' } else { "src/$id/$id.csproj" }
-            Invoke-Logged "pack-$id" @('pack', (Join-Path $root $project), '-c', 'Release', '-o', $feed) | Out-Null
+            Invoke-Logged "pack-$id" @('pack', (Join-Path $root $project), '-c', 'Release', '-o', $feed, $restore) | Out-Null
         }
     }
     $version = $null
-    foreach ($id in $packages) {
+    foreach ($id in $packed) {
         $nupkg = Get-ChildItem $feed -Filter "$id.*.nupkg" | Where-Object { $_.Name -match "^$([regex]::Escape($id))\.(\d+\.\d+\.\d+[^\\]*)\.nupkg$" -and $_.Name -notmatch '\.symbols\.' } | Select-Object -First 1
         if (-not $nupkg) { throw "No $id package in $feed." }
         $packageVersion = [regex]::Match($nupkg.Name, "^$([regex]::Escape($id))\.(.+)\.nupkg$").Groups[1].Value
         if ($version -and $version -ne $packageVersion) { throw "Package versions differ: $version and $packageVersion." }
         $version = $packageVersion
     }
-    $summary.Add("packages: $($packages -join ', ') $version from $feed")
+    $summary.Add("packages: $($packed -join ', ') $version from $feed")
 
     # 2. An isolated consumer.
     $app = Join-Path $work 'PortableApp'
@@ -152,8 +167,9 @@ try {
     $packageCache = Join-Path $OutputDirectory 'packages'
     $env:NUGET_PACKAGES = $packageCache
     $csproj = Join-Path $app 'PortableApp.csproj'
-    $common = @("-p:TSharpVisionVersion=$version", "-p:RuntimeIdentifier=$runtime")
+    $common = @("-p:TSharpVisionVersion=$version", "-p:RuntimeIdentifier=$runtime", (Get-FrameworkArgument $Framework))
 
+    $summary.Add("consumer $(Get-RestoreLine $csproj $common)")
     Invoke-Logged 'restore' (@('restore', $csproj, '-v', 'normal', '-p:PublishAot=true') + $common) | Out-Null
     $assets = Get-Content (Join-Path $app 'obj/project.assets.json') -Raw | ConvertFrom-Json
     foreach ($id in $packages) {
@@ -161,8 +177,17 @@ try {
         if (-not $library) { throw "project.assets.json does not resolve $id $version." }
         $expected = Get-Sha512 (Join-Path $feed "$id.$version.nupkg")
         if ($library.sha512 -ne $expected) { throw "$id $version was not restored from $feed (SHA-512 differs)." }
+        $summary.Add("package $id $version sha256 $((Get-FileHash -Algorithm SHA256 (Join-Path $feed "$id.$version.nupkg")).Hash.ToLowerInvariant())")
         $summary.Add("restored $id $version from the local feed (SHA-512 matches), into $packageCache")
     }
+    # A net11.0 application gets the net10.0 library of the package.
+    $target = $assets.targets."$Framework/$runtime"
+    if (-not $target) { throw "The consumer was not restored for $Framework." }
+    foreach ($id in $packages) {
+        $library = @($target."$id/$version".compile.PSObject.Properties.Name)
+        if ($library.Count -ne 1 -or $library[0] -ne "lib/net10.0/$id.dll") { throw "The $Framework consumer uses $($library -join ', ') of $id." }
+    }
+    $summary.Add("the $Framework consumer uses lib/net10.0 of the packages")
     if (@($assets.project.restore.sources.PSObject.Properties.Name | Where-Object { $_ -like "*$((Split-Path $feed -Leaf))*" }).Count -eq 0) {
         throw "The local feed is not among the restore sources."
     }
@@ -172,7 +197,7 @@ try {
     Invoke-Logged 'preprocess' (@('msbuild', $csproj, "-pp:$preprocessed", '-p:PublishAot=true') + $common) | Out-Null
     $targetsPath = Join-Path $packageCache "tsharpvision/$version/buildTransitive/TSharpVision.targets"
     if (-not (Test-Path $targetsPath)) { throw "The restored package has no $targetsPath." }
-    if (-not (Select-String -Path $preprocessed -SimpleMatch "tsharpvision\$version\buildTransitive\TSharpVision.targets" -Quiet)) {
+    if (-not (Get-Content -Raw $preprocessed).Replace('\', '/').Contains("tsharpvision/$version/buildTransitive/TSharpVision.targets")) {
         throw "The consumer project does not import the package's buildTransitive/TSharpVision.targets."
     }
     $option = & dotnet msbuild $csproj -getItem:RuntimeHostConfigurationOption -p:PublishAot=true @common | ConvertFrom-Json
@@ -192,25 +217,27 @@ try {
         $publishArgs = @('publish', $csproj, '-c', 'Release', '-o', $publishDir) + $common
         if ($mode -eq 'aot') { $publishArgs += @('-p:PublishAot=true') }
         else { $publishArgs += @('-p:PublishAot=false', '-p:PublishSingleFile=true', '-p:SelfContained=true') }
-        Invoke-Logged "publish-$mode" $publishArgs | Out-Null
+        $publishLog = Invoke-Logged "publish-$mode" $publishArgs
+        if ($mode -eq 'aot' -and -not (Select-String -Quiet -LiteralPath $publishLog -Pattern 'Generating native code')) { throw "The application was not compiled to native code (log: $publishLog)." }
 
         # 4. Inventory: the runtime payload must be the executable alone.
-        $files = @(Get-ChildItem $publishDir -Recurse -File)
-        $runtimeFiles = @($files | Where-Object { $_.Extension -ne '.pdb' })
-        $symbols = @($files | Where-Object { $_.Extension -eq '.pdb' })
+        $files = @(Get-ChildItem $publishDir -Recurse -File -Force)
+        $isSymbol = { $_.Extension -in '.pdb', '.dbg' -or $_.FullName -match '\.dSYM[\\/]' }
+        $runtimeFiles = @($files | Where-Object { -not (& $isSymbol) })
+        $symbols = @($files | Where-Object $isSymbol)
         $inventory = $files | ForEach-Object { "{0,12:N0}  {1}" -f $_.Length, $_.FullName.Substring($publishDir.Length + 1) }
         $inventory | Set-Content (Join-Path $OutputDirectory "inventory-$mode.txt")
         $summary.Add("${mode}: $($files.Count) file(s): $(($files | ForEach-Object { "$($_.Name) ($($_.Length) B)" }) -join ', ')")
-        if ($runtimeFiles.Count -ne 1 -or $runtimeFiles[0].Name -ne 'PortableApp.exe') {
+        if ($runtimeFiles.Count -ne 1 -or $runtimeFiles[0].Name -cne $exeName) {
             throw "${mode}: the runtime payload is not one executable: $(($runtimeFiles | ForEach-Object Name) -join ', ')."
         }
-        $summary.Add("${mode}: runtime payload = PortableApp.exe only; symbols (optional): $(($symbols | ForEach-Object Name) -join ', ')")
+        $summary.Add("${mode}: runtime payload = $exeName only; symbols (optional): $(($symbols | ForEach-Object Name) -join ', ')")
 
         # The executable alone, in a folder of its own.
         $clean = Join-Path $work "$mode-clean"
         New-Item -ItemType Directory -Force $clean | Out-Null
         Copy-Item $runtimeFiles[0].FullName $clean
-        $exe = Join-Path $clean 'PortableApp.exe'
+        $exe = Join-Path $clean $exeName
         $emptyCwd = Join-Path $work "$mode-empty-cwd"
         New-Item -ItemType Directory -Force $emptyCwd | Out-Null
 
@@ -220,6 +247,7 @@ try {
 
         $baseline = Invoke-App $exe $emptyCwd @() $envs
         Assert-Exit $baseline 0 "${mode}: no configuration file anywhere"
+        $summary.Add((Assert-Framework $Framework ($baseline.Output -split "`n") $mode))
 
         Set-Content (Join-Path $clean 'PortableApp.cfg') $hostileConfig -NoNewline
         $hostile = Invoke-App $exe $hostileDir @() $envs
@@ -238,6 +266,24 @@ try {
         if ($extracted.Count -ne 0) { throw "${mode}: files were extracted to $extract." }
         $summary.Add("${mode}: exit 0 with no file and with the hostile files (identical output); --legacy-config exit 6$(if ($mode -eq 'aot') { '; --discover exit 4' }); nothing extracted")
     }
+
+    # 6. TVF fonts with TSharpVision.Graphics alone.
+    $fonts = Join-Path $work 'TvfConsumer'
+    Copy-Item -Recurse (Join-Path $root 'tests/PackageConsumers/TvfConsumer') $fonts
+    Get-ChildItem $fonts -Directory -Include bin, obj -Recurse | Remove-Item -Recurse -Force
+    $publishDir = Join-Path $OutputDirectory 'publish-tvf-aot'
+    $publishLog = Invoke-Logged 'publish-tvf-aot' (@('publish', (Join-Path $fonts 'TvfConsumer.csproj'), '-c', 'Release', '-o', $publishDir, '-p:PublishAot=true') + $common)
+    if (-not (Select-String -Quiet -LiteralPath $publishLog -Pattern 'Generating native code')) { throw "TvfConsumer was not compiled to native code (log: $publishLog)." }
+    $libraries = (Get-Content (Join-Path $fonts 'obj/project.assets.json') -Raw | ConvertFrom-Json).libraries
+    if ($libraries."TSharpVision.Graphics/$version".sha512 -ne (Get-Sha512 (Join-Path $feed "TSharpVision.Graphics.$version.nupkg"))) { throw "TSharpVision.Graphics $version was not restored from $feed." }
+    $restored = @($libraries.PSObject.Properties.Name | Sort-Object)
+    $own = @($restored | Where-Object { $_ -match '^(TSharpVision|SDL3)' })
+    if (($own -join ' ') -ne "TSharpVision.Graphics/$version TSharpVision/$version") { throw "TvfConsumer uses other packages: $($own -join ', ')." }
+    $run = Invoke-App (Join-Path $publishDir (Get-ExecutableName 'TvfConsumer')) $fonts @()
+    Assert-Exit $run 0 'TvfConsumer as Native AOT'
+    if ($run.Output -notmatch 'dynamic code: False' -or $run.Output -notmatch 'tvf consumer: ok') { throw 'TvfConsumer did not run as expected.' }
+    $summary.Add((Assert-Framework $Framework ($run.Output -split "`n") 'tvf aot'))
+    $summary.Add("tvf aot: creates, saves, reads and changes a TVF font with $($own -join ' and ') only")
 }
 finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue

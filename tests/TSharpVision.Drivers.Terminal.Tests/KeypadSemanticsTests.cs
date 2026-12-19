@@ -14,7 +14,7 @@ public sealed class KeypadSemanticsTests
 {
     private static List<TEvent> Dispatched(string input, bool kitty = true)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         if (kitty)
         {
             decoder.BeginKeyboardNegotiation();
@@ -156,7 +156,7 @@ public sealed class KeypadSemanticsTests
     [InlineData("\u001bOA\u001bOB\u001bOC\u001bOD\u001bOH\u001bOF")]
     public void PlainAnsiIsLeftExactlyAsDecoded(string input)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.Feed(Encoding.ASCII.GetBytes(input), _ => { });
         while (decoder.TryRead(out TEvent reported))
         {

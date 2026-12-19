@@ -170,7 +170,8 @@ public sealed class CodeOnlyConfigurationTests : IDisposable
         Assert.Same(code, ScreenDriverFactory.Configuration);
         Assert.Equal("Run", ScreenDriverFactory.WindowTitle);
         Assert.Equal(1, calls);
-        Assert.Same(started, TDisplay.driver);
+        Assert.NotNull(started);
+        Assert.Null(TDisplay.driver); // released with the application that it was started for
         Assert.Equal(discoveries, ScreenDriverFactory.DiscoveryRuns);
         Assert.Equal("~C~ancel", CancelLabel);
     }
@@ -204,5 +205,53 @@ public sealed class CodeOnlyConfigurationTests : IDisposable
         });
         TSharpVisionRuntime.Configure();
         Assert.Equal("vulkan", ScreenDriverFactory.Configuration!.GetRawSection("SDL")!["BACKEND"]);
+    }
+
+    private sealed class Section : IConfigurationSection
+    {
+        public string SectionName => "mine";
+        public string? Value { get; set; }
+        public void Bind(IReadOnlyDictionary<string, string> rawValues) => Value = rawValues.GetValueOrDefault("value");
+    }
+
+    [Fact]
+    public void ADriverObtainsItsOwnSectionTypedOrBoundFromTheRawOne()
+    {
+        var raw = new Dictionary<string, IReadOnlyDictionary<string, string>>
+        {
+            ["Mine"] = new Dictionary<string, string> { ["VALUE"] = "raw" },
+        };
+        ScreenDriverFactory.Configuration = new TSharpVisionConfiguration { RawSections = raw };
+        Section bound = ScreenDriverFactory.RegisterConfigSection<Section>();
+        Assert.Equal("raw", bound.Value);
+        Assert.Same(bound, ScreenDriverFactory.RegisterConfigSection<Section>());
+
+        Section first = new() { Value = "first" }, last = new() { Value = "last" };
+        ScreenDriverFactory.Configuration = new TSharpVisionConfiguration { RawSections = raw, DriverSections = [first, last] };
+        Assert.Same(last, ScreenDriverFactory.RegisterConfigSection<Section>());
+        Assert.Same(last, ScreenDriverFactory.GetConfigSection<Section>());
+    }
+
+    [Fact]
+    public void RawSectionNamesThatDifferOnlyInCaseAreOneSection()
+    {
+        var configuration = new TSharpVisionConfiguration
+        {
+            RawSections = new Dictionary<string, IReadOnlyDictionary<string, string>>
+            {
+                ["sdl"] = new Dictionary<string, string> { ["style"] = "a", ["backend"] = "b" },
+                ["SDL"] = new Dictionary<string, string> { ["Style"] = "c" },
+            },
+        };
+        Assert.Single(configuration.RawSections);
+        Assert.Equal(("c", "b"), (configuration.GetRawSection("Sdl")!["STYLE"], configuration.GetRawSection("Sdl")!["Backend"]));
+    }
+
+    [Fact]
+    public void NullSectionsAreRejected()
+    {
+        Assert.Throws<ArgumentNullException>(() => new TSharpVisionConfiguration { RawSections = null! });
+        Assert.Throws<ArgumentNullException>(() => new TSharpVisionConfiguration { DriverSections = null! });
+        Assert.Throws<ArgumentNullException>(() => new TSharpVisionConfiguration { DriverSections = [null!] });
     }
 }

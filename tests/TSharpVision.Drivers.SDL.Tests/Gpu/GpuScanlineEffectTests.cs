@@ -220,15 +220,16 @@ public sealed class GpuScanlineEffectTests
         Assert.True(renderer.CaptureFramePinned(pending));
         object request = Field<object>(renderer, "_captureRequest");
         object pinned = request.GetType().GetField("Pinned")!.GetValue(request)!;
-        MethodInfo composite = typeof(SDLGpuRenderer).GetMethod("CompositeCapturedFrame", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        FieldInfo frameEffect = typeof(SDLGpuRenderer).GetField("_frameEffect", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        MethodInfo composite = typeof(SDLGpuRenderer).GetMethod("CompositeFrame", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        PropertyInfo frameEffect = pinned.GetType().GetProperty("Effect")!;
 
-        // The render loop stores the effect it read for the presented frame; capture follows it.
-        frameEffect.SetValue(renderer, GpuDisplayEffect.Scanlines);
+        // The effect is pinned with the frame; the capture follows that, not the renderer's current one.
+        Assert.Equal(GpuDisplayEffect.Default, frameEffect.GetValue(pinned));
+        frameEffect.SetValue(pinned, GpuDisplayEffect.Scanlines);
         composite.Invoke(renderer, new[] { pinned });
         Assert.Equal(expected, Field<byte[]>(renderer, "_cpuPixels"));
 
-        frameEffect.SetValue(renderer, GpuDisplayEffect.Default);
+        frameEffect.SetValue(pinned, GpuDisplayEffect.Default);
         composite.Invoke(renderer, new[] { pinned });
         Assert.Equal(plain, Field<byte[]>(renderer, "_cpuPixels"));
         renderer.CancelDiagnosticCapture(pending);

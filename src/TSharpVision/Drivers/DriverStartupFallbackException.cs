@@ -1,24 +1,38 @@
 namespace TSharpVision.Drivers;
 
 /// <summary>
-/// A driver's <see cref="IDriver.Initialize"/> failed for a reason another registered driver does not share, after
-/// the failing driver released everything it had started. Under automatic selection the factory then initializes
-/// <see cref="FallbackDriver"/> once instead (<c>SDLGpuDriver</c> → <c>SDLDriver</c> when no GPU device or
-/// swapchain is available).
+/// Thrown by <see cref="IDriver.Initialize"/> when the driver cannot work on this machine but another driver can:
+/// a graphics driver without a graphics device, for example. The framework then starts the other driver instead, if
+/// the way the driver was chosen allows that. Any driver may throw it; <c>SDLGpuDriver</c> does, in favour of
+/// <c>SDLDriver</c>.
 /// </summary>
 /// <remarks>
-/// Thrown only by drivers inside the framework (it is internal); any other exception from
-/// <see cref="IDriver.Initialize"/> keeps propagating unchanged. It derives from
-/// <see cref="InvalidOperationException"/>, the type driver startup failures have always had.
+/// <para>The driver releases everything it started before it throws. Before it initializes the other driver, once, the
+/// framework disposes this one, if it is <see cref="IDisposable"/>.</para>
+/// <para>The other driver is the one from the <c>fallback</c> factory of
+/// <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/>, whatever
+/// <see cref="FallbackDriver"/> says. Under automatic driver selection it is the installed driver registered with the
+/// name <see cref="FallbackDriver"/>. There is none when the application gave no fallback factory, when no such driver
+/// is installed, when the user asked for the failing driver by its exact name, or when a driver decorator is active;
+/// then the startup fails with an <see cref="InvalidOperationException"/> that has this message and inner exception.</para>
+/// <para>Every other exception from <see cref="IDriver.Initialize"/> ends the startup as it is. Throw this one only
+/// for a cause that the other driver does not share, not for an error in the settings or in the program.</para>
 /// </remarks>
-internal sealed class DriverStartupFallbackException : InvalidOperationException
+public sealed class DriverStartupFallbackException : InvalidOperationException
 {
-    public DriverStartupFallbackException(string message, string fallbackDriver, Exception innerException)
+    /// <summary>Creates the exception.</summary>
+    /// <param name="message">What the driver could not do; the user sees it.</param>
+    /// <param name="fallbackDriver">
+    /// The registered name (<see cref="ScreenDriverAttribute.Driver"/>) of the driver to start instead, or null to leave
+    /// the choice to the application's fallback factory.
+    /// </param>
+    /// <param name="innerException">The cause, or null.</param>
+    public DriverStartupFallbackException(string message, string? fallbackDriver = null, Exception? innerException = null)
         : base(message, innerException)
     {
         FallbackDriver = fallbackDriver;
     }
 
-    /// <summary>The registered driver name (<see cref="ScreenDriverAttribute.Driver"/>) to try instead.</summary>
-    public string FallbackDriver { get; }
+    /// <summary>The registered name of the driver to start instead under automatic selection, or null.</summary>
+    public string? FallbackDriver { get; }
 }

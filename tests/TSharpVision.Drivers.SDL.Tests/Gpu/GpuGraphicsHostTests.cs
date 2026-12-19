@@ -255,10 +255,10 @@ public sealed class GpuGraphicsHostTests
         }
         Once();
         Once();
-        _ = GC.GetAllocatedBytesForCurrentThread(); // Warm the counter outside the measured interval.
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++) Once();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, AllocationMeter.Measure(() =>
+        {
+            for (int i = 0; i < 20; i++) Once();
+        }));
     }
 
     // ── Shape shader coverage (C# mirror of GraphicsShapeFrag.hlsl) vs the exact formula ─────

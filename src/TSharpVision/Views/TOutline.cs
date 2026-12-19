@@ -133,7 +133,7 @@ public abstract class TOutlineViewer : TScroller
 
     /// <summary>Returns the visible node at a zero-based display position, or null when no such row exists.</summary>
     public virtual TNode? GetNode(int i) =>
-        FirstThat((_, _, _, position, _, _) => position == i);
+        FirstReadOnly((_, _, _, position, _, _) => position == i);
 
     /// <inheritdoc />
     public override TPalette GetPalette() => _palette;
@@ -149,7 +149,7 @@ public abstract class TOutlineViewer : TScroller
     {
         int count = 0;
         int maxWidth = 0;
-        FirstThat((viewer, node, level, _, lines, flags) =>
+        FirstReadOnly((viewer, node, level, _, lines, flags) =>
         {
             count++;
             maxWidth = Math.Max(maxWidth, CellText.Measure(GetText(node)) + CellText.Measure(GetGraph(level, lines, flags)));
@@ -166,9 +166,10 @@ public abstract class TOutlineViewer : TScroller
             return;
         Adjust(node, true);
         int count = GetNumChildren(node);
+        TNode? child = null;
         for (int i = 0; i < count; i++)
         {
-            TNode? child = GetChild(node, i);
+            child = NextChild(node, i, child);
             if (child != null)
                 ExpandAll(child);
         }
@@ -180,6 +181,18 @@ public abstract class TOutlineViewer : TScroller
         ArgumentNullException.ThrowIfNull(test);
         return Iterate(test, true);
     }
+
+    /// <summary><see cref="FirstThat"/> for a test of the framework, which does not change the nodes it is shown.</summary>
+    internal TNode? FirstReadOnly(Func<TOutlineViewer, TNode, int, int, long, ushort, bool> test) =>
+        Iterate(test, true, readOnly: true);
+
+    /// <summary>
+    /// The child at an index when the one before it is known. The nodes of a <see cref="TOutline"/> are linked, so its
+    /// <see cref="GetChild"/> counts from the first one each time; a subclass may answer differently and is asked.
+    /// Only for a loop during which no node is linked or unlinked.
+    /// </summary>
+    internal TNode? NextChild(TNode parent, int i, TNode? previous) =>
+        previous != null && GetType() == typeof(TOutline) ? previous.next : GetChild(parent, i);
 
     /// <summary>Invokes an action predicate for every visible node in preorder and always completes the traversal.</summary>
     public TNode? ForEach(Func<TOutlineViewer, TNode, int, int, long, ushort, bool> action)
@@ -231,6 +244,7 @@ public abstract class TOutlineViewer : TScroller
             int count = 0;
             byte dragged = 0;
             TPoint mouse;
+            TProgram? program = FindProgram();
             do
             {
                 if (dragged < 2) dragged++;
@@ -253,7 +267,7 @@ public abstract class TOutlineViewer : TScroller
             mouse = MakeLocal(@event.mouse.where);
             if ((@event.mouse.eventFlags & Events.meDoubleClick) != 0)
                 Selected(foc);
-            else if (dragged < 2)
+            else if (dragged < 2 && !ProgramEnds && !HasLeft(program)) // else the button was not released
             {
                 GetTraversalData(foc, out TNode? node, out int level, out long lines, out ushort flags);
                 if (node != null && mouse.x < CellText.Measure(GetGraph(level, lines, flags)))
@@ -310,11 +324,15 @@ public abstract class TOutlineViewer : TScroller
     /// <summary>Releases links owned by a node graph; managed nodes require no explicit memory release.</summary>
     protected static void DisposeNode(TNode? node)
     {
-        if (node == null) return;
-        DisposeNode(node.childList);
-        DisposeNode(node.next);
-        node.childList = null;
-        node.next = null;
+        // Along the siblings without recursion: a long list of them would exhaust the stack.
+        while (node != null)
+        {
+            DisposeNode(node.childList);
+            TNode? next = node.next;
+            node.childList = null;
+            node.next = null;
+            node = next;
+        }
     }
 
     /// <summary>Creates an instance for restoration from a stream without running normal initialization.</summary>
@@ -378,14 +396,14 @@ public abstract class TOutlineViewer : TScroller
         };
     }
 
-    private TNode? Iterate(Func<TOutlineViewer, TNode, int, int, long, ushort, bool> action, bool checkResult)
+    private TNode? Iterate(Func<TOutlineViewer, TNode, int, int, long, ushort, bool> action, bool checkResult, bool readOnly = false)
     {
         int position = -1;
-        return TraverseTree(action, checkResult, GetRoot(), 0, 0, true, ref position);
+        return TraverseTree(action, checkResult, readOnly, GetRoot(), 0, 0, true, ref position);
     }
 
     private TNode? TraverseTree(Func<TOutlineViewer, TNode, int, int, long, ushort, bool> action,
-        bool checkResult, TNode? current, int level, long lines, bool lastChild, ref int position)
+        bool checkResult, bool readOnly, TNode? current, int level, long lines, bool lastChild, ref int position)
     {
         if (current == null) return null;
         bool children = HasChildren(current);
@@ -401,9 +419,12 @@ public abstract class TOutlineViewer : TScroller
         {
             int childCount = GetNumChildren(current);
             if (!lastChild) lines |= 1L << level;
+            TNode? child = null;
             for (int i = 0; i < childCount; i++)
             {
-                TNode? found = TraverseTree(action, checkResult, GetChild(current, i), level + 1,
+                // An action of the application may unlink the node it is shown.
+                child = readOnly ? NextChild(current, i, child) : GetChild(current, i);
+                TNode? found = TraverseTree(action, checkResult, readOnly, child, level + 1,
                     lines, i == childCount - 1, ref position);
                 if (found != null) return found;
             }
@@ -421,7 +442,7 @@ public abstract class TOutlineViewer : TScroller
         int foundLevel = 0;
         long foundLines = 0;
         ushort foundFlags = 0;
-        foundNode = FirstThat((_, current, currentLevel, currentPosition, currentLines, currentFlags) =>
+        foundNode = FirstReadOnly((_, current, currentLevel, currentPosition, currentLines, currentFlags) =>
         {
             if (currentPosition != position) return false;
             foundLevel = currentLevel;

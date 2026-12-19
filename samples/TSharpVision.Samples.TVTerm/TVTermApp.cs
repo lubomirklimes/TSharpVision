@@ -510,7 +510,7 @@ public sealed class TVTermApp : TApplication
         if (hf == null)
         {
             MsgBox.MessageBox(DeskTop!,
-                "Could not open Assets/Help/DEMOHELP.HLP.",
+                "Could not open Assets/Help/TVTERM.HLP.",
                 MsgBox.mfError | MsgBox.mfOKButton);
             return;
         }

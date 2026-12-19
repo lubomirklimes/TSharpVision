@@ -72,6 +72,40 @@ public sealed class TTerminalViewTests : IDisposable
         _terminal.HandleEvent(ref ev);
     }
 
+    [Fact]
+    public void BoundKeysCopyAndPasteAndMetaTypesNothing()
+    {
+        var app = new TProgram();
+        try
+        {
+            app.KeyBindings.Bind('C', Keys.kbMetaShift, Views.cmCopy);
+            app.KeyBindings.Bind('V', Keys.kbMetaShift, Views.cmPaste);
+            _host.Remove(_terminal);
+            app.Insert(_terminal);
+            Start();
+            _clipboard.SetText("pasted");
+
+            Key('v', "v", Keys.kbMetaShift);
+            Key('c', "c", Keys.kbMetaShift);   // nothing selected: neither copied nor typed
+            Key('n', "n", Keys.kbMetaShift);   // not bound: a key of the host
+            Key(Keys.kbAltN, "", Keys.kbMetaShift | Keys.kbAltShift);
+            Assert.Equal(new[] { "pasted" }, _session.SentInputs);
+            Assert.Equal("pasted", _clipboard.GetText());
+
+            // Terminal control input is what it was.
+            Key('2', "2", Keys.kbCtrlShift);
+            Key(']', "]", Keys.kbCtrlShift);
+            Key('\\', "\\", Keys.kbCtrlShift);
+            Assert.Equal(new[] { "pasted", "\0", "\x1d", "\x1c" }, _session.SentInputs);
+        }
+        finally
+        {
+            app.Remove(_terminal);
+            _host.Insert(_terminal);
+            app.ShutDown();
+        }
+    }
+
     // A dedicated thread: never the one that claimed the event loop, which a pool thread after an await could be.
     private static void OnAnotherThread(Action work)
     {

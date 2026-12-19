@@ -18,6 +18,7 @@ public sealed class MultiProgramIsolationTests
     {
         var win = new GWindow(new TRect(x, 1, x + 24, 9), "g", Views.wnNoNumber);
         win.Insert(new GLine(0, 0, GraphConstants.GraphXMax, GraphConstants.GraphYMax, 0xFFFFFFFF));
+        win.Insert(new MovingBox()); // animated, so that the view has a timer to pause
         app.DeskTop!.Insert(win);
         return win;
     }
@@ -65,6 +66,7 @@ public sealed class MultiProgramIsolationTests
             TDisplay.driver = driverA;
             Pass(appA);
             Assert.True(driverA.PresentedHasLayer(viewA));
+            Assert.True(viewA.IsAnimating, "A's animation must go on when A presents again");
             Assert.False(driverA.HasLayer(viewB), "program B's view submitted to program A's driver");
         }
         finally

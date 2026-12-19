@@ -47,7 +47,8 @@ public static class KeypadKeys
     /// </summary>
     /// <remarks>
     /// Modifiers, lock state and text are left as reported. A release carries no text, so the release of a key that
-    /// typed text keeps the keypad identity as its key code; <see cref="KeyDownEvent.keypadKey"/> pairs it with the
+    /// typed text keeps the keypad identity as its key code where the driver reports NumLock (macOS does not, and the release
+    /// is then that of the cursor key); <see cref="KeyDownEvent.keypadKey"/> pairs it with the
     /// press. If normalization replaces the key code with a non-keypad identity, subsequent calls leave it alone.
     /// Keys that retain their keypad identity may be processed again with the same result.
     /// </remarks>

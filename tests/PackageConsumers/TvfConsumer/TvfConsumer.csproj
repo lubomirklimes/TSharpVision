@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A console program that creates, saves, reads and changes a TVF font, as a NuGet consumer builds it:
+    TSharpVision.Graphics is its only package reference, and no driver comes with it.
+    scripts/portable-consumer-smoke.ps1 publishes it as Native AOT; GraphicsPackageConsumerTests builds and runs it.
+    Not part of TSharpVision.slnx.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TSharpVisionTestFramework Condition="'$(TSharpVisionTestFramework)' == ''">net10.0</TSharpVisionTestFramework>
+    <TargetFramework>$(TSharpVisionTestFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <TSharpVisionVersion Condition="'$(TSharpVisionVersion)' == ''">2.0.0-preview.1</TSharpVisionVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TSharpVision.Graphics" Version="[$(TSharpVisionVersion)]" />
+  </ItemGroup>
+
+</Project>

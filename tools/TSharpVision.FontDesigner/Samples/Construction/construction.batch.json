@@ -1,0 +1,33 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "report": "out/construction-report.json",
+  "steps": [
+    { "op": "open", "name": "font", "input": "construction-base.tvf" },
+    { "op": "open", "name": "ref", "input": "construction-reference.tvf" },
+    { "op": "recipes", "font": "font", "recipes": "construction.recipes.json", "references": ["ref"] },
+    { "op": "transform", "font": "font", "glyphs": "U+00F8", "steps": ["align:center,keep"] },
+    { "op": "transform", "font": "font", "glyphs": "chars:.", "steps": ["dilate:h"] },
+    { "op": "generate", "font": "font", "kind": "box" },
+    { "op": "generate", "font": "font", "kind": "blocks" },
+    { "op": "generate", "font": "font", "kind": "shades", "phase": "1,0" },
+    { "op": "generate", "font": "font", "kind": "symbols", "margin": 1 },
+    { "op": "generate", "font": "font", "kind": "accents", "chars": "czech-slovak", "room": "elide", "acceptUnsafe": true,
+      "onFailure": "report" },
+    { "op": "complete", "font": "font", "repertoire": "construction-required.txt", "references": ["ref"],
+      "aliases": { "U+00A0": "U+0020" }, "onFailure": "report" },
+    { "op": "similar", "font": "font", "glyph": "U+00F8", "top": 3 },
+    { "op": "validate", "font": "font", "require": "construction-required.txt", "onFailure": "report" },
+    { "op": "edit", "font": "font", "family": "Synthetic Construction Result",
+      "description": "Made by the Font Designer construction sample from a synthetic base font.",
+      "attribution": "TSharpVision project, MIT license." },
+    { "op": "save", "font": "font", "output": "out/constructed.tvf", "provenance": "out/constructed.provenance.json" },
+    { "op": "export", "font": "font", "format": "ttf", "output": "out/constructed.ttf", "family": "Synthetic Construction Pixel" },
+    { "op": "export", "font": "font", "format": "atlas", "output": "out/constructed.png", "metadata": "out/constructed.png.json",
+      "columns": 16 },
+    { "op": "export", "font": "font", "format": "specimen", "output": "out/constructed-specimen.png", "order": "unicode",
+      "scale": 1 },
+    { "op": "export", "font": "font", "format": "specimen", "output": "out/constructed-specimen-x4.png", "order": "unicode",
+      "scale": 4 }
+  ]
+}

@@ -162,6 +162,88 @@ public sealed class FileDialogSessionDirectoryTests
         PathAssertions.Equal(Path.Combine(remembered.Path, "new.txt"), resolved);
     }
 
+    // The dialog listed that directory, but gave the names in it as files of the working directory.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void AWildcardWithADirectoryGivesTheFilesOfThatDirectory(bool relative, bool noLoad)
+    {
+        using var cwd = new TempDirectory();
+        string sub = Directory.CreateDirectory(Path.Combine(cwd.Path, "sub")).FullName;
+        File.WriteAllText(Path.Combine(sub, "c.txt"), "");
+        using var scope = new DemoTestScope();
+        Directory.SetCurrentDirectory(cwd.Path);
+        string given = relative ? Path.Combine("sub", "*.txt") : Path.Combine(sub, "*.txt");
+        var dialog = new TFileDialog(given, "Open", "~N~ame", noLoad ? (ushort)(Open | FileDialogOptions.fdNoLoadDir) : Open, 0);
+        try
+        {
+            PathAssertions.Equal(WithSeparator(sub), dialog.Directory);
+            Assert.Equal("*.txt", dialog.WildCard);
+            dialog.ReadDirectory();   // once more: the same directory
+            PathAssertions.Equal(WithSeparator(sub), dialog.Directory);
+            Assert.Contains("c.txt", Enumerable.Range(0, dialog.fileList!.range).Select(i => dialog.fileList.GetText(i, 260) ?? ""));
+            dialog.GetFileName(out string pattern);
+            PathAssertions.Equal(Path.Combine(sub, "*.txt"), pattern);
+            dialog.SetData("c.txt");
+            dialog.GetFileName(out string chosen);
+            PathAssertions.Equal(Path.Combine(sub, "c.txt"), chosen);
+        }
+        finally { dialog.ShutDown(); }
+    }
+
+    [Fact]
+    public void ARelativeStartStaysThereAndIsStreamedAsItWasGiven()
+    {
+        using var one = new TempDirectory(); using var two = new TempDirectory();
+        foreach (var (place, file) in new[] { (one, "1.txt"), (two, "2.txt") })
+        {
+            Directory.CreateDirectory(Path.Combine(place.Path, "sub"));
+            File.WriteAllText(Path.Combine(place.Path, "sub", file), "");
+        }
+        using var scope = new DemoTestScope();
+        string given = Path.Combine("sub", "*.txt");
+        Directory.SetCurrentDirectory(one.Path);
+        var dialog = new TFileDialog(given, "Open", "~N~ame", Open, 0);
+        TFileDialog? read = null;
+        try
+        {
+            string shown = dialog.fileName!.Data;
+            Directory.SetCurrentDirectory(two.Path);
+            dialog.ReadDirectory();
+            Assert.Contains("1.txt", Listed(dialog));
+
+            using var stream = new MemoryStream();
+            new Opstream(stream).WritePointer(dialog).Flush();
+            stream.Position = 0;
+            read = Assert.IsType<TFileDialog>(new Ipstream(stream).ReadPointer());
+            Assert.Equal(shown, dialog.fileName.Data);
+            Assert.Contains("2.txt", Listed(read));
+            read.GetFileName(out string pattern);
+            PathAssertions.Equal(Path.Combine(two.Path, given), pattern);
+        }
+        finally { dialog.ShutDown(); read?.ShutDown(); }
+
+        static List<string> Listed(TFileDialog d) => [.. Enumerable.Range(0, d.fileList!.range).Select(i => d.fileList.GetText(i, 260) ?? "")];
+    }
+
+    [Fact]
+    public void AWildcardWhoseDirectoryIsMissingIsLeftAsGiven()
+    {
+        using var cwd = new TempDirectory();
+        using var scope = new DemoTestScope();
+        Directory.SetCurrentDirectory(cwd.Path);
+        string given = Path.Combine(cwd.Path, "missing", "*.txt");
+        var dialog = new TFileDialog(given, "Open", "~N~ame", Open, 0);
+        try
+        {
+            Assert.Equal(given, dialog.WildCard);
+            PathAssertions.Equal(WithSeparator(cwd.Path), dialog.Directory);
+            Assert.NotEmpty(dialog.LastError);
+        }
+        finally { dialog.ShutDown(); }
+    }
+
     [Fact]
     public void DeletedRememberedDirectoryFallsBackToTheOriginalStartSilently()
     {

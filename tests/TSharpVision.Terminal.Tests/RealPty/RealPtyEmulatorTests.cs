@@ -64,8 +64,9 @@ public sealed class RealPtyEmulatorTests : IDisposable
         await h.WaitForTextAsync("30 100");
 
         // Ctrl+C interrupts the foreground program; the shell survives.
-        await h.TypeAsync("sleep 30\r");
-        await Task.Delay(300);
+        // The word is only whole in the output, so it comes from the program and not from the echo of what is typed.
+        await h.TypeAsync("bash -c 'echo run\"\"ning; exec sleep 30'\r");
+        await h.WaitForTextAsync("running");
         await h.KeyAsync(Keys.kbCtrlC, Keys.kbLeftCtrl);
         await h.TypeAsync("echo status=$?\r");
         await h.WaitForTextAsync("status=130");

@@ -1,0 +1,20 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "report": "out/report.json",
+  "steps": [
+    { "op": "import", "name": "base", "input": "base.bin", "profile": "rows", "shape": "8x8x40", "baseline": 7 },
+    { "op": "map", "font": "base", "profile": "base-layout.tvmap.json", "source": "map:raw", "aliases": true,
+      "confidence": "declared" },
+    { "op": "edit", "font": "base", "family": "Synthetic Production",
+      "description": "A synthetic font made by the Font Designer batch sample.\nBase layout plus accented capitals.",
+      "attribution": "TSharpVision project, MIT license." },
+    { "op": "save", "font": "base", "output": "out/base.tvf" },
+    { "op": "open", "name": "accents", "input": "accents.tvf" },
+    { "op": "merge", "into": "base", "from": ["accents"], "name": "merged", "conflicts": "keep" },
+    { "op": "validate", "font": "merged", "require": "required.txt" },
+    { "op": "coverage", "font": "merged", "repertoire": "required.txt" },
+    { "op": "compare", "first": "base", "second": "merged" },
+    { "op": "save", "font": "merged", "output": "out/merged.tvf", "provenance": "out/merged.provenance.json" }
+  ]
+}

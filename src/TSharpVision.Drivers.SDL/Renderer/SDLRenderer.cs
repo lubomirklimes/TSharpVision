@@ -75,6 +75,19 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
     private int         _logicalCellHeight;
     private SdlCellMetrics _metrics;
 
+    // A bitmap (.tvf) base font: its cell masks at the current cell (null for a TrueType base) and its settings. The
+    // TrueType face (_font) is then the outline fallback, opened at a size that fits the bitmap cell, and may be absent.
+    private SdlBaseFont _baseFont = SdlBaseFont.TrueType;
+    private SdlTvfCellMasks? _baseCells;
+    private Gpu.Styled.StyledGraphicGlyphs _baseGraphics;
+    private int _outlineCellWidth, _outlineCellHeight;
+
+    /// <summary>The resolved base font (TrueType, or a bitmap font and its grid).</summary>
+    internal SdlBaseFont BaseFont => _baseFont;
+
+    /// <summary>The bitmap base font's cell masks, or null for a TrueType base. Tests.</summary>
+    internal SdlTvfCellMasks? BaseCellsForTesting => _baseCells;
+
     /// <summary>Logical (1×) and drawable cell size.</summary>
     internal SdlCellMetrics Metrics => _metrics;
 
@@ -152,7 +165,20 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
     /// <paramref name="pixelDensity"/> pixels per window coordinate (1 on a standard display).
     /// </summary>
     public SDLRenderer(IntPtr renderer, string? fontName, int? fontSize, FontFitMode fontFit, float pixelDensity)
+        : this(renderer, new SdlBaseFontOptions(fontName, fontSize), fontFit, pixelDensity) { }
+
+    /// <summary>
+    /// The driver's constructor: the base font settings (<c>[graphics] fontName/fontSize</c>, <c>[sdl] fontScale</c>,
+    /// <c>[sdl] graphicGlyphs</c> and their environment overrides). A <c>.tvf</c> base font owns the cell; a TrueType
+    /// face beside it draws what it does not map. <paramref name="outlineFontPath"/> is a test seam (null: probe; an
+    /// empty string: no outline face).
+    /// </summary>
+    internal SDLRenderer(IntPtr renderer, SdlBaseFontOptions baseFont, FontFitMode fontFit, float pixelDensity,
+        string? outlineFontPath = null)
     {
+        int? fontSize = baseFont.FontSize;
+        string? fontName = baseFont.FontName;
+        _baseGraphics = baseFont.Graphics;
         _renderer = renderer;
         _fontFit  = fontFit;
         _clusterLookup = _clusterTextures.GetAlternateLookup<ReadOnlySpan<char>>();
@@ -163,27 +189,42 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
 
         try
         {
+            _baseFont = SdlBaseFont.Resolve(baseFont, DefaultFontPtSize);
+            if (_baseFont.Problem != null)
+                Console.Error.WriteLine($"[SDLRenderer] Base font: {_baseFont.Problem}; falling back to the default monospace font.");
+            else if (!_baseFont.IsBitmap && baseFont.Scale != null)
+                Console.Error.WriteLine("[SDLRenderer] fontScale applies to a bitmap (.tvf) base font only; ignored for a TrueType font.");
+
             string? fontPath = null;
-            if (!string.IsNullOrWhiteSpace(fontName))
+            if (!_baseFont.IsBitmap && _baseFont.Problem == null && !string.IsNullOrWhiteSpace(fontName))
             {
                 fontPath = SdlFontLocator.ProbeFontPathByName(fontName);
                 if (fontPath == null)
                     Console.Error.WriteLine($"[SDLRenderer] Warning: font '{fontName}' not found; falling back to default.");
             }
 
-            fontPath ??= SdlFontLocator.ProbeFontPath();
-            if (fontPath == null)
-                throw new Exception("[SDLRenderer] No suitable monospace font found on this system.");
+            fontPath ??= outlineFontPath is { } forced ? (forced.Length > 0 ? forced : null) : SdlFontLocator.ProbeFontPath();
+            if (fontPath == null && !_baseFont.IsBitmap)
+                throw new InvalidOperationException(SdlFontLocator.NoMonospaceFontMessage);
 
             _fontPtSize = fontSize ?? DefaultFontPtSize;
-            _fontPath   = fontPath;
+            _fontPath   = fontPath ?? string.Empty;
 
-            // The logical cell comes from the font at its configured size (1×), measured once.
-            IntPtr logicalFont = SDL3.TTF.OpenFont(fontPath, _fontPtSize);
-            if (logicalFont == IntPtr.Zero)
-                throw new Exception($"[SDLRenderer] Failed to load font '{fontPath}': " + SDL3.SDL.GetError());
-            SdlFontMetrics.ComputeMetrics(logicalFont, out _logicalCellWidth, out _logicalCellHeight);
-            SDL3.TTF.CloseFont(logicalFont);
+            if (fontPath == null)
+                Console.Error.WriteLine(
+                    "[SDLRenderer] No monospace TrueType font found: characters the bitmap base font does not map are not drawn.");
+            else
+            {
+                // The logical cell comes from the font at its configured size (1×), measured once.
+                IntPtr logicalFont = SDL3.TTF.OpenFont(fontPath, _fontPtSize);
+                if (logicalFont == IntPtr.Zero)
+                    throw new Exception($"[SDLRenderer] Failed to load font '{fontPath}': " + SDL3.SDL.GetError());
+                SdlFontMetrics.ComputeMetrics(logicalFont, out _outlineCellWidth, out _outlineCellHeight);
+                SDL3.TTF.CloseFont(logicalFont);
+            }
+            (_logicalCellWidth, _logicalCellHeight) = _baseFont.Grid is { } grid
+                ? (grid.LogicalWidth, grid.LogicalHeight)
+                : (_outlineCellWidth, _outlineCellHeight);
 
             LoadFont(pixelDensity);
         }
@@ -200,33 +241,45 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
     /// </summary>
     private void LoadFont(float density)
     {
-        _metrics         = SdlCellMetrics.ForDensity(_logicalCellWidth, _logicalCellHeight, density);
+        SdlBitmapGrid? grid = _baseFont.Grid;
+        _metrics         = grid is { } g ? g.Metrics(density) : SdlCellMetrics.ForDensity(_logicalCellWidth, _logicalCellHeight, density);
         _cellWidth       = _metrics.PixelWidth;
         _cellHeight      = _metrics.PixelHeight;
         _underlineHeight = _metrics.UnderlineHeight;
 
-        float rasterPt = _metrics.RasterPointSize(_fontPtSize);
-        _font = SDL3.TTF.OpenFont(_fontPath, rasterPt);
-        if (_font == IntPtr.Zero)
-            throw new Exception($"[SDLRenderer] Failed to load font '{_fontPath}': " + SDL3.SDL.GetError());
+        // A TrueType base keeps the legacy size (pointSize x density); beside a bitmap font the face fits its cell.
+        float rasterPt = grid == null
+            ? _metrics.RasterPointSize(_fontPtSize)
+            : SdlBaseFont.FittedPointSize(_fontPtSize, _outlineCellWidth, _outlineCellHeight, _cellWidth, _cellHeight);
+        if (_fontPath.Length > 0)
+        {
+            _font = SDL3.TTF.OpenFont(_fontPath, rasterPt);
+            if (_font == IntPtr.Zero)
+                throw new Exception($"[SDLRenderer] Failed to load font '{_fontPath}': " + SDL3.SDL.GetError());
 
-        _ascent     = SDL3.TTF.GetFontAscent(_font);
-        _descent    = SDL3.TTF.GetFontDescent(_font);
-        _fontHeight = SDL3.TTF.GetFontHeight(_font);
-        _lineSkip   = SDL3.TTF.GetFontLineSkip(_font);
+            _ascent     = SDL3.TTF.GetFontAscent(_font);
+            _descent    = SDL3.TTF.GetFontDescent(_font);
+            _fontHeight = SDL3.TTF.GetFontHeight(_font);
+            _lineSkip   = SDL3.TTF.GetFontLineSkip(_font);
 
-        TryAddSymbolFallback(rasterPt);
+            TryAddSymbolFallback(rasterPt);
 
-        _cellGlyphs = new SdlCellGlyphRasterizer(
-            _font, _fontPath, rasterPt, _symbolFontPath, _cellWidth, _cellHeight, _fontFit);
+            _cellGlyphs = new SdlCellGlyphRasterizer(
+                _font, _fontPath, rasterPt, _symbolFontPath, _cellWidth, _cellHeight, _fontFit);
+        }
 
         _generatedGlyphs = new CellGlyphBitmapCache(
             new Cp437GlyphGenerator(_cellWidth, _cellHeight,
                 Cp437GlyphGeneratorOptions.Default with { ShadingDotSize = _metrics.ShadingDotSize }));
 
-        _clusters = new SdlClusterRasterizer(
-            _fontPath, _cellGlyphs.UniformPointSize, _cellWidth, _cellHeight, _cellGlyphs.TextBaseline,
-            SdlFallbackFontChain.Resolve());
+        if (_cellGlyphs != null)
+            _clusters = new SdlClusterRasterizer(
+                _fontPath, _cellGlyphs.UniformPointSize, _cellWidth, _cellHeight, _cellGlyphs.TextBaseline,
+                SdlFallbackFontChain.Resolve());
+
+        if (grid is { } bitmapGrid)
+            _baseCells = new SdlTvfCellMasks(_baseFont.Bitmap!, _cellWidth, _cellHeight, bitmapGrid.PixelBaseline(_metrics.Density),
+                _baseGraphics, new SdlPixelPolicy(Gpu.Styled.StyledPixelScaling.Independent));
 
         if (SdlRendererPerformanceDiagnostics.Enabled)
             LogStartupDiagnostics(rasterPt);
@@ -235,6 +288,7 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
     /// <summary>Closes the fonts and rasteriser opened by <see cref="LoadFont"/>; SDL_ttf stays initialised.</summary>
     private void UnloadFont()
     {
+        _baseCells = null;
         _clusters?.Dispose();
         _clusters = null;
         _cellGlyphs?.Dispose();
@@ -288,6 +342,11 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
             $"ascent={_ascent} descent={_descent} fontH={_fontHeight} lineSkip={_lineSkip} " +
             $"textBaseline={_cellGlyphs?.TextBaseline} " +
             $"fontFit={_cellGlyphs?.FontFit} textSize={_cellGlyphs?.UniformPointSize}pt");
+        if (_baseCells != null)
+            Console.Error.WriteLine(
+                $"[SDLRenderer] baseFont='{_baseFont.BitmapPath}' format=tvf {_baseFont.Grid!.Value.Describe(_metrics.Density)} " +
+                $"from={_baseFont.ScaleNote} graphics={_baseGraphics} {_baseCells.PixelFit.Describe()} " +
+                $"outline='{(_fontPath.Length > 0 ? _fontPath : "none")}'");
         if (_clusters != null)
             Console.Error.WriteLine(
                 $"[SDLRenderer] clusterFonts={string.Join(" > ", _clusters.Fonts.Select(f => $"{f.Role}:{Path.GetFileName(f.Path)}"))} " +
@@ -437,7 +496,10 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
                 _diagnostics.RecordNormalCacheMiss();
         }
 
-        IntPtr texture = cls switch
+        // A bitmap base font first (its mapped glyphs and, by its policy, its graphics); then the TrueType rules.
+        IntPtr texture = _baseCells != null && _baseCells.TryGetMask(ch, out byte[]? bitmap)
+            ? AlphaBitmapToTexture(new AlphaBitmap(_cellWidth, _cellHeight, bitmap!), fgArgb)
+            : cls switch
         {
             SdlGlyphRenderClass.Generated => CreateGeneratedTexture(ch, fgArgb, phase),
             SdlGlyphRenderClass.FontCell or SdlGlyphRenderClass.Natural => CreateFontTexture(ch, fgArgb),
@@ -591,7 +653,7 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
             while (span < width && x + span < maxX && screenBuffer.GetChar(x + (uint)span, y).Kind == TScreenCellKind.Trail)
                 span++;
 
-            var (fgArgb, bgArgb) = SdlPalette.DecodeAttr((byte)(cell.Attr & 0xFF));
+            var (fgArgb, bgArgb) = TScreenCellColors.Resolve(cell, SdlPalette.Vga16);
             if (_cursorType >= 100 && (int)x == _cursorX && (int)y == _cursorY) fgArgb = bgArgb;
 
             var dst = new SDL3.SDL.FRect { X = (int)(x * _cellWidth), Y = (int)(y * _cellHeight), W = span * _cellWidth, H = _cellHeight };
@@ -697,8 +759,8 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
             for (uint x = regionX; x < maxX; x++)
             {
                 TScreenChar cell     = screenBuffer.GetChar(x, y);
-                byte        attrByte = (byte)(cell.Attr & 0xFF);
-                var (fgArgb, bgArgb) = SdlPalette.DecodeAttr(attrByte);
+                // Palette channels from the VGA table, explicit RGB channels exactly.
+                var (fgArgb, bgArgb) = TScreenCellColors.Resolve(cell, SdlPalette.Vga16);
 
                 bool isCursorCell =
                     _cursorType != 0 && (int)x == _cursorX && (int)y == _cursorY;
@@ -720,7 +782,7 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
                 // Underline cursor: restore original colours and draw a 2-logical-px bar.
                 if (isCursorCell && _cursorType < 100)
                 {
-                    var (origFg, origBg) = SdlPalette.DecodeAttr(attrByte);
+                    var (origFg, origBg) = TScreenCellColors.Resolve(cell, SdlPalette.Vga16);
                     DrawCellBackground(cellRect, origBg);
 
                     var underline = new SDL3.SDL.FRect

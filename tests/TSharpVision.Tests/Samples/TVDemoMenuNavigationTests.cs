@@ -38,9 +38,9 @@ public sealed class TVDemoMenuNavigationTests
         Assert.Equal($"{TSharpVisionGlyphs.SystemMenu} > Live chart", leaves.Single(x => x.Item.Command == ShowcaseCmd.LiveChart).Path);
         Assert.Equal("Help > Search...", leaves.Single(x => x.Item.Command == Views.cmHelpSearch).Path);
         Assert.Equal("Options > Framework palette > (●) Color", leaves.Single(x => x.Item.Command == ShowcaseCmd.PaletteColor).Path);
-        foreach (ushort code in Enumerable.Range(500, 7).Select(i => (ushort)i))
+        foreach (ushort code in Enumerable.Range(ShowcaseCmd.FileOpenDialog, 7).Select(i => (ushort)i))
             Assert.Single(leaves, x => x.Item.Command == code);
-        Assert.Equal("Demo > Dialogs > Open file dialog...", leaves.Single(x => x.Item.Command == 500).Path);
+        Assert.Equal("Demo > Dialogs > Open file dialog...", leaves.Single(x => x.Item.Command == ShowcaseCmd.FileOpenDialog).Path);
         Assert.Equal("Demo > Controls > Group boxes...", leaves.Single(x => x.Item.Command == ShowcaseCmd.GroupBox).Path);
         Assert.Equal("Demo > Views and tools > Code editor...", leaves.Single(x => x.Item.Command == ShowcaseCmd.CodeEditor).Path);
         Assert.Equal("File > Open file viewer...", leaves.Single(x => x.Item.Command == TVDemoCmd.cmFileViewer).Path);
@@ -319,5 +319,19 @@ public sealed class TVDemoMenuNavigationTests
         Assert.DoesNotContain("Sokoban", text);
         Assert.DoesNotContain("Accessories contains", text);
         Assert.DoesNotContain("Games contains", text);
+    }
+
+    // TV20-R3d: seven menu entries shared their numbers with editor commands (500 and up), so an active code editor moved
+    // its caret in place of opening the dialog.
+    [Fact]
+    public void No_command_of_the_demo_is_one_of_the_editor()
+    {
+        static IEnumerable<(string Name, ushort Value)> Constants(Type type) => type
+            .GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(ushort)).Select(f => (f.Name, (ushort)f.GetRawConstantValue()!));
+        HashSet<ushort> editor = [.. Constants(typeof(Views)).Where(c => c.Value is >= Views.cmCharLeft and < 600).Select(c => c.Value)];
+        Assert.True(editor.Count > 20);
+        Assert.DoesNotContain(Constants(typeof(ShowcaseCmd)), c => editor.Contains(c.Value));
+        Assert.Equal(Constants(typeof(ShowcaseCmd)).Count(), Constants(typeof(ShowcaseCmd)).Select(c => c.Value).Distinct().Count());
     }
 }

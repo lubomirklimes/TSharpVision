@@ -1,4 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using TSharpVision.Constants;
+
+#pragma warning disable TSVHELP001 // the viewer implements the experimental page colors
 
 namespace TSharpVision;
 
@@ -33,6 +36,7 @@ public class THelpViewer : TScroller
     private readonly System.Collections.Generic.Stack<(THelpFile File, int Context, int Selected, int Top)> _backStack = new();
     private readonly char[] _lineBuf = new char[256];
     private HelpIndexNavigation? _index;
+    private THelpColors? _colors;
 
     // Set when the viewer shows a help collection: topics may come from any of its files, and files removed from it
     // are no longer read. Without it the viewer searches hFile alone through a private collection.
@@ -85,6 +89,24 @@ public class THelpViewer : TScroller
         SetLimit(limit.x, topic.NumLines());
     }
 
+    /// <summary>
+    /// Exact colors of this viewer's page, or null for the palette's (and a styled theme's). Setting it repaints.
+    /// </summary>
+    /// <remarks>Experimental: it can change until it is declared stable.</remarks>
+    [Experimental(THelpColors.DiagnosticId)]
+    public THelpColors? Colors
+    {
+        get => _colors;
+        set
+        {
+            _colors = value;
+            DrawView();
+        }
+    }
+
+    // For the semantic adapter: such a page is its cells, and a theme does not repaint them.
+    internal bool HasOwnColors => _colors != null;
+
     /// <inheritdoc />
     public override TPalette GetPalette() => _palette;
 
@@ -94,6 +116,7 @@ public class THelpViewer : TScroller
         Span<TScreenChar> row = stackalloc TScreenChar[size.x > 0 ? size.x : 1];
         var b = new TDrawBuffer(row);
         char[] lineBuf = _lineBuf;
+        THelpColors? colors = _colors;
 
         ushort normal = GetColor(1);
         ushort keyword = GetColor(2);
@@ -125,6 +148,7 @@ public class THelpViewer : TScroller
             int start = CellText.SkipColumns(line, delta.x, out int pad);
             if (start < len && pad < size.x)
                 b.moveBuf(pad, line.Slice(start), normal, size.x - pad);
+            if (colors != null) b.putRgbColors(0, colors.Text, colors.Background, size.x);
 
             while (i + delta.y == keyPoint.y)
             {
@@ -133,6 +157,14 @@ public class THelpViewer : TScroller
                 ushort c = (keyCount == selected) ? selKeyword : keyword;
                 for (int col = from; col < to; col++)
                     b.putAttribute(col - delta.x, c);
+                int shown = Math.Min(to, delta.x + size.x) - from;
+                if (colors != null && shown > 0)
+                {
+                    // After the attribute, which clears a cell's explicit colors.
+                    bool current = keyCount == selected;
+                    b.putRgbColors(from - delta.x, current ? colors.SelectedText : colors.Link,
+                        current ? colors.SelectedBackground : colors.Background, shown);
+                }
                 if (keyCount < topic.GetNumCrossRefs())
                 {
                     topic.GetCrossRef(keyCount, ref keyPoint, out keyLength, out keyRef);
@@ -145,6 +177,64 @@ public class THelpViewer : TScroller
             }
             WriteLine(0, i - 1, size.x, 1, b);
         }
+    }
+
+    // For automation: the shown topic's heading and its links. A link number here counts from 0, unlike "selected".
+    private const int MaxHeading = 100;
+
+    /// <summary>The first line of the shown topic that is not blank, cut to a short length.</summary>
+    internal string? TopicHeading
+    {
+        get
+        {
+            for (TParagraph? p = topic.paragraphs; p != null; p = p.next)
+            {
+                ReadOnlySpan<char> text = p.chars.AsSpan(0, Math.Min(p.size, p.chars.Length));
+                while (text.Length > 0)
+                {
+                    int end = text.IndexOf('\n');
+                    string line = Printable(end < 0 ? text : text[..end]).Trim();
+                    if (line.Length > 0) return CellText.Truncate(line, MaxHeading);
+                    if (end < 0) break;
+                    text = text[(end + 1)..];
+                }
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The link, or null when there is none at that place.</summary>
+    internal TCrossRef? LinkAt(int number) =>
+        topic.crossRefs is { } links && (uint)number < (uint)Math.Min(topic.GetNumCrossRefs(), links.Length) ? links[number] : null;
+
+    internal string LinkText(int number)
+    {
+        if (LinkAt(number) is not { offset: >= 0 } link) return string.Empty;
+        Span<char> text = stackalloc char[byte.MaxValue];
+        int length = 0, start = 0;
+        for (TParagraph? p = topic.paragraphs; p != null && length < link.length; start += p.size, p = p.next)
+        {
+            int from = link.offset + length - start;
+            if (from < 0 || from >= Math.Min(p.size, p.chars.Length)) continue;
+            int count = Math.Min(link.length - length, Math.Min(p.size, p.chars.Length) - from);
+            p.chars.AsSpan(from, count).CopyTo(text[length..]);
+            length += count;
+        }
+        return Printable(text[..length]).Trim();
+    }
+
+    // Hard spaces and line ends as they are shown.
+    private static string Printable(ReadOnlySpan<char> text) =>
+        text.ToString().Replace('\u00FF', ' ').Replace('\u00A0', ' ').Replace('\r', ' ').Replace('\n', ' ');
+
+    /// <summary>Makes a link the current one and brings it into sight, as Tab does.</summary>
+    internal void SelectLink(int number)
+    {
+        selected = number + 1;
+        _index?.Reset();
+        TPoint at = default;
+        MakeSelectVisible(number, ref at, out _, out _);
+        DrawView();
     }
 
     /// <summary>One cross-reference run as <see cref="Draw"/> colours it (see <see cref="VisitDrawnLinks"/>).</summary>

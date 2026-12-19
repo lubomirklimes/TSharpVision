@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Font Designer mapping profile, version 1",
+  "description": "For editors. The Font Designer's own loader is stricter: see docs/font-mapping-profiles.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "description", "entries"],
+  "anyOf": [{ "required": ["source"] }, { "required": ["extends"] }],
+  "dependentSchemas": { "extends": { "properties": { "transform": false } } },
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "completeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["complete", "partial"] },
+        "note": { "type": "string", "minLength": 1, "maxLength": 120 }
+      }
+    },
+    "language": { "$ref": "#/$defs/metadata" },
+    "encoding": { "$ref": "#/$defs/metadata" },
+    "layout": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "attribution": { "$ref": "#/$defs/metadata" },
+    "references": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/metadata" } },
+    "extends": { "$ref": "#/$defs/id", "description": "A profile ID. Its file is <id>.tvmap.json, beside this one or built in." },
+    "source": {
+      "description": "The positions of the font that the profile counts in, after the transform.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["space"],
+          "properties": { "space": { "const": "glyphId" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["space", "maps"],
+          "properties": {
+            "space": { "const": "legacyCode" },
+            "maps": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9][a-z0-9.-]*$" }
+            }
+          }
+        }
+      ]
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "segments"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["codes", "to"],
+            "properties": { "codes": { "$ref": "#/$defs/codes" }, "to": { "$ref": "#/$defs/code" } }
+          }
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "glyphs": { "type": "integer", "minimum": 1, "maximum": 65536 }
+      }
+    },
+    "entries": { "type": "array", "maxItems": 65536, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "maxLength": 40, "pattern": "^[a-z0-9][a-z0-9.-]*$" },
+    "metadata": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "code": { "type": "string", "pattern": "^[0-9A-Fa-f]{1,6}$" },
+    "codes": { "type": "string", "pattern": "^[0-9A-Fa-f]{1,6}(-[0-9A-Fa-f]{1,6})?$" },
+    "scalar": { "type": "string", "pattern": "^U\\+[0-9A-Fa-f]{4,8}$" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codes"],
+      "properties": {
+        "codes": { "$ref": "#/$defs/codes" },
+        "except": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/codes" } },
+        "unicode": { "$ref": "#/$defs/scalar", "description": "For a range: the scalar of its first code; the others follow it." },
+        "status": { "enum": ["unresolved", "control", "inverse", "reserved"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "blank": { "type": "boolean", "description": "The glyph is expected without ink, as a space is." },
+        "replaces": { "type": "boolean", "description": "Required to change an inherited code." },
+        "aliases": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["unicode", "intent"],
+            "properties": {
+              "unicode": { "$ref": "#/$defs/scalar" },
+              "intent": { "type": "string", "minLength": 1, "maxLength": 120 }
+            }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "required": ["status"] }, "then": { "required": ["reason"] }, "else": { "required": ["unicode"] } },
+        {
+          "if": { "required": ["status"], "properties": { "status": { "enum": ["unresolved", "inverse", "reserved"] } } },
+          "then": { "not": { "required": ["unicode"] } }
+        }
+      ]
+    }
+  }
+}

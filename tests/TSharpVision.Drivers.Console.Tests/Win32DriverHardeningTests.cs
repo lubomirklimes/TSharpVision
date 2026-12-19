@@ -437,4 +437,38 @@ public sealed class Win32DriverHardeningTests : IDisposable
         Assert.True(ok);
         Assert.Equal(Keys.kbAltF1, ev.keyDown.keyCode);
     }
+
+    [Theory]
+    [InlineData(0, 1u)]          // hidden; Windows refuses a size of zero
+    [InlineData(1, 25u)]
+    [InlineData(99, 25u)]
+    [InlineData(100, 100u)]      // overwrite mode
+    [InlineData(255, 100u)]
+    [InlineData(0x0607, 25u)]    // scan lines of the text mode
+    public void CaretSize_IsALineOrABlockAndNeverZero(int cursorType, uint percent) =>
+        Assert.Equal(percent, Win32ConsoleDriver.CaretSize((ushort)cursorType));
+
+    [Theory]
+    [InlineData(0x41, 0x1E, 'a')]
+    [InlineData(0x41, 0x1E, '\0')]       // the release, or Alt+A
+    [InlineData(0x32, 0x03, 'ě')]
+    [InlineData(0x67, 0x47, '7')]        // keypad
+    [InlineData(0x24, 0x47, '\0')]       // the same key without NumLock: Alt with it enters a character
+    [InlineData(0xBB, 0x0D, '\0')]       // a dead key
+    [InlineData(0xE7, 0x00, '語')]        // VK_PACKET
+    [InlineData(0x00, 0x00, 'x')]        // pasted text
+    [InlineData(0x20, 0x39, ' ')]
+    public void NativeTrace_DoesNotTellTypedKeys(int virtualKey, int scanCode, char character)
+    {
+        Assert.Equal("keyDown=True key=<withheld> ctrl=0x0010", Line(false));
+        Assert.Contains($"ch=U+{(int)character:X4}", Line(true));
+
+        string Line(bool showText) =>
+            Win32ConsoleDriver.DescribeNativeKey(true, (ushort)virtualKey, (ushort)scanCode, character, 0x10, showText);
+    }
+
+    [Fact]
+    public void NativeTrace_NamesOtherKeys() =>
+        Assert.Equal("keyDown=False vk=0x79 scan=0x44 ch=U+0000 ctrl=0x0000",
+            Win32ConsoleDriver.DescribeNativeKey(false, 0x79, 0x44, '\0', 0, false));
 }

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    An application that uses the themes of the SDL GPU driver, as a NuGet consumer builds it: package references only.
+    scripts/theme-consumer-smoke.ps1 copies this folder outside the repository and restores it from a local feed.
+    Not part of TSharpVision.slnx.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TSharpVisionTestFramework Condition="'$(TSharpVisionTestFramework)' == ''">net10.0</TSharpVisionTestFramework>
+    <TargetFramework>$(TSharpVisionTestFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <TSharpVisionVersion Condition="'$(TSharpVisionVersion)' == ''">2.0.0-preview.1</TSharpVisionVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TSharpVision" Version="[$(TSharpVisionVersion)]" />
+    <PackageReference Include="TSharpVision.Drivers.SDL" Version="[$(TSharpVisionVersion)]" />
+  </ItemGroup>
+
+  <!-- Deploys each folder of ThemeFolders (separated by semicolons) to themes/<folder name>/, on build and on publish. -->
+  <Target Name="AddDeployedThemes" BeforeTargets="AssignTargetPaths" Condition="'$(ThemeFolders)' != ''">
+    <ItemGroup>
+      <_ThemeFolder Include="$(ThemeFolders)" />
+      <_ThemeFile Include="%(_ThemeFolder.FullPath)/**/*" ThemeId="%(_ThemeFolder.Filename)%(_ThemeFolder.Extension)" />
+      <None Include="@(_ThemeFile)" Link="themes/%(_ThemeFile.ThemeId)/%(_ThemeFile.RecursiveDir)%(_ThemeFile.Filename)%(_ThemeFile.Extension)"
+            CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

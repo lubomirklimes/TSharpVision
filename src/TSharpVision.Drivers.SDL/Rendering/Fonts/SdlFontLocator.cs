@@ -10,6 +10,11 @@ internal static class SdlFontLocator
     // Default monospace font
     // ─────────────────────────────────────────────────────────────────────────
 
+    /// <summary>The startup error of both SDL drivers when <see cref="ProbeFontPath"/> finds nothing.</summary>
+    internal const string NoMonospaceFontMessage =
+        "No suitable monospace font found. Install one (for example DejaVu Sans Mono) or name a font file with " +
+        "[graphics] fontName or TSHARPVISION_SDL_FONT.";
+
     /// <summary>
     /// Returns the first font path that exists on the current platform,
     /// or <c>null</c> if none is found.
@@ -59,7 +64,7 @@ internal static class SdlFontLocator
             if (File.Exists(path)) return path;
         }
 
-        return null;
+        return SdlFontFolders.Applies ? SdlFontFolders.DefaultMonospace(SdlFontFolders.Installed()) : null;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -69,7 +74,8 @@ internal static class SdlFontLocator
     /// <summary>
     /// Searches system font directories for a font whose file name contains
     /// a normalized form of <paramref name="fontName"/> (spaces, hyphens, underscores and
-    /// dots stripped, case-insensitive). Returns the first matching path, or <c>null</c>.
+    /// dots stripped, case-insensitive). Returns the first matching path on Windows, elsewhere the best one
+    /// (<see cref="SdlFontFolders.BestNameMatch"/>), or <c>null</c>.
     /// An existing file path is returned as-is (made absolute).
     /// </summary>
     public static string? ProbeFontPathByName(string fontName)
@@ -79,6 +85,9 @@ internal static class SdlFontLocator
 
         if (File.Exists(fontName))
             return Path.GetFullPath(fontName);
+
+        if (!OperatingSystem.IsWindows())
+            return SdlFontFolders.BestNameMatch(fontName, SdlFontFolders.Walk(GetFontSearchDirectories(), SdlFontFolders.Read));
 
         string nameWithoutExt = Path.GetFileNameWithoutExtension(fontName);
         string normalized     = NormalizeFontName(nameWithoutExt);
@@ -135,15 +144,7 @@ internal static class SdlFontLocator
         }
         else
         {
-            fontDirs = new[]
-            {
-                AppContext.BaseDirectory,
-                Directory.GetCurrentDirectory(),
-                "/usr/share/fonts",
-                "/usr/local/share/fonts",
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".fonts"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "fonts"),
-            };
+            return new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() }.Concat(SdlFontFolders.LinuxRoots());
         }
 
         return fontDirs.Distinct(StringComparer.OrdinalIgnoreCase);
@@ -200,7 +201,8 @@ internal static class SdlFontLocator
             if (File.Exists(path)) return path;
         }
 
-        return null;
+        return SdlFontFolders.Applies
+            ? SdlFontFolders.Find(SdlFontFolders.Installed(), "unifont.ttf", "NotoSans-Regular.ttf", "DejaVuSans.ttf") : null;
     }
 
     // ─────────────────────────────────────────────────────────────────────────

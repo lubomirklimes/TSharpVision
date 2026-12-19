@@ -9,7 +9,7 @@ namespace TSharpVision;
 /// <remarks>
 /// Invariants, enforced at every write boundary:
 /// I1 a trail follows its lead in the same row; I2 overwriting part of a cluster blanks the rest of it (the blank
-/// keeps the cell's attribute); I3 a write never starts with an orphan trail nor ends with a lead whose trails were
+/// keeps the cell's attribute and explicit RGB channels); I3 a write never starts with an orphan trail nor ends with a lead whose trails were
 /// cut off (those cells become blanks).
 /// </remarks>
 internal static class CellText
@@ -148,14 +148,14 @@ internal static class CellText
                 case TextClusterKind.LineBreak:
                     continue;
                 case TextClusterKind.Tab:
-                    for (int k = 0; k < c.Width && x < limit; k++) Put(row, x++, new TScreenChar(' ', AttrAt(row, x - 1, attr)));
+                    for (int k = 0; k < c.Width && x < limit; k++) { Put(row, x, Cell(row, x, ' ', attr)); x++; }
                     continue;
                 case TextClusterKind.Control:
-                    Put(row, x, new TScreenChar(cluster[0], AttrAt(row, x, attr)));
+                    Put(row, x, Cell(row, x, cluster[0], attr));
                     x++;
                     continue;
                 case TextClusterKind.Malformed:
-                    Put(row, x, new TScreenChar('\uFFFD', AttrAt(row, x, attr)));
+                    Put(row, x, Cell(row, x, '\uFFFD', attr));
                     x++;
                     continue;
             }
@@ -163,12 +163,13 @@ internal static class CellText
             int width = Math.Clamp(c.Width, 1, TScreenChar.MaxCellWidth);
             if (x + width > limit)
             {
-                while (x < limit) { Put(row, x, new TScreenChar(' ', AttrAt(row, x, attr))); x++; }
+                while (x < limit) { Put(row, x, Cell(row, x, ' ', attr)); x++; }
                 break;
             }
             TColorAttr a = AttrAt(row, x, attr);
-            Put(row, x, TScreenChar.CreateCluster(cluster, width, a));
-            for (int k = 1; k < width; k++) Put(row, x + k, TScreenChar.CreateTrail(AttrAt(row, x + k, attr)));
+            Put(row, x, KeepColors(row, x, TScreenChar.CreateCluster(cluster, width, a), attr));
+            for (int k = 1; k < width; k++)
+                Put(row, x + k, KeepColors(row, x + k, TScreenChar.CreateTrail(AttrAt(row, x + k, attr)), attr));
             x += width;
         }
         RepairBoundary(row, indent);
@@ -188,17 +189,28 @@ internal static class CellText
         {
             for (; x + 2 <= limit; x += 2)
             {
-                Put(row, x, TScreenChar.CreateCluster([c], 2, AttrAt(row, x, attr)));
-                Put(row, x + 1, TScreenChar.CreateTrail(AttrAt(row, x + 1, attr)));
+                Put(row, x, KeepColors(row, x, TScreenChar.CreateCluster([c], 2, AttrAt(row, x, attr)), attr));
+                Put(row, x + 1, KeepColors(row, x + 1, TScreenChar.CreateTrail(AttrAt(row, x + 1, attr)), attr));
             }
             c = ' ';
         }
-        for (; x < limit; x++) Put(row, x, new TScreenChar(c, AttrAt(row, x, attr)));
+        for (; x < limit; x++) Put(row, x, Cell(row, x, c, attr));
         RepairBoundary(row, indent);
         RepairBoundary(row, limit);
     }
 
     private static TColorAttr AttrAt(Span<TScreenChar> row, int x, TColorAttr? attr) => attr ?? row[x].Attr;
+
+    // A write with a palette attribute makes a palette-only cell; a glyph-only write (attr null) keeps the
+    // cell's attribute and its explicit RGB channels (the TScreenChar lifecycle rule).
+    private static TScreenChar Cell(Span<TScreenChar> row, int x, char c, TColorAttr? attr) =>
+        attr is { } a ? new TScreenChar(c, a) : TScreenChar.WithCharacter(row[x], c);
+
+    private static TScreenChar KeepColors(Span<TScreenChar> row, int x, TScreenChar cell, TColorAttr? attr)
+    {
+        if (attr is null) cell.CopyRgbColorsFrom(row[x]);
+        return cell;
+    }
 
     private static void Put(Span<TScreenChar> row, int x, TScreenChar cell) => row[x] = cell;
 
@@ -240,7 +252,7 @@ internal static class CellText
 
     private static void Blank(Span<TScreenChar> row, int k, ref int first, ref int end)
     {
-        row[k] = new TScreenChar(' ', row[k].Attr);
+        row[k] = TScreenChar.WithCharacter(row[k], ' ');
         first = Math.Min(first, k);
         end = Math.Max(end, k + 1);
     }
@@ -252,11 +264,11 @@ internal static class CellText
     public static void TrimClippedEdges(Span<TScreenChar> cells)
     {
         for (int k = 0; k < cells.Length && cells[k].Kind == TScreenCellKind.Trail; k++)
-            cells[k] = new TScreenChar(' ', cells[k].Attr);
+            cells[k] = TScreenChar.WithCharacter(cells[k], ' ');
         for (int k = Math.Max(0, cells.Length - TScreenChar.MaxCellWidth); k < cells.Length; k++)
         {
             if (cells[k].Kind != TScreenCellKind.Lead || k + cells[k].CellWidth <= cells.Length) continue;
-            for (int j = k; j < cells.Length; j++) cells[j] = new TScreenChar(' ', cells[j].Attr);
+            for (int j = k; j < cells.Length; j++) cells[j] = TScreenChar.WithCharacter(cells[j], ' ');
             break;
         }
     }

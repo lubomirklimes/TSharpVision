@@ -164,7 +164,10 @@ public class TFileDialog : TDialog, IFileDialogContext
         if ((aOptions & FileDialogOptions.fdNoLoadDir) == 0)
             ReadDirectory();
         else
+        {
             SetUpCurDir();
+            MoveToWildCardDirectory();
+        }
 
         _dialogOptions = aOptions;
         // A wildcard with a directory part is an explicit start location.
@@ -387,9 +390,38 @@ public class TFileDialog : TDialog, IFileDialogContext
     /// <summary>Reloads matching file entries, records any enumeration error, and refreshes the current-directory field.</summary>
     public virtual void ReadDirectory()
     {
+        if (AtStart != null)
+        {
+            // The same directory again, wherever the working directory is by now.
+            fileList?.ReadDirectory(directory + wildCard);
+            LastError = fileList?.LastError ?? string.Empty;
+            return;
+        }
         fileList?.ReadDirectory(wildCard ?? string.Empty);
         LastError = fileList?.LastError ?? string.Empty;
         SetUpCurDir();
+        MoveToWildCardDirectory();
+    }
+
+    // The start as the caller gave it, and what it was split into; a stream gets the former while the dialog is still there.
+    private (string Given, string Directory, string WildCard)? _start;
+    private string? AtStart => _start is { } start && directory == start.Directory && wildCard == start.WildCard ? start.Given : null;
+
+    // The list shows the directory of a wildcard that names one, so the names in it belong there and not in the working directory.
+    private void MoveToWildCardDirectory()
+    {
+        _start = null;
+        string given = wildCard ?? string.Empty;
+        int slash = given.LastIndexOfAny(['/', '\\']);
+        if (slash < 0) return;
+        string place, name = slash + 1 < given.Length ? given[(slash + 1)..] : "*";
+        try { place = System.IO.Path.GetFullPath(given[..(slash + 1)]); }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or System.Security.SecurityException) { return; }
+        if (!System.IO.Directory.Exists(place)) return;   // the list says so
+        directory = place;
+        wildCard = name;
+        if (fileName?.Data == given) fileName.Data = place + name;
+        _start = (given, place, name);
     }
 
     /// <summary>Stores the process working directory with a trailing separator.</summary>
@@ -553,10 +585,18 @@ public class TFileDialog : TDialog, IFileDialogContext
     /// <inheritdoc />
     public override void Write(Opstream os)
     {
-        base.Write(os);
-        os.WriteString(wildCard);
-        os.WritePointer(fileName);
-        os.WritePointer(fileList);
+        // The start as it was given: a relative one is not bound to the directory of this computer. The input line is written
+        // with the views of the group.
+        string? given = AtStart, shown = given != null && fileName?.Data == directory + wildCard ? fileName.Data : null;
+        if (shown != null) fileName!.Data = given!;
+        try
+        {
+            base.Write(os);
+            os.WriteString(given ?? wildCard);
+            os.WritePointer(fileName);
+            os.WritePointer(fileList);
+        }
+        finally { if (shown != null) fileName!.Data = shown; }
     }
 
     /// <inheritdoc />

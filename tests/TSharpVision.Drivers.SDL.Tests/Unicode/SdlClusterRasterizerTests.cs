@@ -21,6 +21,17 @@ public sealed class SystemFontsFactAttribute : FactAttribute
     }
 }
 
+/// <summary>Runs where a colour emoji font with bitmap strikes is installed as on most Linux systems.</summary>
+public sealed class NotoEmojiFactAttribute : FactAttribute
+{
+    internal static string? FontPath => OperatingSystem.IsLinux() ? SdlFontFolders.Find(SdlFontFolders.Installed(), "NotoColorEmoji.ttf") : null;
+
+    public NotoEmojiFactAttribute()
+    {
+        if (FontPath == null || SdlFontLocator.ProbeFontPath() == null) Skip = "Needs NotoColorEmoji.ttf on Linux and a monospace base font.";
+    }
+}
+
 /// <summary>
 /// TV13m cluster shaping with the real SDL_ttf (HarfBuzz) and system fonts, headless (no window): the U0-A oracles
 /// rebuilt on the production rasteriser - one ligated glyph for ZWJ and skin-tone sequences, intrinsic colour for emoji,
@@ -53,6 +64,24 @@ public sealed class SdlClusterRasterizerTests : IDisposable
         _cells.Dispose();
         SDL3.TTF.CloseFont(_font);
         SDL3.TTF.Quit();
+    }
+
+    [NotoEmojiFact]
+    public void An_emoji_is_never_blank_when_the_emoji_font_cannot_be_drawn()
+    {
+        SdlClusterGlyph g = _clusters.Rasterize("\U0001F600", 2);
+        Assert.True(InkRuns(g) > 0, $"blank, from {g.FontPath ?? "no font"}");
+        Assert.Equal(_clusters.ColorGlyphsAvailable, g.IsColor);
+    }
+
+    [NotoEmojiFact]
+    public void An_emoji_in_interface_text_is_never_blank_either()
+    {
+        string font = SdlFontLocator.ProbeFontPath()!;
+        using var text = new SdlUiTextRasterizer(font, null, font, 16f, _clusters.CellHeight, SdlFallbackFontChain.Resolve());
+        var raster = text.RasterizeText("\U0001F600", default, 200, -1, 0);
+        Assert.NotNull(raster);
+        Assert.Contains(raster.Rgba.Where((_, i) => i % 4 == 3), a => a > 32);
     }
 
     private static int InkRuns(SdlClusterGlyph g)

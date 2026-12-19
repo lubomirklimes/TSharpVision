@@ -13,8 +13,52 @@ public class TDisplay : IDisposable
     /// application; that driver takes precedence, and neither the registered factory nor discovery runs. Prefer
     /// <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/>, which also handles startup
     /// failure and fallback.
+    /// <para>A driver the framework started belongs to the framework: <see cref="AppLifecycleGuard.Run"/> shuts it down
+    /// and sets this to null, so the next application starts a new one. A driver assigned here belongs to the
+    /// application: it is shut down at the end of the run as well, but it stays assigned, and whoever assigned it
+    /// initializes or replaces it before the next application.</para>
     /// </remarks>
     public static IDriver? driver;
+
+    // The driver started by the constructor below, while it is the active one. Never an assigned driver.
+    private static IDriver? s_startedDriver;
+    // The shutdown of s_startedDriver threw, so it may still hold the window or terminal.
+    private static bool s_shutdownFailed;
+
+    /// <summary>Whether <paramref name="candidate"/> is the active driver and was started by the framework.</summary>
+    internal static bool IsStartedByFramework(IDriver? candidate) =>
+        candidate != null && ReferenceEquals(candidate, driver) && ReferenceEquals(candidate, s_startedDriver);
+
+    /// <summary>
+    /// Shuts the active driver down at the end of an application, and forgets what that application left in the process
+    /// (<see cref="ForgetApplication"/>). A driver the framework started is then released; an assigned one stays assigned.
+    /// When the shutdown fails, the driver stays, so that it can still be shut down, and the exception propagates.
+    /// </summary>
+    internal static void EndDriver()
+    {
+        IDriver? ending = driver;
+        bool started = IsStartedByFramework(ending);
+        if (started) s_shutdownFailed = true;
+        try { ending?.Shutdown(); }
+        finally { ForgetApplication(); }
+        if (!started) return;
+        s_shutdownFailed = false;
+        s_startedDriver = null;
+        driver = null;
+    }
+
+    /// <summary>Drops the events an ended application has not read and the commands it enabled and disabled.</summary>
+    internal static void ForgetApplication()
+    {
+        TEventQueue.DiscardQueued();
+        TView.ResetCommands();
+    }
+
+    /// <summary>
+    /// The active driver's optional presentation-theme capability, or null when the driver has none (or no driver
+    /// is initialized). Evaluated on every call from <see cref="driver"/>, so it never outlives a driver change.
+    /// </summary>
+    public static IPresentationThemeService? PresentationThemes => driver as IPresentationThemeService;
 
     internal static IDriver ActiveDriver =>
         driver ?? throw new InvalidOperationException("The display driver is not initialized.");
@@ -95,8 +139,18 @@ public class TDisplay : IDisposable
 
 
     /// <summary>Initializes a newly created shared driver when none exists, otherwise reuses it; a failed initialization clears the shared reference and rethrows.</summary>
+    /// <exception cref="InvalidOperationException">The driver of the previous application could not be shut down.</exception>
     protected TDisplay()
     {
+        if (s_shutdownFailed && IsStartedByFramework(driver))
+        {
+            // Perhaps only refused then (another thread, a frame being drawn). It is never used again as it is.
+            try { EndDriver(); }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException("The screen driver of the previous application could not be shut down.", ex);
+            }
+        }
         if (driver == null)
         {
             try
@@ -104,6 +158,8 @@ public class TDisplay : IDisposable
                 // Starts the registered driver (TSharpVisionRuntime.UseDriver) or a discovered one; a GPU driver that
                 // cannot get a device is replaced by its fallback once (ScreenDriverFactory.InitializeWithFallback).
                 driver = ScreenDriverFactory.CreateAndInitializeScreenDriver();
+                s_startedDriver = driver;
+                s_shutdownFailed = false;
             }
             catch
             {

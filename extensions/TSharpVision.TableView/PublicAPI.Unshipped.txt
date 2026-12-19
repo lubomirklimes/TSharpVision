@@ -1,1 +1,7 @@
 #nullable enable
+[TSVAUTO001]TSharpVision.TableView.TableViewAutomationProvider
+[TSVAUTO001]TSharpVision.TableView.TableViewAutomationProvider.TableViewAutomationProvider() -> void
+[TSVAUTO001]TSharpVision.TableView.TableViewAutomationProvider.TableViewAutomationProvider(System.Func<TSharpVision.TableView.TableRow!, string?>! rowKey) -> void
+[TSVAUTO001]override TSharpVision.TableView.TableViewAutomationProvider.Describe(TSharpVision.TView! view, TSharpVision.Automation.AutomationNodeBuilder! node) -> void
+[TSVAUTO001]override TSharpVision.TableView.TableViewAutomationProvider.GetDataKey(TSharpVision.TView! view, string! item) -> string?
+[TSVAUTO001]override TSharpVision.TableView.TableViewAutomationProvider.Perform(TSharpVision.TView! view, string? item, TSharpVision.Automation.AutomationActions action, string? text) -> TSharpVision.Automation.AutomationResult

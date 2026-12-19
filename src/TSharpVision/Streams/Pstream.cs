@@ -90,17 +90,18 @@ public abstract class Pstream
     public virtual void Error(StreamableError e, TStreamable t) => Error(e);
 
     /// <summary>Registers a restoration descriptor in the current registry, replacing any descriptor with the same name.</summary>
-    public static void RegisterType(TStreamableClass tc) => types.RegisterType(tc);
+    public static void RegisterType(TStreamableClass tc) => Volatile.Read(ref types).RegisterType(tc);
 
     /// <summary>Creates the global type registry if its reference is null, preserving existing registrations otherwise.</summary>
     public static void InitTypes()
     {
-        types ??= new TStreamableTypes();
+        // One registry wins when several threads get here at once; replacing it would lose registrations.
+        Interlocked.CompareExchange(ref types!, new TStreamableTypes(), null);
     }
     
     /// <summary>Replaces the global registry with an empty one; types must be explicitly registered again before restoration.</summary>
     public static void DeInitTypes()
     {
-        types = new TStreamableTypes();
+        Volatile.Write(ref types, new TStreamableTypes());
     }
 }

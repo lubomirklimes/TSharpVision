@@ -12,11 +12,14 @@ public sealed class NativeGpuFactAttribute : FactAttribute
 {
     public const string EnvironmentVariable = "TSV_NATIVE_GPU_TESTS";
 
-    public NativeGpuFactAttribute()
-    {
-        if (Environment.GetEnvironmentVariable(EnvironmentVariable) != "1")
-            Skip = $"Native SDL_GPU test: set {EnvironmentVariable}=1 on a machine with a GPU.";
-    }
+    public NativeGpuFactAttribute() => Skip = SkipReason(OperatingSystem.IsMacOS(), Environment.GetEnvironmentVariable(EnvironmentVariable))!;
+
+    /// <summary>Why native window tests do not run here, or null. macOS: never, whatever the variable says.</summary>
+    internal static string? SkipReason(bool macOS, string? value) =>
+        macOS ? "Native window test: xUnit runs tests on worker threads, and Cocoa refuses windows and events outside the process's main " +
+                "thread. Use the probes instead: scripts/aot-styled-smoke.ps1 and scripts/aot-smoke.ps1 -Sdl -Driver sdlgpu."
+        : value != "1" ? $"Native SDL_GPU test: set {EnvironmentVariable}=1 on a machine with a GPU."
+        : null;
 }
 
 /// <summary>
@@ -72,7 +75,6 @@ public sealed class GpuScanlineNativeTests
             };
             s.Renderer.Initialize();
             Assert.Equal(!cpuFallback, s.Renderer.ShaderPipelineActive);
-            s.Renderer.StartRenderThread();
             return s;
         }
 
@@ -86,7 +88,7 @@ public sealed class GpuScanlineNativeTests
             Renderer.DisplayEffect = effect;
             var pending = Renderer.RequestCaptureForTesting(target.W, target.H, TimeSpan.FromSeconds(10));
             Renderer.Render(screen, 0, 0, Cols, Rows);
-            Assert.True(pending.Wait(TimeSpan.FromSeconds(20)), "capture timed out");
+            Assert.True(Renderer.Completes(pending), "capture timed out");
             return pending.Result;
         }
 
@@ -208,7 +210,7 @@ public sealed class GpuScanlineNativeTests
         ScreenBuffer screen = Screen();
         SdlCellMetrics next = session.Renderer.RequestPixelDensity(2f);
         var target = session.Target(next);
-        // The first frame applies the density on the render thread before rendering.
+        // The first frame applies the density before it is drawn.
         GpuFrameCapture plain = session.Capture(screen, GpuDisplayEffect.Default, target);
         GpuFrameCapture lined = session.Capture(screen, GpuDisplayEffect.Scanlines, target);
         Assert.Equal(next.PixelWidth, session.Renderer.CellWidth);

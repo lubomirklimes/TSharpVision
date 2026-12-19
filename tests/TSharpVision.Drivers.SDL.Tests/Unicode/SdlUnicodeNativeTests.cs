@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using TSharpVision.Config;
 using TSharpVision.Drivers.SDL.Gpu;
+using TSharpVision.Drivers.SDL.Rendering.Fonts;
 using TSharpVision.Drivers.SDL.Tests.Gpu;
 using Xunit.Abstractions;
 using static TSharpVision.Drivers.SDL.Tests.Unicode.UnicodeTestText;
@@ -67,6 +68,14 @@ public sealed class SdlUnicodeNativeTests
     [NativeGpuFact]
     public void Gpu_shader_pipeline_draws_the_samples() { RunGpu(16); RunGpu(24); }
 
+    // Windows always has colour emoji; elsewhere the emoji font may be missing or beyond the font library.
+    private bool InColour(SdlClusterRasterizer clusters)
+    {
+        bool colour = OperatingSystem.IsWindows() || clusters.ColorGlyphsAvailable;
+        if (!colour) _output.WriteLine("no colour emoji here: the colour checks are left out");
+        return colour;
+    }
+
     private void RunGpu(int pointSize)
     {
         SDL3.SDL.SetHint(SDL3.SDL.Hints.QuitOnLastWindowClose, "0");
@@ -79,22 +88,22 @@ public sealed class SdlUnicodeNativeTests
             renderer.Initialize();
             Assert.True(renderer.ShaderPipelineActive);
             Assert.True(renderer.PipelineForTesting!.ClusterPassActive, renderer.PipelineForTesting.ClusterPassUnavailableReason);
-            renderer.StartRenderThread();
             int cw = renderer.CellWidth, ch = renderer.CellHeight;
             uint w = (uint)(cw * Cols), h = (uint)(ch * Rows);
             ScreenBuffer screen = Samples();
             var pending = renderer.RequestCaptureForTesting(w, h, TimeSpan.FromSeconds(10));
             renderer.Render(screen, 0, 0, Cols, Rows);
-            Assert.True(pending.Wait(TimeSpan.FromSeconds(20)), "capture timed out");
+            Assert.True(renderer.Completes(pending), "capture timed out");
             GpuFrameCapture c = pending.Result;
             _output.WriteLine($"gpu {pointSize}pt backend={c.Backend} cell={cw}x{ch} clusters={renderer.PipelineForTesting.LastClusterQuadCount}");
             Save($"gpu-{c.Backend}-{pointSize}pt", c.Width, c.Height, c.Rgba);
 
             Assert.True(renderer.PipelineForTesting.LastClusterQuadCount >= 15);
-            Assert.True(Chromatic(c.Rgba, c.Width, cw, 0, 3 * cw, ch) > 10, "the grinning face is not in colour");
-            Assert.True(Chromatic(c.Rgba, c.Width, 10 * cw, 0, 12 * cw, ch) > 10, "the family is not in colour");
+            bool colour = InColour(renderer.ClustersForTesting!);
+            if (colour) Assert.True(Chromatic(c.Rgba, c.Width, cw, 0, 3 * cw, ch) > 10, "the grinning face is not in colour");
+            if (colour) Assert.True(Chromatic(c.Rgba, c.Width, 10 * cw, 0, 12 * cw, ch) > 10, "the family is not in colour");
             // Emoji under red and green foregrounds are identical pictures.
-            for (int y = 5 * ch; y < 6 * ch; y++)
+            for (int y = 5 * ch; colour && y < 6 * ch; y++)
                 for (int x = 0; x < 2 * cw; x++)
                 {
                     int a = (y * c.Width + x) * 4, b = (y * c.Width + x + 2 * cw) * 4;
@@ -135,9 +144,8 @@ public sealed class SdlUnicodeNativeTests
             IntPtr cmd = SDL3.SDL.AcquireGPUCommandBuffer(device);
             for (int warm = 0; warm < 2; warm++)
                 pipeline.RenderFrame(cmd, tex, w, h, screen, Cols, Rows, -1, -1, 0);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            var (build, record) = pipeline.RenderFrame(cmd, tex, w, h, screen, Cols, Rows, -1, -1, 0);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            (TimeSpan build, TimeSpan record) = (default, default);
+            long allocated = AllocationMeter.Measure(() => (build, record) = pipeline.RenderFrame(cmd, tex, w, h, screen, Cols, Rows, -1, -1, 0));
             SDL3.SDL.SubmitGPUCommandBuffer(cmd);
             SDL3.SDL.WaitForGPUIdle(device);
             _output.WriteLine($"clusters={pipeline.LastClusterQuadCount} allocatedBytes={allocated} " +
@@ -169,11 +177,10 @@ public sealed class SdlUnicodeNativeTests
             Assert.True(renderer.ShaderPipelineActive);
             Assert.False(renderer.PipelineForTesting!.ClusterPassActive);
             Assert.NotNull(renderer.PipelineForTesting.ClusterPassUnavailableReason);
-            renderer.StartRenderThread();
             uint w = (uint)(renderer.CellWidth * Cols), h = (uint)(renderer.CellHeight * Rows);
             var pending = renderer.RequestCaptureForTesting(w, h, TimeSpan.FromSeconds(10));
             renderer.Render(Samples(), 0, 0, Cols, Rows);
-            Assert.True(pending.Wait(TimeSpan.FromSeconds(20)), "capture timed out");
+            Assert.True(renderer.Completes(pending), "capture timed out");
             Assert.Equal(0, renderer.PipelineForTesting.LastClusterQuadCount);
         }
         finally
@@ -219,7 +226,7 @@ public sealed class SdlUnicodeNativeTests
             string name = SDL3.SDL.GetRendererName(handle) ?? "renderer";
             _output.WriteLine($"sdl_renderer {pointSize}pt driver={name} cell={cw}x{ch}");
             Save($"renderer-{name}-{pointSize}pt", width, height, rgba!);
-            Assert.True(Chromatic(rgba!, width, cw, 0, 3 * cw, ch) > 10, "the grinning face is not in colour");
+            if (InColour(renderer.ClustersForTesting!)) Assert.True(Chromatic(rgba!, width, cw, 0, 3 * cw, ch) > 10, "the grinning face is not in colour");
         }
         finally
         {

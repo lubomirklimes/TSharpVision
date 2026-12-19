@@ -1,0 +1,16 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "report": "out/export-report.json",
+  "steps": [
+    { "op": "open", "name": "sample", "input": "../tsharpvision-sample.tvf" },
+    { "op": "validate", "font": "sample", "require": "required.txt" },
+    { "op": "export", "font": "sample", "format": "ttf", "output": "out/sample.ttf", "family": "TSharpVision Sample Pixel" },
+    { "op": "export", "font": "sample", "format": "raw", "output": "out/sample.bin", "metadata": "out/sample.bin.json" },
+    { "op": "export", "font": "sample", "format": "atlas", "output": "out/sample.png", "metadata": "out/sample.png.json",
+      "columns": 16, "scale": 2, "spacing": 1, "margin": 2, "paper": "transparent", "ink": "000000" },
+    { "op": "export", "font": "sample", "format": "specimen", "output": "out/sample-specimen.png", "order": "unicode" },
+    { "op": "export", "font": "sample", "format": "psf2", "output": "out/sample.psf" },
+    { "op": "export", "font": "sample", "format": "bdf", "output": "out/sample.bdf" }
+  ]
+}

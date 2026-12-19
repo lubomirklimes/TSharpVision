@@ -28,6 +28,8 @@ public class TWindow : TGroup
     // Minimized implies hidden (sfVisible clear); hidden does not imply minimized. Cleared by any real show and by
     // ShutDown. Session state only: never streamed (see Write).
     private bool _minimized;
+    // The owner's size when zoomRect was saved; (0, 0) when it is not known (a new or streamed window).
+    private TPoint _zoomOwner;
 
     /// <summary>Creates a framed window at owner-relative cell bounds with a title and selection number; move, grow, close, and zoom are initially enabled.</summary>
     public TWindow(TRect bounds, string? aTitle, ushort aNumber) : base(bounds)
@@ -315,11 +317,38 @@ public class TWindow : TGroup
         if (size != maxSize)
         {
             zoomRect = GetBounds();
+            _zoomOwner = owner?.size ?? default;
             TRect r = new TRect(0, 0, maxSize.x, maxSize.y);
             Locate(r);
         }
         else
-            Locate(zoomRect);
+        {
+            TRect r = zoomRect;
+            // The owner became smaller while the window was zoomed: its old place may lie outside. A window read from a
+            // stream does not know the old size; it is moved only when its place is not in the owner at all.
+            TPoint before = _zoomOwner != default ? _zoomOwner
+                : owner != null && (r.a.x >= owner.size.x || r.a.y >= owner.size.y) ? new TPoint(int.MaxValue, int.MaxValue) : default;
+            if (owner != null && before != default && before != owner.size)
+            {
+                r.b.x = r.a.x + Math.Clamp(r.b.x - r.a.x, minSize.x, Math.Max(minSize.x, maxSize.x));
+                r.b.y = r.a.y + Math.Clamp(r.b.y - r.a.y, minSize.y, Math.Max(minSize.y, maxSize.y));
+                KeepInReach(ref r, zoomRect, before, owner.size);
+            }
+            Locate(r);
+        }
+    }
+
+    // A window that ends up beyond the right or bottom edge of a smaller owner could not be reached any more, and a modal
+    // dialog there would block the program. It is moved back by as much as needed. A window that already stood partly
+    // outside keeps that much outside; one that is larger than its owner keeps its top left corner in sight. An owner
+    // that did not become smaller leaves the window where its grow mode puts it.
+    internal override void KeepInReach(ref TRect bounds, TRect start, TPoint from, TPoint now)
+    {
+        int x = now.x >= from.x ? bounds.a.x : Reach(bounds.a.x, bounds.b.x - bounds.a.x, now.x + Math.Max(0, start.b.x - from.x));
+        int y = now.y >= from.y ? bounds.a.y : Reach(bounds.a.y, bounds.b.y - bounds.a.y, now.y + Math.Max(0, start.b.y - from.y));
+        bounds.Move(x - bounds.a.x, y - bounds.a.y);
+
+        static int Reach(int at, int length, int end) => at + length <= end ? at : Math.Max(Math.Min(at, 0), end - length);
     }
 
     // Wire layout (after TGroup base):

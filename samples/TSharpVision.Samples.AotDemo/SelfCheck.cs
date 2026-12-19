@@ -20,6 +20,7 @@ internal sealed class SelfCheck
     private const int MaxUnwindPasses = 200;
 
     private readonly string _driver;
+    private string _driverType = "none"; // while the application runs: afterwards the framework has released it
     private readonly string _language;
     private readonly bool _injectFailure;
     private readonly DemoAssets _assets;
@@ -101,6 +102,7 @@ internal sealed class SelfCheck
         switch (_step)
         {
             case 0: // startup: menu bar, status line, Unicode window
+                _driverType = TDisplay.driver?.GetType().Name ?? "none";
                 Check("menu bar shows File, Demo and Help",
                     Contains(app.ScreenRow(0), "File") && Contains(app.ScreenRow(0), "Demo") && Contains(app.ScreenRow(0), "Help"));
                 Check("status line shows Alt+X Exit", Contains(app.ScreenRow(app.ScreenHeight - 1), "Alt+X Exit"));
@@ -233,7 +235,7 @@ internal sealed class SelfCheck
         var text = new System.Text.StringBuilder();
         string runtime = IsNativeAot() ? "Native AOT" : "JIT";
         text.AppendLine($"AotDemo self-check: driver {_driver}, language {_language}, runtime {runtime}, "
-                        + $"driver type {TDisplay.driver?.GetType().Name ?? "none"}");
+                        + $"driver type {_driverType}");
         text.AppendLine($"  help file:     {_assets.HelpPath}");
         text.AppendLine($"  resource file: {_assets.ResourcePath}");
         foreach (var (ok, line, area) in _results)

@@ -1,0 +1,9 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "steps": [
+    { "op": "open", "name": "font", "input": "../construction-base.tvf" },
+    { "op": "compose", "font": "font", "target": "U+00E6", "components": ["a", "x;dx=3"] },
+    { "op": "save", "font": "font", "output": "out/never-written.tvf" }
+  ]
+}

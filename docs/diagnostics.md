@@ -1,6 +1,6 @@
 # Diagnostics
 
-The `diagnostics/` directory holds two developer tools for working on the drivers. They are built with the solution but are not packaged, and applications never need them.
+The `diagnostics/` directory holds three developer tools for working on the drivers: SDL glyphs, Keyboard, and `TSharpVision.Diagnostics.IdleWait`, which measures the processor time of an idle application for 15 seconds (`console`, on Windows only, or `sdl`, then the path of a JSON file, then optionally `validate` for input and quit latency). They are built with the solution but are not packaged, and applications never need them.
 
 Run the commands below from the repository root.
 
@@ -140,6 +140,6 @@ dotnet run --project diagnostics/TSharpVision.Diagnostics.Keyboard -- run --driv
 
 ### Windows coverage
 
-The `os` source has been run successfully with both the US English and the Czech QWERTY layout on the console driver (conhost), the SDL renderer driver and the SDL GPU driver. NumLock behaviour was additionally verified by hand on the real SDL input path.
+The `os` source works with the console driver (conhost), the SDL renderer driver and the SDL GPU driver, with the US English and the Czech QWERTY layout.
 
 Windows Terminal is not driven by the `os` source. A tabbed host keeps the foreground while another tab or pane has the input focus, so the foreground check cannot prove where injected keys go. With `--source os --host default` the run is therefore refused when the default host is not conhost. Use `--source human` there.

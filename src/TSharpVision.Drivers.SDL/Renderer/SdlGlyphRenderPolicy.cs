@@ -35,7 +35,7 @@ internal static class SdlGlyphRenderPolicy
         // Box drawing and block elements outside B0–DF still come from the font, on the font
         // baseline and clipped rather than fitted, so neighbouring cells line up as well as the
         // face allows (same rule as SdlCellGlyphRasterizer.ModeFor).
-        if ((uint)ch is >= 0x2500 and <= 0x259F)
+        if (Rendering.Fonts.CellGlyphRepertoire.IsGraphic(ch))
             return SdlGlyphRenderClass.FontCell;
 
         return SdlGlyphRenderClass.Natural;

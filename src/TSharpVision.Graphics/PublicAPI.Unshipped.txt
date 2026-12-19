@@ -1,1 +1,101 @@
 #nullable enable
+TSharpVision.Tvf.TvfException
+TSharpVision.Tvf.TvfException.TvfException(string! message) -> void
+TSharpVision.Tvf.TvfException.TvfException(string! message, System.Exception? innerException) -> void
+TSharpVision.Tvf.TvfFont
+TSharpVision.Tvf.TvfFont.Baseline.get -> int
+TSharpVision.Tvf.TvfFont.GetGlyph(int scalar) -> TSharpVision.Tvf.TvfGlyph?
+TSharpVision.Tvf.TvfFont.GetLegacyGlyph(string! mapName, int code) -> TSharpVision.Tvf.TvfGlyph?
+TSharpVision.Tvf.TvfFont.Glyphs.get -> System.Collections.Generic.IReadOnlyDictionary<int, TSharpVision.Tvf.TvfGlyph!>!
+TSharpVision.Tvf.TvfFont.Height.get -> int
+TSharpVision.Tvf.TvfFont.LegacyMaps.get -> System.Collections.Generic.IReadOnlyDictionary<string!, TSharpVision.Tvf.TvfLegacyMap!>!
+TSharpVision.Tvf.TvfFont.Metadata.get -> TSharpVision.Tvf.TvfMetadata!
+TSharpVision.Tvf.TvfFont.Save(System.IO.Stream! stream) -> void
+TSharpVision.Tvf.TvfFont.Save(string! path) -> void
+TSharpVision.Tvf.TvfFont.SourceHeight.get -> int
+TSharpVision.Tvf.TvfFont.SourceWidth.get -> int
+TSharpVision.Tvf.TvfFont.ToArray() -> byte[]!
+TSharpVision.Tvf.TvfFont.ToBuilder() -> TSharpVision.Tvf.TvfFontBuilder!
+TSharpVision.Tvf.TvfFont.Unicode.get -> System.Collections.Generic.IReadOnlyDictionary<int, int>!
+TSharpVision.Tvf.TvfFont.Width.get -> int
+TSharpVision.Tvf.TvfFontBuilder
+TSharpVision.Tvf.TvfFontBuilder.AddGlyph(TSharpVision.Tvf.TvfGlyph! glyph) -> int
+TSharpVision.Tvf.TvfFontBuilder.Baseline.get -> int
+TSharpVision.Tvf.TvfFontBuilder.Baseline.set -> void
+TSharpVision.Tvf.TvfFontBuilder.Build() -> TSharpVision.Tvf.TvfFont!
+TSharpVision.Tvf.TvfFontBuilder.Glyphs.get -> System.Collections.Generic.IReadOnlyDictionary<int, TSharpVision.Tvf.TvfGlyph!>!
+TSharpVision.Tvf.TvfFontBuilder.Height.get -> int
+TSharpVision.Tvf.TvfFontBuilder.LegacyMaps.get -> System.Collections.Generic.IReadOnlyDictionary<string!, TSharpVision.Tvf.TvfLegacyMap!>!
+TSharpVision.Tvf.TvfFontBuilder.MapUnicode(int scalar, int glyphId) -> void
+TSharpVision.Tvf.TvfFontBuilder.Metadata.get -> TSharpVision.Tvf.TvfMetadata!
+TSharpVision.Tvf.TvfFontBuilder.Metadata.set -> void
+TSharpVision.Tvf.TvfFontBuilder.RemoveGlyph(int id) -> bool
+TSharpVision.Tvf.TvfFontBuilder.RemoveLegacyMap(string! name) -> bool
+TSharpVision.Tvf.TvfFontBuilder.SetGlyph(int id, TSharpVision.Tvf.TvfGlyph! glyph) -> void
+TSharpVision.Tvf.TvfFontBuilder.SetLegacyMap(TSharpVision.Tvf.TvfLegacyMap! map) -> void
+TSharpVision.Tvf.TvfFontBuilder.SetSourceSize(int width, int height) -> void
+TSharpVision.Tvf.TvfFontBuilder.TvfFontBuilder(int width, int height, int baseline, TSharpVision.Tvf.TvfMetadata! metadata) -> void
+TSharpVision.Tvf.TvfFontBuilder.Unicode.get -> System.Collections.Generic.IReadOnlyDictionary<int, int>!
+TSharpVision.Tvf.TvfFontBuilder.UnmapUnicode(int scalar) -> bool
+TSharpVision.Tvf.TvfFontBuilder.Width.get -> int
+TSharpVision.Tvf.TvfFormat
+TSharpVision.Tvf.TvfGlyph
+TSharpVision.Tvf.TvfGlyph.Equals(TSharpVision.Tvf.TvfGlyph? other) -> bool
+TSharpVision.Tvf.TvfGlyph.Height.get -> int
+TSharpVision.Tvf.TvfGlyph.Inverted() -> TSharpVision.Tvf.TvfGlyph!
+TSharpVision.Tvf.TvfGlyph.IsBlank.get -> bool
+TSharpVision.Tvf.TvfGlyph.RowBytes.get -> int
+TSharpVision.Tvf.TvfGlyph.Rows.get -> System.ReadOnlySpan<byte>
+TSharpVision.Tvf.TvfGlyph.Width.get -> int
+TSharpVision.Tvf.TvfGlyph.WithPixel(int x, int y, bool ink) -> TSharpVision.Tvf.TvfGlyph!
+TSharpVision.Tvf.TvfGlyph.this[int x, int y].get -> bool
+TSharpVision.Tvf.TvfInversePolicy
+TSharpVision.Tvf.TvfInversePolicy.HighBitInverse = 1 -> TSharpVision.Tvf.TvfInversePolicy
+TSharpVision.Tvf.TvfInversePolicy.None = 0 -> TSharpVision.Tvf.TvfInversePolicy
+TSharpVision.Tvf.TvfLegacyMap
+TSharpVision.Tvf.TvfLegacyMap.Entries.get -> System.Collections.Generic.IReadOnlyDictionary<int, int>!
+TSharpVision.Tvf.TvfLegacyMap.InversePolicy.get -> TSharpVision.Tvf.TvfInversePolicy
+TSharpVision.Tvf.TvfLegacyMap.Name.get -> string!
+TSharpVision.Tvf.TvfLegacyMap.TryResolve(int code, out int glyphId, out bool inverse) -> bool
+TSharpVision.Tvf.TvfLegacyMap.TvfLegacyMap(string! name, TSharpVision.Tvf.TvfInversePolicy inversePolicy = TSharpVision.Tvf.TvfInversePolicy.None, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<int, int>>? entries = null) -> void
+TSharpVision.Tvf.TvfMetadata
+TSharpVision.Tvf.TvfMetadata.<Clone>$() -> TSharpVision.Tvf.TvfMetadata!
+TSharpVision.Tvf.TvfMetadata.Attribution.get -> string!
+TSharpVision.Tvf.TvfMetadata.Attribution.init -> void
+TSharpVision.Tvf.TvfMetadata.Deconstruct(out string! Family, out string! Description, out string! Source, out string! Attribution) -> void
+TSharpVision.Tvf.TvfMetadata.Description.get -> string!
+TSharpVision.Tvf.TvfMetadata.Description.init -> void
+TSharpVision.Tvf.TvfMetadata.Equals(TSharpVision.Tvf.TvfMetadata? other) -> bool
+TSharpVision.Tvf.TvfMetadata.Family.get -> string!
+TSharpVision.Tvf.TvfMetadata.Family.init -> void
+TSharpVision.Tvf.TvfMetadata.Source.get -> string!
+TSharpVision.Tvf.TvfMetadata.Source.init -> void
+TSharpVision.Tvf.TvfMetadata.TvfMetadata(string! Family, string! Description = "", string! Source = "", string! Attribution = "") -> void
+TSharpVision.Tvf.TvfMetadata.Validate() -> string?
+const TSharpVision.Tvf.TvfFormat.Extension = ".tvf" -> string!
+const TSharpVision.Tvf.TvfFormat.MaxFileBytes = 16777216 -> int
+const TSharpVision.Tvf.TvfFormat.MaxGlyphId = 16777215 -> int
+const TSharpVision.Tvf.TvfFormat.MaxGlyphs = 65536 -> int
+const TSharpVision.Tvf.TvfFormat.MaxLegacyMapName = 32 -> int
+const TSharpVision.Tvf.TvfFormat.MaxLegacyMaps = 16 -> int
+const TSharpVision.Tvf.TvfFormat.MaxSide = 64 -> int
+const TSharpVision.Tvf.TvfFormat.MaxUnicodeEntries = 131072 -> int
+const TSharpVision.Tvf.TvfFormat.Version = 1 -> int
+override TSharpVision.Tvf.TvfGlyph.Equals(object? obj) -> bool
+override TSharpVision.Tvf.TvfGlyph.GetHashCode() -> int
+override TSharpVision.Tvf.TvfMetadata.Equals(object? obj) -> bool
+override TSharpVision.Tvf.TvfMetadata.GetHashCode() -> int
+override TSharpVision.Tvf.TvfMetadata.ToString() -> string!
+static TSharpVision.Tvf.TvfFont.Load(System.IO.Stream! stream) -> TSharpVision.Tvf.TvfFont!
+static TSharpVision.Tvf.TvfFont.Load(System.ReadOnlySpan<byte> file) -> TSharpVision.Tvf.TvfFont!
+static TSharpVision.Tvf.TvfFont.Load(string! path) -> TSharpVision.Tvf.TvfFont!
+static TSharpVision.Tvf.TvfFormat.HasSignature(System.ReadOnlySpan<byte> data) -> bool
+static TSharpVision.Tvf.TvfFormat.IsTvfPath(string! path) -> bool
+static TSharpVision.Tvf.TvfGlyph.Blank(int width, int height) -> TSharpVision.Tvf.TvfGlyph!
+static TSharpVision.Tvf.TvfGlyph.Create(int width, int height, System.Func<int, int, bool>! ink) -> TSharpVision.Tvf.TvfGlyph!
+static TSharpVision.Tvf.TvfGlyph.FromRows(int width, int height, System.ReadOnlySpan<byte> rows) -> TSharpVision.Tvf.TvfGlyph!
+static TSharpVision.Tvf.TvfGlyph.GetRowBytes(int width) -> int
+static TSharpVision.Tvf.TvfMetadata.operator !=(TSharpVision.Tvf.TvfMetadata? left, TSharpVision.Tvf.TvfMetadata? right) -> bool
+static TSharpVision.Tvf.TvfMetadata.operator ==(TSharpVision.Tvf.TvfMetadata? left, TSharpVision.Tvf.TvfMetadata? right) -> bool
+TSharpVision.Tvf.TvfFontBuilder.SourceHeight.get -> int
+TSharpVision.Tvf.TvfFontBuilder.SourceWidth.get -> int

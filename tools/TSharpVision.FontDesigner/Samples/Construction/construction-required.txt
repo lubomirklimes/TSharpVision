@@ -1,0 +1,16 @@
+# The characters the synthetic construction must reach. Project-authored, for the construction sample.
+# A chars: line takes every character after the colon, so its comment goes on the line above.
+blank: U+0020 U+00A0                    # space and no-break space, without ink
+# the letters the base font has
+chars: ACDEILNORSTUYZacdeilnorstuyz
+U+0030-U+0039                           # digits: from the reference font
+chars: !?.-'
+# Czech and Slovak letters the base letters allow
+chars: ÁČĎÉÍĽŇÓŘŠŤÚÝŽáčďéíľňóřšťúýž
+# made by recipes
+chars: øǿɐ¿°‐−
+U+2500 U+2502 U+250C U+2510 U+2514 U+2518 U+251C U+2524 U+252C U+2534 U+253C  # light box drawing
+U+2550-U+256C                           # double and mixed box drawing
+U+2580 U+2584 U+2588 U+258C U+2590      # halves and the full block
+U+2591-U+2593                           # shades
+U+2190-U+2193 U+25A0 U+25B2 U+25BA U+25BC U+25C4  # arrows and geometric symbols

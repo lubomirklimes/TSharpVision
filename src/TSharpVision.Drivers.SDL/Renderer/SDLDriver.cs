@@ -40,6 +40,9 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     private SdlDirtyReason _pendingReasons = SdlDirtyReason.Initial;
     private int           _dirtyRenderCount;
 
+    /// <summary>Settable for tests, which bring their own clock.</summary>
+    internal SdlResizeRepaint ResizeRepaint { get; set; } = new();
+
     // ── Motion coalescing ────────────────────────────────────────────────────
     // Accumulate SDL mouse-motion events across the drain loop; emit at most one
     // TEvent per drain cycle so the framework jumps to the latest cursor position.
@@ -55,6 +58,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     // ── Idle wait ────────────────────────────────────────────────────────────
     // Use SDL_WaitEventTimeout rather than busy-spinning when the UI is idle.
     private readonly SdlIdleWait _idleWait = new();
+    internal SdlIdleWait IdleWaitForTesting { init => _idleWait = value; }
 
     // Character grid dimensions — updated on window resize.
     private ushort _cols = 120;
@@ -67,15 +71,17 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     private ScreenBuffer? screenBuffer;
     private SDLRenderer? sdlRenderer;
     private bool _attached;
-    // 0 = hidden; 100 = block; other non-zero = underline.
-    // Initialised to 100 (block) so TScreen.SetCrtData() saves a non-zero
-    // CursorLines before hiding the cursor for the first draw pass.
-    private ushort _cursorType = 100;
+    private int  _ownerThread; // 0: no window (tests drive an attached driver without one)
+    // As core encodes it (CursorShape). It starts as a line: TScreen.SetCrtData() keeps the startup shape as
+    // CursorLines, the caret of insert mode; overwrite mode asks for a block itself.
+    private ushort _cursorType = CursorShape.Line;
     private int _caretX;
     private int _caretY;
     private readonly Queue<TEvent> _pendingKeys = new();
     private readonly SdlModifierTranslator _modifierTranslator = new();
     private readonly SdlHeldKeyTracker _heldKeys = new();
+    internal SdlHeldKeyTracker HeldKeysForTesting => _heldKeys;
+    private readonly SdlTextInputArea _textInputArea = new();
 
     // Held button mask for motion events, and last-seen modifier
     // state for TextInput shift-state reconstruction.
@@ -103,23 +109,19 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         TextCapabilities.WideCells | TextCapabilities.ClusterText
         | (sdlRenderer?.ColorGlyphsAvailable == true ? TextCapabilities.ColorGlyphs : TextCapabilities.None);
 
-    /// <summary>Optional rendering callback invoked while pumping messages; initialization installs a callback that renders the screen buffer.</summary>
+    /// <summary>The callback that draws the cells when the screen has changed. It is part of the driver and no message loop.</summary>
+    /// <remarks>
+    /// The driver sets it itself in <see cref="AllocateScreenBuffer"/>, at the start and whenever the size changes, so another value does
+    /// not last. Applications have no need for it; it stays public for compatibility.
+    /// </remarks>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
     public Action<IRenderer>? MessageLoop { get; set; }
 
     /// <summary>The typed font fitting mode resolved during initialization.</summary>
     internal FontFitMode FontFit { get; private set; }
 
     /// <inheritdoc />
-    public void Initialize() => Initialize(() =>
-    {
-        // One native close must reach the application as one cmQuit: by default SDL follows
-        // SDL_EVENT_WINDOW_CLOSE_REQUESTED on the last window with a synthesized SDL_EVENT_QUIT, and the
-        // second request would bypass an application's veto or quit confirmation. Genuine OS/signal
-        // quits still arrive as SDL_EVENT_QUIT.
-        SDL3.SDL.SetHint(SDL3.SDL.Hints.QuitOnLastWindowClose, "0");
-        if (!SDL3.SDL.Init(SDL3.SDL.InitFlags.Video))
-            throw new InvalidOperationException($"SDL_Init failed: {SDL3.SDL.GetError()}");
-    });
+    public void Initialize() => Initialize(SdlVideoStartup.Start);
 
     /// <summary>
     /// Test seam: makes startup fail right after <c>SDL_Init</c>. Process-wide, read when an instance is
@@ -129,6 +131,15 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
 
     /// <summary>Test seam: makes this instance's startup fail right after <c>SDL_Init</c>.</summary>
     internal bool FailStartupForTesting { get; set; } = FailStartupForAllInstancesForTesting;
+
+    // As SDLGpuRenderer.AssertOwner: SDL allows its window, event and renderer calls only on the window's thread.
+    private void AssertOwner([System.Runtime.CompilerServices.CallerMemberName] string operation = "")
+    {
+        if (_ownerThread != 0 && _ownerThread != Environment.CurrentManagedThreadId)
+            throw new InvalidOperationException(
+                $"SDL renderer driver: {operation} was called on another thread than the one that created the window. " +
+                "SDL allows its window, event and drawing calls only there; post the work to the application's event loop instead.");
+    }
 
     // Injectable first native operation for headless failure regression tests.
     internal void Initialize(Action initializeVideo)
@@ -173,7 +184,9 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             // Clean up window, renderer, and SDL state on failure so nothing leaks.
             var graphics = ScreenDriverFactory.Configuration?.Graphics;
             _scale = SdlDisplayScale.Query(window);
-            sdlRenderer = new SDLRenderer(renderer, graphics?.FontName, graphics?.FontSize, FontFit, _scale.Density)
+            // [graphics] fontName may name a bitmap (.tvf) font; [sdl] fontScale / graphicGlyphs then apply.
+            var baseFont = SdlBaseFontOptions.From(graphics, ScreenDriverFactory.RegisterConfigSection<Config.SdlDriverConfiguration>());
+            sdlRenderer = new SDLRenderer(renderer, baseFont, FontFit, _scale.Density)
             {
                 GraphicsFrame = _graphicsLayers.Frame,
             };
@@ -181,14 +194,18 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             // Adopt font-derived cell dimensions from the renderer, then resize the window so
             // its drawable holds exactly the grid of drawable cells.
             _metrics = sdlRenderer.Metrics;
+            // TV20-R1f: a bitmap base font's grid is reduced to what the display holds; TrueType unchanged.
+            (_cols, _rows) = SdlStartupGeometry.StartupGrid(sdlRenderer.BaseFont.IsBitmap, _cols, _rows, _metrics, _scale,
+                SdlStartupGeometry.UsableWindowArea(window), "SDLRenderer");
             var (finalW, finalH) = _metrics.WindowSizeForGrid(GetCols(), GetRows(), _scale);
-            SDL3.SDL.SetWindowSize(window, finalW, finalH);
+            SdlStartupGeometry.ResizeWindow(window, finalW, finalH);
             _scale = SdlDisplayScale.Query(window);
 
             // Log SDL window / display diagnostics and apply VSync configuration.
             sdlRenderer.LogWindowDiagnostics(window, renderer);
 
             _idleWait.Initialize();
+            _ownerThread = Environment.CurrentManagedThreadId;
             _attached = true;
             TScreen.ScreenWidth  = GetCols();
             TScreen.ScreenHeight = GetRows();
@@ -197,6 +214,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             // delivered for printable keystrokes.  Without this call the
             // KeyDown handler skips printable keys (deferring to TextInput)
             // but TextInput events never arrive, so all typing is lost.
+            _textInputArea.Forget();
             SDL3.SDL.StartTextInput(window);
 
             // Register SDL clipboard so that editor copy/paste routes through SDL3.
@@ -211,7 +229,8 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             if (window   != IntPtr.Zero) { try { SDL3.SDL.DestroyWindow(window);     } catch { } window   = IntPtr.Zero; }
             if (sdlInitialized) { try { SDL3.SDL.Quit(); } catch { } }
             _attached = false;
-            throw new InvalidOperationException($"{GetType().Name} initialization failed: {ex.Message}", ex);
+            _ownerThread = 0;
+            throw new InvalidOperationException($"{GetType().Name} initialization failed: {SdlNativeLibraryFailure.Describe(ex)}", ex);
         }
     }
 
@@ -231,6 +250,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     {
         if (columns < 2 || rows < 1) throw new ArgumentOutOfRangeException(nameof(columns));
         if (!_attached) { _cols = columns; _rows = rows; return; }
+        AssertOwner();
         var (w, h) = _metrics.WindowSizeForGrid(columns, rows, _scale);
         if (!SDL3.SDL.SetWindowSize(window, w, h) || !SDL3.SDL.SyncWindow(window))
             throw new NotSupportedException("SDL window resize rejected: " + SDL3.SDL.GetError());
@@ -257,9 +277,10 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             wakeSignal.WaitOne(timeoutMilliseconds < 0 ? 100 : Math.Min(timeoutMilliseconds, 100));
             return;
         }
+        AssertOwner();
         if (_dirty || _pendingKeys.Count != 0 || _heldKeys.HasPendingKeypadPress) return;
         sdlRenderer?.RecordIdleWait();
-        _idleWait.Wait(timeoutMilliseconds, wakeSignal, ProcessSdlEvent);
+        _idleWait.Wait(ResizeRepaint.Limit(timeoutMilliseconds), wakeSignal, ProcessSdlEvent);
         FlushPendingMotion();
     }
 
@@ -267,11 +288,13 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     public void PumpMessages()
     {
         if (!_attached) return;
+        AssertOwner();
 
         // ── Render (if dirty) ──────────────────────────────────────────────
         // Render at the top so we always show the buffer that WriteBuf() wrote
         // in the *previous* iteration — WriteBuf is called by the framework
         // after PumpMessages returns, so dirty=true here means the buffer is fresh.
+        if (ResizeRepaint.TakeDue()) MarkDirty(SdlDirtyReason.WindowEvent);
         if (_dirty)
         {
             var reasons = _pendingReasons;
@@ -288,6 +311,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         // Motion events are accumulated into the coalescer; a single TEvent
         // for the latest position is flushed after all events are drained.
         // Non-motion events flush the coalescer first to preserve ordering.
+        ReportTextInputArea();
         ResetDrainCounters();
         while (SDL3.SDL.PollEvent(out var e))
         {
@@ -330,7 +354,8 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
                     ProcessOrdinaryKeyUp(kc, mod);
                     break;
                 }
-                ProcessOrdinaryKeyDown(kc, mod);
+                _heldKeys.ReadOptionKeys(mod, _attached);
+                ProcessOrdinaryKeyDown(kc, mod, _heldKeys.HasAltGrSymbol(e.Key.Scancode, _attached));
                 break;
             }
 
@@ -411,6 +436,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
                 FlushPendingMotion();
                 RefreshDisplayScale();
                 // _dirty / MarkDirty called inside ApplyDisplayScale / HandleWindowResize
+                ResizeRepaint.SizeChanged();
                 break;
             }
 
@@ -585,7 +611,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     public void SetCursorType(ushort cursorType)
     {
         _cursorType = cursorType;
-        sdlRenderer?.SetCursor(_caretX, _caretY, _cursorType);
+        sdlRenderer?.SetCursor(_caretX, _caretY, CursorShape.Normalize(_cursorType));
         MarkDirty(SdlDirtyReason.CursorChange);
     }
 
@@ -596,6 +622,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     /// <inheritdoc />
     public void Shutdown()
     {
+        AssertOwner(); // refused before anything is stopped, so that the owner can still do it properly
         _idleWait.Stop();
         TEventQueue.Wake();
         _graphicsLayers.Clear();
@@ -609,6 +636,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         if (window   != IntPtr.Zero) { SDL3.SDL.DestroyWindow(window);     window   = IntPtr.Zero; }
         SDL3.SDL.Quit();
         _attached = false;
+        _ownerThread = 0;
         ClipboardService.Reset();
     }
 
@@ -630,7 +658,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     {
         _caretX = x;
         _caretY = y;
-        sdlRenderer?.SetCursor(_caretX, _caretY, _cursorType);
+        sdlRenderer?.SetCursor(_caretX, _caretY, CursorShape.Normalize(_cursorType));
         MarkDirty(SdlDirtyReason.CursorChange);
     }
 
@@ -682,7 +710,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
 
     internal void ProcessTextInput(string text, ushort modifierState)
     {
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text) || _heldKeys.TakeTextOfShortcut()) return;
         FlushPendingMotion();
         TEvent ev = SdlTextInput.CreateEvent(text, SdlKeyTranslator.ToShiftState(modifierState));
         ev.keyDown = _heldKeys.TextCommitted(ev.keyDown);
@@ -703,16 +731,27 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         return true;
     }
 
-    internal bool ProcessOrdinaryKeyDown(uint keycode, ushort modifierState)
+    internal bool ProcessOrdinaryKeyDown(uint keycode, ushort modifierState) =>
+        ProcessOrdinaryKeyDown(keycode, modifierState, altGrSymbol: false);
+
+    internal bool ProcessOrdinaryKeyDown(uint keycode, ushort modifierState, bool altGrSymbol)
     {
         // A keypad press still waiting for text is followed by no commit once another key arrives.
         PublishPendingKeypadPress();
         // Layout-correct printable input arrives later through SDL_TEXTINPUT.
-        if (!_heldKeys.KeyDown(keycode, modifierState, out TEvent ev)) return false;
+        if (!_heldKeys.KeyDown(keycode, modifierState, out TEvent ev, altGrSymbol)) return false;
         FlushPendingMotion();
         _pendingKeys.Enqueue(ev);
         MarkDirty(SdlDirtyReason.KeyInput);
         return true;
+    }
+
+    // An input method shows its composition and candidates at the caret cell.
+    private void ReportTextInputArea()
+    {
+        if (_cursorType == 0) return;
+        _textInputArea.Report(window, SdlTextInputArea.OfCaret(
+            _caretX, _caretY, _metrics.PixelWidth, _metrics.PixelHeight, _scale.ScaleX, _scale.ScaleY));
     }
 
     // Everything a drain of SDL events leaves pending is published once the queue is empty.

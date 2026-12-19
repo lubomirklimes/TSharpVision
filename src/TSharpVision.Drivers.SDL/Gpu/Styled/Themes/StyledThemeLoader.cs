@@ -788,6 +788,8 @@ internal static class StyledThemePaths
         else if (OperatingSystem.IsMacOS())
         {
             yield return "/System/Library/Fonts";
+            // Where macOS ships Arial, Verdana, Courier New and the other fonts that themes name for other systems.
+            yield return "/System/Library/Fonts/Supplemental";
             yield return "/Library/Fonts";
             yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Fonts");
         }

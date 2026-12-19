@@ -97,6 +97,11 @@ internal static class OutlineImport
     private static OutlineResult Rasterize(byte[] bytes, string name, OutlineOptions options, int[] scalars, CancellationToken cancel)
     {
         (int width, int height, _, int baseline) = options.Cell;
+        // SDL itself must be loaded before SDL_ttf. The packaged SDL_ttf finds its SDL dependency (libSDL3.so.0,
+        // @rpath/libSDL3.0.dylib) only as a library already in the process: it carries no search path to the folder
+        // beside it. The driver always starts SDL first; an import may run before any driver, as in the tests.
+        // Windows resolves the DLL beside it, so the order only matters on Linux and macOS.
+        _ = SDL3.SDL.GetVersion();
         // Counted by SDL_ttf: this does not disturb the driver's own initialization.
         if (!SDL3.TTF.Init()) throw new FontImportException($"SDL_ttf is not available: {SDL3.SDL.GetError()}");
         IntPtr memory = Marshal.AllocHGlobal(bytes.Length);

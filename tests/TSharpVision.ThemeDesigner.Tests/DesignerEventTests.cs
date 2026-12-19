@@ -14,6 +14,17 @@ public sealed class DesignerEventTests
 {
     private static string Read(string path) => File.ReadAllText(path);
 
+    // The full path with every symbolic link on the way replaced by its target (what getcwd reports).
+    private static string WithLinksResolved(string path)
+    {
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string? parent = Path.GetDirectoryName(full);
+        if (parent == null) return full;
+        string here = Path.Combine(WithLinksResolved(parent), Path.GetFileName(full));
+        FileSystemInfo? target = new DirectoryInfo(here).ResolveLinkTarget(returnFinalTarget: true);
+        return target == null ? here : WithLinksResolved(target.FullName);
+    }
+
     private static string? Colour(string file, string token)
     {
         using JsonDocument json = JsonDocument.Parse(Read(file));
@@ -651,7 +662,10 @@ public sealed class DesignerEventTests
             .Alt('N').Type(target).Key(Keys.kbEnter)
             .Do(() =>
             {
-                Assert.Equal(target, Assert.IsType<SaveAsDialog>(h.Modal()).FolderInput.Data, ignoreCase: true);
+                // The picker reports the folder as the operating system names it: on macOS the temporary folder
+                // under /var is /private/var (a link), so the two names are compared as the folders they are.
+                Assert.Equal(WithLinksResolved(target), WithLinksResolved(Assert.IsType<SaveAsDialog>(h.Modal()).FolderInput.Data),
+                    ignoreCase: true);
                 Assert.Equal(current, Directory.GetCurrentDirectory());
             })
             .Key(Keys.kbEsc).Alt('X');

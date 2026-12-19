@@ -297,15 +297,24 @@ public sealed class TvfRasterE8d4Tests
                 ["memory-part/f.tvf"] = TvfWriter.Write(part),
             };
             using SdlUiTextRasterizer full = Text("memory-full/f.tvf", memory: memory), partial = Text("memory-part/f.tvf", memory: memory);
-            using var builtIn = new SdlUiTextRasterizer(SdlFontLocator.ProbeFontPath(), null, SdlFontLocator.ProbeFontPath()!,
-                20, 27, SdlFallbackFontChain.Resolve(), StyledTextRendering.Crisp);
+            string mono = SdlFontLocator.ProbeFontPath()!;
+            IReadOnlyList<SdlFallbackFont> chain = SdlFallbackFontChain.Resolve();
 
             Assert.NotEqual(full.RasterizeText("Č", StyledFontWeight.Regular, 0, -1, 0)!.Rgba,
                 partial.RasterizeText("Č", StyledFontWeight.Regular, 0, -1, 0)!.Rgba);
             foreach (string cluster in new[] { "Č", "Ω" })
             {
                 StyledTextRaster fallback = partial.RasterizeText(cluster, StyledFontWeight.Regular, 0, -1, 0)!;
-                Assert.Equal(InkRows(builtIn.RasterizeText(cluster, StyledFontWeight.Regular, 0, -1, 0)!), InkRows(fallback));
+                // The oracle is the face the documented rule picks (Latin from the cell font, anything else from the
+                // first fallback font that has it), at the theme's size and never shrunk, so "whole" means no row cut.
+                // Which monospace font and which fallback fonts are installed differs between machines (Windows Server
+                // runners have Consolas but no Cascadia or JetBrains Mono), so the face is looked up, not assumed.
+                string source = FallbackSource(cluster, mono, chain);
+                using var reference = new SdlUiTextRasterizer(source, null, mono, 20, 64, chain, StyledTextRendering.Crisp);
+                Assert.Equal(20f, reference.TitlePointSize);
+                int whole = InkRows(reference.RasterizeText(cluster, StyledFontWeight.Regular, 0, -1, 0)!);
+                Assert.True(whole == InkRows(fallback),
+                    $"'{cluster}' from {Path.GetFileName(source)}: {whole} ink rows whole, {InkRows(fallback)} in the TVF run");
             }
             // A combining sequence is not stacked into a cell of the bitmap font.
             Assert.NotEqual(full.RasterizeText("č", StyledFontWeight.Regular, 0, -1, 0)!.Rgba,
@@ -341,6 +350,22 @@ public sealed class TvfRasterE8d4Tests
             Assert.Contains("signature", Assert.Throws<InvalidOperationException>(() => Text("memory-bad/f.tvf", memory: memory)).Message);
         }
         finally { SDL3.TTF.Quit(); }
+    }
+
+    // Where SdlUiTextRasterizer takes a character that a theme face lacks (docs/styled-themes.md, "Fitting").
+    private static string FallbackSource(string cluster, string mono, IReadOnlyList<SdlFallbackFont> chain)
+    {
+        int scalar = char.ConvertToUtf32(cluster, 0);
+        if (scalar < 0x250) return mono;
+        foreach (SdlFallbackFont f in chain)
+        {
+            if (f.Role == SdlFallbackFontRole.Emoji) continue;
+            IntPtr handle = SDL3.TTF.OpenFont(f.Path, 20);
+            if (handle == IntPtr.Zero) continue;
+            try { if (SDL3.TTF.FontHasGlyph(handle, (uint)scalar)) return f.Path; }
+            finally { SDL3.TTF.CloseFont(handle); }
+        }
+        return mono;
     }
 
     private static int InkRows(StyledTextRaster raster)

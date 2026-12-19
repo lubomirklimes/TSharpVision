@@ -13,6 +13,9 @@ public sealed class Parser
     private readonly List<Diagnostic> _diag;
     private int _pos;
 
+    // Source offset just past the most recently consumed token (statement end tracking).
+    private int _lastEnd;
+
     public Parser(List<Token> tokens, List<Diagnostic> diagnostics)
     {
         _tokens = tokens;
@@ -60,7 +63,11 @@ public sealed class Parser
                 $"Invalid integer constant '{val.Value}'", val.Line, val.Column));
             return null;
         }
-        return new ConstDirective { Name = name.Value, Value = intVal, Line = kw.Line, Column = kw.Column };
+        return new ConstDirective
+        {
+            Name = name.Value, Value = intVal, Line = kw.Line, Column = kw.Column,
+            Syntax = new StatementSyntax { Start = kw.Offset, End = _lastEnd },
+        };
     }
 
     // ── Resource declaration ──────────────────────────────────────────────────
@@ -92,12 +99,20 @@ public sealed class Parser
 
         if (!ExpectPunct(TokenKind.OpenBrace, "'{'")) { SkipToCloseBrace(); return null; }
 
+        var syntax = new StatementSyntax
+        {
+            Start      = kw.Offset,
+            TitleStart = keyTok.Offset,
+            TitleEnd   = keyTok.EndOffset,
+            BodyStart  = _lastEnd,
+        };
         var decl = new ResourceDecl
         {
             Kind   = kind,
             Key    = keyTok.Value,
             Line   = kw.Line,
             Column = kw.Column,
+            Syntax = syntax,
         };
 
         switch (kind)
@@ -108,7 +123,9 @@ public sealed class Parser
             case ResourceKind.Strings:   decl.Strings   = ParseStringsBody();   break;
         }
 
+        syntax.BodyEnd = Peek().Offset;
         if (!ExpectPunct(TokenKind.CloseBrace, "'}'")) { /* best-effort */ }
+        syntax.End = _lastEnd;
 
         return decl;
     }
@@ -121,6 +138,8 @@ public sealed class Parser
         bool hasBounds  = false;
         bool hasTitle   = false;
         bool hasPalette = false;
+        bool hasHelp    = false;
+        bool hasOptions = false;
 
         while (!AtEof() && !PeekKind(TokenKind.CloseBrace))
         {
@@ -134,9 +153,15 @@ public sealed class Parser
                             _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
                                 "Duplicate 'bounds' field in dialog", t.Line, t.Column));
                         Advance();
-                        body.Bounds  = ParseBoundsArgs(t);
-                        hasBounds    = true;
-                        ExpectPunct(TokenKind.Semicolon, "';' after bounds");
+                        {
+                            var field = BeginField(body.Fields, "bounds", t);
+                            int valueStart = Peek().Offset;
+                            body.Bounds  = ParseBoundsArgs(t);
+                            AddPositional(field, valueStart);
+                            hasBounds    = true;
+                            ExpectPunct(TokenKind.Semicolon, "';' after bounds");
+                            field.Syntax.End = _lastEnd;
+                        }
                         continue;
 
                     case "title":
@@ -144,10 +169,19 @@ public sealed class Parser
                             _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
                                 "Duplicate 'title' field in dialog", t.Line, t.Column));
                         Advance();
-                        var titleTok = Expect(TokenKind.StringLiteral, "title string");
-                        body.Title   = titleTok?.Value ?? string.Empty;
-                        hasTitle     = true;
-                        ExpectPunct(TokenKind.Semicolon, "';' after title");
+                        {
+                            var field = BeginField(body.Fields, "title", t);
+                            var titleTok = Expect(TokenKind.StringLiteral, "title string");
+                            body.Title   = titleTok?.Value ?? string.Empty;
+                            if (titleTok != null)
+                            {
+                                field.Syntax.TitleStart = titleTok.Offset;
+                                field.Syntax.TitleEnd   = titleTok.EndOffset;
+                            }
+                            hasTitle     = true;
+                            ExpectPunct(TokenKind.Semicolon, "';' after title");
+                            field.Syntax.End = _lastEnd;
+                        }
                         continue;
 
                     case "palette":
@@ -155,10 +189,48 @@ public sealed class Parser
                             _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
                                 "Duplicate 'palette' field in dialog", t.Line, t.Column));
                         Advance();
-                        var palTok  = Expect(TokenKind.Identifier, "palette name");
-                        body.Palette = palTok?.Value ?? "wpGrayDialog";
-                        hasPalette   = true;
-                        ExpectPunct(TokenKind.Semicolon, "';' after palette");
+                        {
+                            var field = BeginField(body.Fields, "palette", t);
+                            int valueStart = Peek().Offset;
+                            var palTok  = Expect(TokenKind.Identifier, "palette name");
+                            body.Palette = palTok?.Value ?? "wpGrayDialog";
+                            AddPositional(field, valueStart);
+                            hasPalette   = true;
+                            ExpectPunct(TokenKind.Semicolon, "';' after palette");
+                            field.Syntax.End = _lastEnd;
+                        }
+                        continue;
+
+                    case "help":
+                        if (hasHelp)
+                            _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
+                                "Duplicate 'help' field in dialog", t.Line, t.Column));
+                        Advance();
+                        {
+                            var field = BeginField(body.Fields, "help", t);
+                            int valueStart = Peek().Offset;
+                            body.Help = ParseSymbolOrNumber("help context identifier or number");
+                            AddPositional(field, valueStart);
+                            hasHelp = true;
+                            ExpectPunct(TokenKind.Semicolon, "';' after help");
+                            field.Syntax.End = _lastEnd;
+                        }
+                        continue;
+
+                    case "options":
+                        if (hasOptions)
+                            _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
+                                "Duplicate 'options' field in dialog", t.Line, t.Column));
+                        Advance();
+                        {
+                            var field = BeginField(body.Fields, "options", t);
+                            int valueStart = Peek().Offset;
+                            body.Options = ParseInt("options value");
+                            AddPositional(field, valueStart);
+                            hasOptions = true;
+                            ExpectPunct(TokenKind.Semicolon, "';' after options");
+                            field.Syntax.End = _lastEnd;
+                        }
                         continue;
 
                     // Known control keywords
@@ -168,6 +240,11 @@ public sealed class Parser
                     case "input":
                     case "checkbox":
                     case "radio":
+                    case "listbox":
+                    case "memo":
+                    case "scrollbar":
+                    case "inputlong":
+                    case "multicheck":
                         var ctrl = ParseControl();
                         if (ctrl != null) body.Controls.Add(ctrl);
                         continue;
@@ -189,31 +266,52 @@ public sealed class Parser
 
     // ── Control declaration ───────────────────────────────────────────────────
 
-    // control-kind "title" { attr* } ;
+    // control-kind ["title"] attr* ;
+    // The title is required except for listbox, memo, scrollbar and inputlong.
     private ControlDecl? ParseControl()
     {
         var kindTok = Consume();
         ControlKind kind = kindTok.Value switch
         {
-            "button"   => ControlKind.Button,
-            "static"   => ControlKind.Static,
-            "label"    => ControlKind.Label,
-            "input"    => ControlKind.Input,
-            "checkbox" => ControlKind.Checkbox,
-            "radio"    => ControlKind.Radio,
-            _          => ControlKind.Static, // unreachable
+            "button"     => ControlKind.Button,
+            "static"     => ControlKind.Static,
+            "label"      => ControlKind.Label,
+            "input"      => ControlKind.Input,
+            "checkbox"   => ControlKind.Checkbox,
+            "radio"      => ControlKind.Radio,
+            "listbox"    => ControlKind.ListBox,
+            "memo"       => ControlKind.Memo,
+            "scrollbar"  => ControlKind.ScrollBar,
+            "inputlong"  => ControlKind.InputLong,
+            "multicheck" => ControlKind.MultiCheck,
+            _            => ControlKind.Static, // unreachable
         };
 
-        var titleTok = Expect(TokenKind.StringLiteral, "control title string");
-        if (titleTok == null) { SkipToSemicolon(); return null; }
-
+        var syntax = new StatementSyntax { Start = kindTok.Offset };
         var ctrl = new ControlDecl
         {
             Kind   = kind,
-            Title  = titleTok.Value,
             Line   = kindTok.Line,
             Column = kindTok.Column,
+            Syntax = syntax,
         };
+
+        bool titleOptional = kind is ControlKind.ListBox or ControlKind.Memo
+                                  or ControlKind.ScrollBar or ControlKind.InputLong;
+        if (titleOptional && !PeekKind(TokenKind.StringLiteral))
+        {
+            ctrl.HasTitle = false;
+        }
+        else
+        {
+            var titleTok = Expect(TokenKind.StringLiteral, "control title string");
+            if (titleTok == null) { SkipToSemicolon(); return null; }
+            ctrl.Title = titleTok.Value;
+            syntax.TitleStart = titleTok.Offset;
+            syntax.TitleEnd   = titleTok.EndOffset;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         // Parse zero or more control attributes (no braces — space-separated before ;)
         while (!AtEof() && !PeekKind(TokenKind.Semicolon) && !PeekKind(TokenKind.CloseBrace))
@@ -226,6 +324,10 @@ public sealed class Parser
                 Advance();
                 continue;
             }
+
+            if (IsKnownControlAttribute(t.Value) && !seen.Add(t.Value))
+                _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
+                    $"Duplicate control attribute '{t.Value}'", t.Line, t.Column));
 
             switch (t.Value)
             {
@@ -247,6 +349,11 @@ public sealed class Parser
                     ctrl.IsDefault = true;
                     break;
 
+                case "disabled":
+                    Advance();
+                    ctrl.Disabled = true;
+                    break;
+
                 case "validator":
                     Advance();
                     if (!ExpectPunct(TokenKind.Equals, "'=' after validator")) break;
@@ -259,16 +366,158 @@ public sealed class Parser
                     ctrl.Items = ParseItemList();
                     break;
 
+                case "id":
+                case "link":
+                case "hscroll":
+                case "vscroll":
+                {
+                    Advance();
+                    if (!ExpectPunct(TokenKind.Equals, $"'=' after {t.Value}")) break;
+                    var idTok = Expect(TokenKind.Identifier, $"{t.Value} control name");
+                    string? name = idTok?.Value;
+                    switch (t.Value)
+                    {
+                        case "id":      ctrl.Id      = name; break;
+                        case "link":    ctrl.Link    = name; break;
+                        case "hscroll": ctrl.HScroll = name; break;
+                        default:        ctrl.VScroll = name; break;
+                    }
+                    break;
+                }
+
+                case "help":
+                    Advance();
+                    if (!ExpectPunct(TokenKind.Equals, "'=' after help")) break;
+                    ctrl.Help = ParseSymbolOrNumber("help context identifier or number");
+                    break;
+
+                case "options":
+                case "eventmask":
+                case "growmode":
+                case "dragmode":
+                case "flags":
+                case "maxlen":
+                case "columns":
+                case "bufsize":
+                case "selrange":
+                {
+                    Advance();
+                    if (!ExpectPunct(TokenKind.Equals, $"'=' after {t.Value}")) break;
+                    int? n = ParseInt(t.Value + " value");
+                    switch (t.Value)
+                    {
+                        case "options":   ctrl.Options   = n; break;
+                        case "eventmask": ctrl.EventMask = n; break;
+                        case "growmode":  ctrl.GrowMode  = n; break;
+                        case "dragmode":  ctrl.DragMode  = n; break;
+                        case "flags":     ctrl.Flags     = n; break;
+                        case "maxlen":    ctrl.MaxLen    = n; break;
+                        case "columns":   ctrl.Columns   = n; break;
+                        case "bufsize":   ctrl.BufSize   = n; break;
+                        default:          ctrl.SelRange  = n; break;
+                    }
+                    break;
+                }
+
+                case "value":
+                    Advance();
+                    if (!ExpectPunct(TokenKind.Equals, "'=' after value")) break;
+                    ctrl.Value = ParseLong("value");
+                    break;
+
+                case "range":
+                    Advance();
+                    if (!ExpectPunct(TokenKind.Equals, "'=' after range")) break;
+                    ctrl.Range = ParseRangeArgs();
+                    break;
+
+                case "states":
+                    Advance();
+                    if (!ExpectPunct(TokenKind.Equals, "'=' after states")) break;
+                    var statesTok = Expect(TokenKind.StringLiteral, "states string");
+                    ctrl.States = statesTok?.Value;
+                    break;
+
                 default:
                     _diag.Add(new Diagnostic(DiagnosticCodes.UnexpectedToken,
                         $"Unknown control attribute '{t.Value}'", t.Line, t.Column));
                     Advance();
                     break;
             }
+
+            if (IsKnownControlAttribute(t.Value))
+                syntax.Attributes.Add(new AttributeSyntax { Name = t.Value, Start = t.Offset, End = _lastEnd });
         }
 
         ExpectPunct(TokenKind.Semicolon, "';' at end of control");
+        syntax.End = _lastEnd;
         return ctrl;
+    }
+
+    private static bool IsKnownControlAttribute(string name) => name switch
+    {
+        "bounds" or "command" or "default" or "disabled" or "validator" or "items" or
+        "id" or "link" or "hscroll" or "vscroll" or "help" or "options" or "eventmask" or
+        "growmode" or "dragmode" or "flags" or "maxlen" or "columns" or "bufsize" or
+        "selrange" or "value" or "range" or "states" => true,
+        _ => false,
+    };
+
+    // ( MIN , MAX )
+    private RangeNode? ParseRangeArgs()
+    {
+        if (!ExpectPunct(TokenKind.OpenParen, "'(' in range")) return null;
+        var min = ParseLong("range min"); if (min == null) { SkipToCloseParen(); return null; }
+        if (!ExpectPunct(TokenKind.Comma, "','")) { SkipToCloseParen(); return null; }
+        var max = ParseLong("range max"); if (max == null) { SkipToCloseParen(); return null; }
+        ExpectPunct(TokenKind.CloseParen, "')'");
+        return new RangeNode { Min = min.Value, Max = max.Value };
+    }
+
+    private long? ParseLong(string what)
+    {
+        var t = Peek();
+        if (t.Kind != TokenKind.Integer)
+        {
+            _diag.Add(new Diagnostic(DiagnosticCodes.UnexpectedToken,
+                $"Expected integer for {what}, got '{t.Value}'", t.Line, t.Column));
+            return null;
+        }
+        Advance();
+        if (!long.TryParse(t.Value, out long v))
+        {
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidBoundsValue,
+                $"Invalid integer '{t.Value}'", t.Line, t.Column));
+            return null;
+        }
+        return v;
+    }
+
+    // IDENTIFIER | INTEGER, returned as text (resolved by the builder).
+    private string? ParseSymbolOrNumber(string what)
+    {
+        var t = Peek();
+        if (t.Kind == TokenKind.Identifier || t.Kind == TokenKind.Integer)
+        {
+            Advance();
+            return t.Value;
+        }
+        _diag.Add(new Diagnostic(DiagnosticCodes.UnexpectedToken,
+            $"Expected {what}, got '{t.Value}'", t.Line, t.Column));
+        return null;
+    }
+
+    private FieldDecl BeginField(List<FieldDecl> fields, string name, Token keyword)
+    {
+        var field = new FieldDecl { Name = name, Syntax = new StatementSyntax { Start = keyword.Offset } };
+        fields.Add(field);
+        return field;
+    }
+
+    private void AddPositional(FieldDecl field, int valueStart)
+    {
+        if (_lastEnd > valueStart)
+            field.Syntax.Attributes.Add(new AttributeSyntax { Name = string.Empty, Start = valueStart, End = _lastEnd });
     }
 
     // ── Bounds: ( X1 , Y1 , X2 , Y2 ) ───────────────────────────────────────
@@ -395,7 +644,11 @@ public sealed class Parser
     private Token Consume()
     {
         var t = _tokens[_pos];
-        if (!AtEof()) _pos++;
+        if (!AtEof())
+        {
+            _pos++;
+            _lastEnd = t.EndOffset;
+        }
         return t;
     }
 
@@ -495,6 +748,11 @@ public sealed class Parser
                 Value = valueTok.Value,
                 Line = keyTok.Line,
                 Column = keyTok.Column,
+                Syntax = new StatementSyntax
+                {
+                    Start = keyTok.Offset, End = _lastEnd,
+                    TitleStart = valueTok.Offset, TitleEnd = valueTok.EndOffset,
+                },
             });
         }
         return body;
@@ -517,8 +775,14 @@ public sealed class Parser
                             _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
                                 "Duplicate 'bounds' in menu", t.Line, t.Column));
                         Advance();
-                        body.Bounds = ParseBoundsArgs(t);
-                        ExpectPunct(TokenKind.Semicolon, "';' after bounds");
+                        {
+                            var field = BeginField(body.Fields, "bounds", t);
+                            int valueStart = Peek().Offset;
+                            body.Bounds = ParseBoundsArgs(t);
+                            AddPositional(field, valueStart);
+                            ExpectPunct(TokenKind.Semicolon, "';' after bounds");
+                            field.Syntax.End = _lastEnd;
+                        }
                         continue;
 
                     case "submenu":
@@ -538,6 +802,7 @@ public sealed class Parser
                         {
                             Kind = MenuItemKind.Separator,
                             Line = t.Line, Column = t.Column,
+                            Syntax = new StatementSyntax { Start = t.Offset, End = _lastEnd },
                         });
                         continue;
 
@@ -565,11 +830,17 @@ public sealed class Parser
 
         if (!ExpectPunct(TokenKind.OpenBrace, "'{'")) { SkipToCloseBrace(); return null; }
 
+        var syntax = new StatementSyntax
+        {
+            Start = kw.Offset, TitleStart = titleTok.Offset, TitleEnd = titleTok.EndOffset,
+            BodyStart = _lastEnd,
+        };
         var decl = new MenuItemDecl
         {
             Kind = MenuItemKind.Submenu,
             Title = titleTok.Value,
             Line = kw.Line, Column = kw.Column,
+            Syntax = syntax,
         };
 
         while (!AtEof() && !PeekKind(TokenKind.CloseBrace))
@@ -590,6 +861,7 @@ public sealed class Parser
                         {
                             Kind = MenuItemKind.Separator,
                             Line = t.Line, Column = t.Column,
+                            Syntax = new StatementSyntax { Start = t.Offset, End = _lastEnd },
                         });
                         continue;
                     case "submenu":
@@ -609,7 +881,9 @@ public sealed class Parser
             Advance();
         }
 
+        syntax.BodyEnd = Peek().Offset;
         ExpectPunct(TokenKind.CloseBrace, "'}' at end of submenu");
+        syntax.End = _lastEnd;
         return decl;
     }
 
@@ -620,11 +894,16 @@ public sealed class Parser
         var titleTok = Expect(TokenKind.StringLiteral, "menu item title string");
         if (titleTok == null) { SkipToSemicolon(); return null; }
 
+        var syntax = new StatementSyntax
+        {
+            Start = kw.Offset, TitleStart = titleTok.Offset, TitleEnd = titleTok.EndOffset,
+        };
         var decl = new MenuItemDecl
         {
             Kind = MenuItemKind.Item,
             Title = titleTok.Value,
             Line = kw.Line, Column = kw.Column,
+            Syntax = syntax,
         };
 
         while (!AtEof() && !PeekKind(TokenKind.Semicolon) && !PeekKind(TokenKind.CloseBrace))
@@ -658,9 +937,12 @@ public sealed class Parser
                     Advance();
                     break;
             }
+            if (t.Value is "command" or "key")
+                syntax.Attributes.Add(new AttributeSyntax { Name = t.Value, Start = t.Offset, End = _lastEnd });
         }
 
         ExpectPunct(TokenKind.Semicolon, "';' at end of item");
+        syntax.End = _lastEnd;
         return decl;
     }
 
@@ -683,8 +965,14 @@ public sealed class Parser
                             _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateField,
                                 "Duplicate 'bounds' in statusbar", t.Line, t.Column));
                         Advance();
-                        body.Bounds = ParseBoundsArgs(t);
-                        ExpectPunct(TokenKind.Semicolon, "';' after bounds");
+                        {
+                            var field = BeginField(body.Fields, "bounds", t);
+                            int valueStart = Peek().Offset;
+                            body.Bounds = ParseBoundsArgs(t);
+                            AddPositional(field, valueStart);
+                            ExpectPunct(TokenKind.Semicolon, "';' after bounds");
+                            field.Syntax.End = _lastEnd;
+                        }
                         continue;
 
                     case "range":
@@ -718,10 +1006,12 @@ public sealed class Parser
 
         if (!ExpectPunct(TokenKind.OpenBrace, "'{'")) { SkipToCloseBrace(); return null; }
 
+        var syntax = new StatementSyntax { Start = kw.Offset, BodyStart = _lastEnd };
         var rng = new StatusRangeDecl
         {
             Min = minTok.Value, Max = maxTok.Value,
             Line = kw.Line, Column = kw.Column,
+            Syntax = syntax,
         };
 
         while (!AtEof() && !PeekKind(TokenKind.CloseBrace))
@@ -738,7 +1028,9 @@ public sealed class Parser
             Advance();
         }
 
+        syntax.BodyEnd = Peek().Offset;
         ExpectPunct(TokenKind.CloseBrace, "'}' at end of range");
+        syntax.End = _lastEnd;
         return rng;
     }
 
@@ -749,10 +1041,15 @@ public sealed class Parser
         var textTok = Expect(TokenKind.StringLiteral, "status item text string");
         if (textTok == null) { SkipToSemicolon(); return null; }
 
+        var syntax = new StatementSyntax
+        {
+            Start = kw.Offset, TitleStart = textTok.Offset, TitleEnd = textTok.EndOffset,
+        };
         var decl = new StatusItemDecl
         {
             Text = textTok.Value,
             Line = kw.Line, Column = kw.Column,
+            Syntax = syntax,
         };
 
         while (!AtEof() && !PeekKind(TokenKind.Semicolon) && !PeekKind(TokenKind.CloseBrace))
@@ -786,9 +1083,12 @@ public sealed class Parser
                     Advance();
                     break;
             }
+            if (t.Value is "command" or "key")
+                syntax.Attributes.Add(new AttributeSyntax { Name = t.Value, Start = t.Offset, End = _lastEnd });
         }
 
         ExpectPunct(TokenKind.Semicolon, "';' at end of status item");
+        syntax.End = _lastEnd;
         return decl;
     }
 }

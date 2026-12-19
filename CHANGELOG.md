@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.5.0
+
+Resource design release: TSharpVision DialogDesigner, a visual text-mode designer for `.trc` resource scripts, ships as the .NET tool `svdlgdsn`, and the resource compiler learns the remaining standard controls. The framework libraries, their public API and the 1.4.0 file formats are unchanged.
+
+### Added
+
+- New .NET tool package `TSharpVision.DialogDesigner`, command `svdlgdsn`: `dotnet tool install --global TSharpVision.DialogDesigner --version 1.5.0`, then `svdlgdsn` or `svdlgdsn app.trc`. It edits dialogs (all twelve control kinds), menu bars, status lines, string tables and constants on a live design surface, with property sheets, tab order, label and scroll-bar links, undo/redo, Try with the real runtime objects and Compile to `.tvr`.
+- The `.trc` script is the designer's document. Saving is lossless: text that was not edited (comments, layout, line endings, byte-order mark) is written back unchanged, an edit that would fall inside a commented-out statement is refused with an explanation, and the previous file is kept as `.bak`. Saving, Compile to `.tvr` and Generate C# identifiers replace a file in one rename, keep its permissions, and refuse a read-only or locked file the same way on Windows, Linux and macOS. Dialogs in the `.svd` format of the earlier, unreleased designer can be imported.
+- `svdlgdsn --check <script.trc> [<output.tvr>]` opens, validates, compiles and reads back a script without a screen, for scripts and CI; `--help` and `--version` as in the other tools.
+- The tool bundles the Console and Terminal drivers, so it starts in a Windows console or a Linux/macOS terminal without configuration; `TSHARPVISION_DRIVER` selects a driver explicitly.
+- `svrc` compiles `listbox`, `memo`, `scrollbar`, `inputlong` and `multicheck` controls, validators, control ids, label and scroll-bar links (`link`, `hscroll`, `vscroll`), help contexts, options, event masks, grow and drag modes, and the disabled state, with new diagnostics TRC0210 (unknown control id), TRC0211 (duplicate control id), TRC0212 (invalid attribute) and TRC0213 (undefined help context). Diagnostics carry line and column.
+
+### Compatibility
+
+- Existing `.trc` scripts compile as before; the eight framework translations recompile byte for byte to the committed 1.4.0 `.tvr` files.
+- The `svrc` additions are additive. `svhc`, `svres` and the nine library packages are unchanged.
+- A release now has thirteen `.nupkg` (nine libraries, four .NET tools) and nine `.snupkg`. `TSharpVision.DialogDesigner` is a new package ID.
+- The library public API is unchanged; package validation compares the nine library packages with released 1.4.0.
+- `svdlgdsn` is a framework-dependent .NET 10 tool. It bundles the Console and Terminal drivers but not SDL. Its interactive use has been verified in a Windows console; interactive use in real Linux and macOS terminals still needs verification.
+- Some lossless-save edits are refused on purpose, for example an edit inside a commented-out statement, instead of rewriting text the designer would otherwise lose.
+
 ## 1.4.0
 
 Foundations release: Native AOT applications with an explicitly named driver, window minimization and a window list, asynchronous UI callbacks, and hardened help files. Classic rendering and the 1.3.0 file formats are unchanged.
@@ -61,7 +82,7 @@ Unicode text release: text is laid out by user-perceived character (Unicode 16.0
 
 - All public API changes are additive and are listed in `PublicAPI.Unshipped.txt`. Every 1.2.0 declaration is kept, including `TFileEditor.SaveFile(EditorTextEncoding)`, `SaveAsEncoding` and `TEditorDialogHelper.Install(deskTop, saveAsOptions, saveAsHelpContext)`. Package validation now compares all nine library packages, including `TSharpVision.Graphics`, with released 1.2.0.
 - Wider clusters change layout: text that 1.2 drew as one cell per UTF-16 unit (emoji, CJK, combining marks) now takes its Unicode width. Use the `TSharpVision.Text.LegacyCellWidth` switch to keep the 1.2 layout.
-- Unicode data notices and Borland C++ provenance notices are shipped with all twelve packages; canonical sources are in `resources/licences/`.
+- Unicode data notices are shipped with all twelve packages. Borland C++ provenance notices are kept in the repository only and are not packaged. Canonical sources are in `resources/licences/`.
 
 ## 1.2.0
 

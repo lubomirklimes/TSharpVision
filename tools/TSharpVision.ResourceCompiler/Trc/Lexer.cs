@@ -35,12 +35,25 @@ public sealed class Token
     public int       Line   { get; }
     public int       Column { get; }
 
+    /// <summary>Zero-based offset of the first source character of the token.</summary>
+    public int       Offset    { get; }
+
+    /// <summary>Zero-based offset just past the last source character of the token.</summary>
+    public int       EndOffset { get; }
+
     public Token(TokenKind kind, string value, int line, int column)
+        : this(kind, value, line, column, 0, 0)
     {
-        Kind   = kind;
-        Value  = value;
-        Line   = line;
-        Column = column;
+    }
+
+    public Token(TokenKind kind, string value, int line, int column, int offset, int endOffset)
+    {
+        Kind      = kind;
+        Value     = value;
+        Line      = line;
+        Column    = column;
+        Offset    = offset;
+        EndOffset = endOffset;
     }
 
     public override string ToString() => $"{Kind}({Value}) @{Line}:{Column}";
@@ -98,10 +111,13 @@ public sealed class Lexer
     }
 
     private Token Tok(TokenKind kind, string value)
-        => new Token(kind, value, _line, _col);
+        => new Token(kind, value, _line, _col, _pos, _pos);
+
+    // Every token starts at _tokenStart (set by ReadToken) and ends at the current position.
+    private int _tokenStart;
 
     private Token TokAt(TokenKind kind, string value, int line, int col)
-        => new Token(kind, value, line, col);
+        => new Token(kind, value, line, col, _tokenStart, _pos);
 
     private void Advance(int count = 1)
     {
@@ -152,6 +168,7 @@ public sealed class Lexer
     private Token? ReadToken(char c)
     {
         int startLine = _line, startCol = _col;
+        _tokenStart = _pos;
 
         switch (c)
         {

@@ -16,7 +16,7 @@
     <!-- One warning per site, so a trimming or AOT regression names its source. -->
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <TSharpVisionVersion Condition="'$(TSharpVisionVersion)' == ''">1.4.0</TSharpVisionVersion>
+    <TSharpVisionVersion Condition="'$(TSharpVisionVersion)' == ''">1.5.0</TSharpVisionVersion>
   </PropertyGroup>
 
   <ItemGroup>

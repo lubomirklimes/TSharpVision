@@ -171,7 +171,7 @@ class ReleasePrepTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, json.dumps({'Properties': package}), '')
         with patch.object(prep.subprocess, 'run', side_effect=fake_dotnet):
             version, packages = prep.evaluate(self.root, [])
-        self.assertEqual(12, len(packages))
+        self.assertEqual(13, len(packages))
         self.assertEqual(9, sum(not p['IsTool'] for p in packages))
         self.assertTrue(all(c[:2] == ['dotnet', 'msbuild'] and '-p:EnableSourceControlManagerQueries=false' in c and not any(a.startswith(('-t:', '-target:')) for a in c) for c in calls))
 
@@ -196,7 +196,7 @@ class ReleasePrepTests(unittest.TestCase):
         self.assert_blocked_without_writes(message='architecture file missing: scripts/release-prep/README.md')
 
     def twelve_packages_1_2_0(self):
-        # Nine libraries (the extensions depend on the core) and three tools that bundle the core.
+        # Nine libraries (the extensions depend on the core) and four tools that bundle the core.
         self.data.update(version='1.2.0', channel='stable', changelog='existing')
         (self.root / 'CHANGELOG.md').write_text('# Changelog\n\n## 1.2.0\n\nMaintained notes.\n\n## 1.1.0\n\n- Older.\n', encoding='utf-8')
         for p in self.packages:
@@ -216,16 +216,16 @@ class ReleasePrepTests(unittest.TestCase):
         self.assertEqual(prep.read(self.root / 'CHANGELOG.md'), planned[self.root / 'CHANGELOG.md'])  # kept as is
         notes = planned[self.root / 'Temp/release/release-notes-draft.md']
         self.assertIn('# TSharpVision 1.2.0', notes)
-        self.assertEqual(12, notes.count('- `TSharpVision'))
-        self.assertEqual(3, notes.count('(command `'))
+        self.assertEqual(13, notes.count('- `TSharpVision'))
+        self.assertEqual(4, notes.count('(command `'))
         for tool in prep.EXPECTED_TOOLS:
             self.assertIn('dotnet tool install --global ' + tool + ' --version 1.2.0', notes)
         report = planned[self.root / 'Temp/release/release-preflight-report.md']
         self.assertIn('PASS: publication (dependency) order: TSharpVision, TSharpVision.CodeEditor, TSharpVision.Drivers.Console, '
                       'TSharpVision.Drivers.SDL, TSharpVision.Drivers.Terminal, TSharpVision.Graphics, TSharpVision.HexView, '
-                      'TSharpVision.TableView, TSharpVision.Terminal, TSharpVision.HelpCompiler, TSharpVision.ResourceCompiler, '
+                      'TSharpVision.TableView, TSharpVision.Terminal, TSharpVision.DialogDesigner, TSharpVision.HelpCompiler, TSharpVision.ResourceCompiler, '
                       'TSharpVision.ResourceTools.', report)
-        self.assertIn('all 12 evaluated versions (9 libraries,\n3 .NET tools)', report)
+        self.assertIn('all 13 evaluated versions (9 libraries,\n4 .NET tools)', report)
         self.assertIn('| TSharpVision.Graphics | library | 1.2.0 | 1.2.0 | TSharpVision |', report)
         self.assertIn('| TSharpVision.ResourceCompiler | .NET tool `svrc` | 1.2.0 | 1.2.0 | none; bundles TSharpVision |', report)
         checklist = planned[self.root / 'Temp/release/manual-release-checklist.md']
@@ -283,7 +283,7 @@ class ReleasePrepTests(unittest.TestCase):
         renamed = [dict(p, ToolCommandName='rc') if p['PackageId'] == 'TSharpVision.ResourceCompiler' else p for p in self.packages]
         missing = [p for p in self.packages if p['PackageId'] != 'TSharpVision.ResourceTools']
         as_library = [dict(p, PackAsTool='false') if p['PackageId'] == 'TSharpVision.HelpCompiler' else p for p in self.packages]
-        for packages, message in ((renamed, 'three-tool'), (missing, 'three-tool'), (as_library, 'nine-library')):
+        for packages, message in ((renamed, 'four-tool'), (missing, 'four-tool'), (as_library, 'nine-library')):
             with self.assertRaisesRegex(prep.Blocked, message):
                 self.evaluate_fixture(packages)
 
@@ -329,19 +329,20 @@ class ReleasePrepTests(unittest.TestCase):
                          'Real-repository preview: set TSV_RELEASE_PREP_REAL_REPO=1 (runs dotnet msbuild on every project).')
     def test_real_repository_preview_changes_nothing(self):
         def git(*args):
-            return subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, check=True).stdout
+            # --no-optional-locks: status must not refresh the index this test proves untouched.
+            return subprocess.run(['git', '--no-optional-locks', '-C', str(ROOT), *args], capture_output=True, check=True).stdout
         self.evaluation.stop()
         tracked = {name: (ROOT / name).read_bytes() for name in ('README.md', 'CHANGELOG.md', 'Directory.Build.props')}
         index_before = hashlib.sha256(git('diff', '--cached', '--binary')).hexdigest()
         status_before = git('status', '--short')
-        result = subprocess.run([sys.executable, str(HERE / 'prepare.py'), '--metadata', str(HERE / 'release-1.3.0.json'),
-                                 '--output', 'Temp/release-1.3.0', '--mode', 'preview'], capture_output=True, text=True, cwd=ROOT)
+        result = subprocess.run([sys.executable, str(HERE / 'prepare.py'), '--metadata', str(HERE / 'release-1.5.0.json'),
+                                 '--output', 'Temp/release-1.5.0', '--mode', 'preview'], capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn('PASS: preview', result.stdout)
         self.assertEqual(tracked, {name: (ROOT / name).read_bytes() for name in tracked})
         self.assertEqual(index_before, hashlib.sha256(git('diff', '--cached', '--binary')).hexdigest())
         self.assertEqual(status_before, git('status', '--short'))
-        self.assertFalse((ROOT / 'Temp/release-1.3.0').exists())
+        self.assertFalse((ROOT / 'Temp/release-1.5.0').exists())
         self.evaluation.start()
 
 

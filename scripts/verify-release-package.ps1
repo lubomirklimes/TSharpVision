@@ -186,7 +186,7 @@ function Assert-ReleaseToolPackage {
         }
 
         # Only the tool assembly and the TSharpVision libraries it bundles through project references.
-        $assemblies = @($properties.AssemblyName) + @($Package.BundledPackages)
+        $assemblies = @($properties.AssemblyName) + @($Package.BundledAssemblies)
         foreach ($entry in $archive.Entries) {
             if ($entry.FullName -match 'TSharpCommander|TSharpVision\.(Diagnostics|Tests?|TestSupport|Samples)(?:[./]|$)') {
                 throw "Forbidden payload '$($entry.FullName)' in '$Path'."
@@ -198,6 +198,11 @@ function Assert-ReleaseToolPackage {
                     throw "Unexpected binary '$($entry.FullName)' in '$Path'."
                 }
                 Assert-BinaryEntry -Entry $entry -IsSymbol ($extension -eq '.pdb')
+            }
+            elseif ($entry.FullName.StartsWith($payload, [StringComparison]::Ordinal) -and
+                    -not $entry.FullName.EndsWith('/') -and -not [IO.Path]::GetExtension($entry.FullName)) {
+                # A native apphost of a referenced executable project (Linux/macOS have no .exe extension).
+                throw "Unexpected extensionless file '$($entry.FullName)' in tool package '$Path'."
             }
             elseif ($entry.FullName -match '^(lib|ref|runtimes|build|buildTransitive|analyzers|content|contentFiles)/') {
                 throw "Unexpected library asset '$($entry.FullName)' in tool package '$Path'."

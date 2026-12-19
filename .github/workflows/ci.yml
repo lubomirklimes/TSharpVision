@@ -74,8 +74,55 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/pack-local-packages.ps1 -UseRepositoryVersion -ValidateOnly -OutputDirectory artifacts/nuget
+      - name: Record package checksums
+        # tool-smoke checks every package it installs against this list, so it provably runs these exact bytes.
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts/nuget -File | Where-Object Extension -in '.nupkg', '.snupkg' | Sort-Object Name |
+            ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
+            Tee-Object -FilePath artifacts/nuget/SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: nuget-packages
-          path: artifacts/nuget/*.*nupkg
+          path: |
+            artifacts/nuget/*.*nupkg
+            artifacts/nuget/SHA256SUMS
           if-no-files-found: error
+
+  tool-smoke:
+    # The four .NET tools (svhc, svrc, svres, svdlgdsn), installed the way users install them, from the exact packages
+    # the pack job produced (downloaded, never repacked; SHA-256 checked against the pack job's list): a local feed
+    # with every other source cleared, an empty package cache, --tool-path, a local tool manifest and --global under a
+    # private DOTNET_CLI_HOME, then run outside the repository with functional checks per tool (help compilation,
+    # byte-identical framework translations, resource validation, DialogDesigner --check). See scripts/tool-smoke.ps1.
+    name: Tool smoke (${{ matrix.os }})
+    needs: pack
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      # The checkout supplies only the script and its inputs (translations, AotDemo assets); nothing is built here.
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-packages
+          path: artifacts/nuget
+      - name: Install the packed tools from a local feed and run them
+        shell: pwsh
+        run: >-
+          ./scripts/tool-smoke.ps1 -Tool all -PackageDirectory artifacts/nuget
+          -PackageHashFile artifacts/nuget/SHA256SUMS -OutputDirectory artifacts/tool-smoke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tool-smoke-${{ matrix.os }}
+          path: |
+            artifacts/tool-smoke/*.log
+            artifacts/tool-smoke/provenance.json
+            artifacts/tool-smoke/*/logs/*.log
+          if-no-files-found: ignore

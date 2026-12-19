@@ -180,8 +180,10 @@ foreach ($projectPath in $projectPaths) {
             ProducesSymbolPackage = ($properties.IncludeSymbols -eq 'true' -and $properties.SymbolPackageFormat -eq 'snupkg')
             IsTool               = ($properties.PackAsTool -eq 'true')
             InternalDependencies = @()
-            # Tools only: packable TSharpVision projects whose assemblies the tool package bundles.
+            # Tools only: packable TSharpVision projects (direct and transitive references) whose assemblies the
+            # tool package bundles, as package IDs and as assembly names.
             BundledPackages      = @()
+            BundledAssemblies    = @()
         }
     }
 }
@@ -235,20 +237,44 @@ foreach ($package in $packages) {
     [void] $packageIds.Add($package.PackageId)
 }
 
+$assemblyByProject = @{}
 foreach ($package in $packages) {
-    [xml] $project = Get-Content -LiteralPath $package.ProjectPath -Raw
-    $dependencies = @()
+    $assemblyByProject[$package.ProjectPath] = $package.Properties.AssemblyName
+}
+
+# The full paths of the ProjectReferences of one project file.
+function Get-ProjectReferencePaths {
+    param([Parameter(Mandatory)][string] $ProjectPath)
+
+    [xml] $project = Get-Content -LiteralPath $ProjectPath -Raw
     foreach ($reference in $project.SelectNodes("//*[local-name()='ProjectReference']")) {
         # MSBuild accepts backslashes on Unix; System.IO does not normalize them.
         $referencePath = $reference.Include.Replace('\', '/')
-        $referencedPath = [IO.Path]::GetFullPath((Join-Path (Split-Path $package.ProjectPath) $referencePath))
+        [IO.Path]::GetFullPath((Join-Path (Split-Path $ProjectPath) $referencePath))
+    }
+}
+
+foreach ($package in $packages) {
+    $dependencies = @()
+    foreach ($referencedPath in @(Get-ProjectReferencePaths -ProjectPath $package.ProjectPath)) {
         if ($packageByProject.ContainsKey($referencedPath)) {
             $dependencies += $packageByProject[$referencedPath]
         }
     }
-    # A tool package bundles its project references instead of depending on their packages.
     if ($package.IsTool) {
-        $package.BundledPackages = @($dependencies | Sort-Object -Unique)
+        # A tool package bundles its project references, and theirs, instead of depending on their packages.
+        # It carries their assemblies, whose names can differ from the package ID (svrc for ResourceCompiler).
+        $visited = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $pending = [Collections.Generic.Queue[string]]::new()
+        $pending.Enqueue($package.ProjectPath)
+        while ($pending.Count) {
+            foreach ($referencedPath in @(Get-ProjectReferencePaths -ProjectPath $pending.Dequeue())) {
+                if ($visited.Add($referencedPath)) { $pending.Enqueue($referencedPath) }
+            }
+        }
+        $bundled = @($visited | Where-Object { $packageByProject.ContainsKey($_) })
+        $package.BundledPackages = @($bundled | ForEach-Object { $packageByProject[$_] } | Sort-Object -Unique)
+        $package.BundledAssemblies = @($bundled | ForEach-Object { $assemblyByProject[$_] } | Sort-Object -Unique)
     }
     else {
         $package.InternalDependencies = @($dependencies | Sort-Object -Unique)

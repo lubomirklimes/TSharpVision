@@ -59,4 +59,8 @@ public static class DiagnosticCodes
     public const string InvalidStatusRange    = "TRC0207";
     public const string UnknownKeyName        = "TRC0208";
     public const string UnknownPaletteName    = "TRC0209";
+    public const string UnknownControlId      = "TRC0210";
+    public const string DuplicateControlId    = "TRC0211";
+    public const string InvalidAttribute      = "TRC0212";
+    public const string UndefinedHelpContext  = "TRC0213";
 }

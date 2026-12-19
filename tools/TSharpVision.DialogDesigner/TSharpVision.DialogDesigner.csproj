@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<Nullable>disable</Nullable>
+		<AssemblyName>TSharpVision.DialogDesigner</AssemblyName>
+		<RootNamespace>TSharpVision.DialogDesigner</RootNamespace>
+		<PackAsTool>true</PackAsTool>
+		<ToolCommandName>svdlgdsn</ToolCommandName>
+		<PackageId>TSharpVision.DialogDesigner</PackageId>
+		<Description>TSharpVision DialogDesigner (svdlgdsn): a text-mode visual designer for .trc resource scripts (dialogs, menus, status lines, string tables) that saves the script losslessly and compiles it to .tvr resource files.</Description>
+		<PackageTags>tsharpvision;tui;resources;designer;dialog;dotnet-tool</PackageTags>
+	</PropertyGroup>
+
+	<!--
+	  The tool bundles both text-mode drivers, so driver discovery finds a usable screen driver on every supported
+	  platform: Win32ConsoleDriver on Windows, AnsiTerminalDriver on Linux and macOS. TSHARPVISION_DRIVER or the
+	  [driver] name setting selects one explicitly. SDL is not bundled: its native libraries are RID-specific and the
+	  tool package is portable (framework-dependent, tools/net10.0/any).
+	-->
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\TSharpVision.Drivers.Console\TSharpVision.Drivers.Console.csproj" />
+		<ProjectReference Include="..\..\src\TSharpVision.Drivers.Terminal\TSharpVision.Drivers.Terminal.csproj" />
+		<ProjectReference Include="..\TSharpVision.ResourceCompiler\TSharpVision.ResourceCompiler.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="TSharpVision.DialogDesigner.Tests" />
+	</ItemGroup>
+
+	<!--
+	  svrc is referenced as a library (the compiler the designer runs in-process). Its native apphost (svrc.exe on
+	  Windows, svrc without an extension on Linux and macOS), copied because the reference is an executable project,
+	  does not belong in the portable tool package. A framework-dependent tool payload has no other such files.
+	-->
+	<Target Name="ExcludeReferencedAppHostsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+		<ItemGroup>
+			<ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.exe' Or '%(Extension)' == ''" />
+		</ItemGroup>
+	</Target>
+
+</Project>

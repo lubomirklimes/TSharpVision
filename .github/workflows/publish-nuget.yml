@@ -56,6 +56,27 @@ jobs:
           name: nuget-${{ steps.packages.outputs.version }}
           path: artifacts/nuget-publish/*.*nupkg
           if-no-files-found: error
+      # Install every packed tool from these exact packages and run it; a tool that cannot be installed or executed
+      # fails the release here, before any authentication. The smoke writes only to its own folder.
+      - name: Install and run the packed tools
+        env:
+          PACKAGE_VERSION: ${{ steps.packages.outputs.version }}
+        run: |
+          $manifest = Get-Content artifacts/nuget-publish/manifest.json -Raw | ConvertFrom-Json
+          $covered = 'TSharpVision.DialogDesigner', 'TSharpVision.HelpCompiler', 'TSharpVision.ResourceCompiler', 'TSharpVision.ResourceTools'
+          if ((@($manifest.Tools | Sort-Object) -join ',') -ne ($covered -join ',')) {
+            throw "The release has tools '$($manifest.Tools -join ', ')'; scripts/tool-smoke.ps1 covers '$($covered -join ', ')'."
+          }
+          ./scripts/tool-smoke.ps1 -Tool all -Version $env:PACKAGE_VERSION `
+            -PackageDirectory artifacts/nuget-publish -OutputDirectory artifacts/tool-smoke-publish
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: tool-smoke-publish-log
+          path: |
+            artifacts/tool-smoke-publish/*.log
+            artifacts/tool-smoke-publish/*/logs/*.log
+          if-no-files-found: ignore
       - name: NuGet login
         uses: NuGet/login@v1
         id: login

@@ -95,18 +95,61 @@ public sealed class Builder
             // No runtime effect: TDialog.GetPalette() returns a fixed class-static palette.
         }
 
-        foreach (var ctrl in body.Controls)
-        {
-            var view = BuildControl(ctrl);
-            if (view != null) dlg.Insert(view);
-        }
+        if (!string.IsNullOrEmpty(body.Help))
+            dlg.helpCtx = ResolveHelp(body.Help, res.Line, res.Column);
+        if (body.Options.HasValue)
+            dlg.options = (ushort)body.Options.Value;
 
+        BuildControls(body.Controls, dlg);
         return dlg;
     }
 
     // Controls
 
-    private TView? BuildControl(ControlDecl ctrl)
+    // Two passes: scroll bars first (list boxes and memos receive them in their
+    // constructors), then every control in source order, then label links.
+    private void BuildControls(List<ControlDecl> controls, TDialog dlg)
+    {
+        var byId = new Dictionary<string, ControlDecl>(StringComparer.Ordinal);
+        foreach (var ctrl in controls)
+        {
+            if (string.IsNullOrEmpty(ctrl.Id)) continue;
+            if (!byId.TryAdd(ctrl.Id, ctrl))
+                _diag.Add(new Diagnostic(DiagnosticCodes.DuplicateControlId,
+                    $"Duplicate control id '{ctrl.Id}'", ctrl.Line, ctrl.Column));
+        }
+
+        var scrollBars = new Dictionary<ControlDecl, TScrollBar>();
+        foreach (var ctrl in controls)
+        {
+            if (ctrl.Kind == ControlKind.ScrollBar && ctrl.Bounds != null)
+                scrollBars[ctrl] = BuildScrollBar(ctrl, MakeRect(ctrl.Bounds));
+        }
+
+        var views = new Dictionary<ControlDecl, TView>();
+        foreach (var ctrl in controls)
+        {
+            ValidateAttributes(ctrl);
+            var view = BuildControl(ctrl, byId, scrollBars);
+            if (view == null) continue;
+            ApplyViewAttributes(ctrl, view);
+            views[ctrl] = view;
+            dlg.Insert(view);
+        }
+
+        foreach (var ctrl in controls)
+        {
+            if (ctrl.Kind != ControlKind.Label || string.IsNullOrEmpty(ctrl.Link)) continue;
+            if (!views.TryGetValue(ctrl, out var labelView) || labelView is not TLabel label) continue;
+            var target = ResolveControl(ctrl.Link, "link", ctrl, byId);
+            if (target != null && views.TryGetValue(target, out var targetView))
+                label.Link = targetView;
+        }
+    }
+
+    private TView? BuildControl(ControlDecl ctrl,
+                                Dictionary<string, ControlDecl> byId,
+                                Dictionary<ControlDecl, TScrollBar> scrollBars)
     {
         if (ctrl.Bounds == null)
         {
@@ -120,17 +163,205 @@ public sealed class Builder
 
         switch (ctrl.Kind)
         {
-            case ControlKind.Button:   return BuildButton(ctrl, rect);
-            case ControlKind.Static:   return new TStaticText(rect, ctrl.Title);
-            case ControlKind.Label:    return new TLabel(rect, ctrl.Title, null);
-            case ControlKind.Input:    return BuildInput(ctrl, rect);
-            case ControlKind.Checkbox: return BuildCheckbox(ctrl, rect);
-            case ControlKind.Radio:    return BuildRadio(ctrl, rect);
+            case ControlKind.Button:     return BuildButton(ctrl, rect);
+            case ControlKind.Static:     return new TStaticText(rect, ctrl.Title);
+            case ControlKind.Label:      return new TLabel(rect, ctrl.Title, null);
+            case ControlKind.Input:      return BuildInput(ctrl, rect);
+            case ControlKind.Checkbox:   return ApplyClusterValue(ctrl, BuildCheckbox(ctrl, rect));
+            case ControlKind.Radio:      return ApplyClusterValue(ctrl, BuildRadio(ctrl, rect));
+            case ControlKind.MultiCheck: return ApplyClusterValue(ctrl, BuildMultiCheck(ctrl, rect));
+            case ControlKind.ScrollBar:  return scrollBars[ctrl];
+            case ControlKind.InputLong:  return BuildInputLong(ctrl, rect);
+            case ControlKind.ListBox:
+                return BuildListBox(ctrl, rect,
+                    ResolveScrollBar(ctrl.HScroll, "hscroll", ctrl, byId, scrollBars),
+                    ResolveScrollBar(ctrl.VScroll, "vscroll", ctrl, byId, scrollBars));
+            case ControlKind.Memo:
+                return BuildMemo(ctrl, rect,
+                    ResolveScrollBar(ctrl.HScroll, "hscroll", ctrl, byId, scrollBars),
+                    ResolveScrollBar(ctrl.VScroll, "vscroll", ctrl, byId, scrollBars));
             default:
                 _diag.Add(new Diagnostic(DiagnosticCodes.UnknownControlKind,
                     $"Unknown control kind '{ctrl.Kind}'", ctrl.Line, ctrl.Column));
                 return null;
         }
+    }
+
+    private ControlDecl? ResolveControl(string name, string attribute, ControlDecl owner,
+                                        Dictionary<string, ControlDecl> byId)
+    {
+        if (byId.TryGetValue(name, out var target)) return target;
+        _diag.Add(new Diagnostic(DiagnosticCodes.UnknownControlId,
+            $"'{attribute}' refers to unknown control id '{name}'", owner.Line, owner.Column));
+        return null;
+    }
+
+    private TScrollBar? ResolveScrollBar(string? name, string attribute, ControlDecl owner,
+                                         Dictionary<string, ControlDecl> byId,
+                                         Dictionary<ControlDecl, TScrollBar> scrollBars)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
+        var target = ResolveControl(name, attribute, owner, byId);
+        if (target == null) return null;
+        if (scrollBars.TryGetValue(target, out var sb)) return sb;
+        _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+            $"'{attribute}' must refer to a scrollbar, but '{name}' is a {target.Kind}",
+            owner.Line, owner.Column));
+        return null;
+    }
+
+    // Attributes added for the visual designer are checked against the control kind;
+    // the original attributes (bounds, command, default, validator, items) keep their
+    // lenient behaviour so existing scripts compile unchanged.
+    private void ValidateAttributes(ControlDecl ctrl)
+    {
+        void Reject(bool present, string name)
+        {
+            if (present)
+                _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                    $"Attribute '{name}' is not valid for '{KindKeyword(ctrl.Kind)}'", ctrl.Line, ctrl.Column));
+        }
+
+        var k = ctrl.Kind;
+        bool cluster = k is ControlKind.Checkbox or ControlKind.Radio or ControlKind.MultiCheck;
+        Reject(ctrl.Flags.HasValue && k is not (ControlKind.Button or ControlKind.MultiCheck), "flags");
+        Reject(ctrl.MaxLen.HasValue && k is not (ControlKind.Input or ControlKind.InputLong), "maxlen");
+        Reject(ctrl.Link != null && k != ControlKind.Label, "link");
+        Reject(ctrl.HScroll != null && k is not (ControlKind.ListBox or ControlKind.Memo), "hscroll");
+        Reject(ctrl.VScroll != null && k is not (ControlKind.ListBox or ControlKind.Memo), "vscroll");
+        Reject(ctrl.Columns.HasValue && k != ControlKind.ListBox, "columns");
+        Reject(ctrl.Range != null && k is not (ControlKind.ScrollBar or ControlKind.InputLong), "range");
+        Reject(ctrl.Value.HasValue && !cluster && k != ControlKind.ScrollBar, "value");
+        Reject(ctrl.BufSize.HasValue && k != ControlKind.Memo, "bufsize");
+        Reject(ctrl.States != null && k != ControlKind.MultiCheck, "states");
+        Reject(ctrl.SelRange.HasValue && k != ControlKind.MultiCheck, "selrange");
+        Reject(ctrl.Validator != null && k == ControlKind.InputLong, "validator");
+
+        if (ctrl.Range != null && ctrl.Range.Min > ctrl.Range.Max)
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                $"range min ({ctrl.Range.Min}) must be <= max ({ctrl.Range.Max})", ctrl.Line, ctrl.Column));
+        if (k == ControlKind.ScrollBar && ctrl.Range != null && ctrl.Value.HasValue
+            && (ctrl.Value < ctrl.Range.Min || ctrl.Value > ctrl.Range.Max))
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                $"scrollbar value ({ctrl.Value}) is outside its range", ctrl.Line, ctrl.Column));
+        if (ctrl.Columns is < 1 or > 255)
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                "columns must be between 1 and 255", ctrl.Line, ctrl.Column));
+        if (ctrl.MaxLen is < 1)
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                "maxlen must be at least 1", ctrl.Line, ctrl.Column));
+        if (ctrl.BufSize is < 1)
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                "bufsize must be at least 1", ctrl.Line, ctrl.Column));
+        if (ctrl.SelRange is < 1 or > 255)
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                "selrange must be between 1 and 255", ctrl.Line, ctrl.Column));
+    }
+
+    private void ApplyViewAttributes(ControlDecl ctrl, TView view)
+    {
+        if (!string.IsNullOrEmpty(ctrl.Help))
+            view.helpCtx = ResolveHelp(ctrl.Help, ctrl.Line, ctrl.Column);
+        if (ctrl.Options.HasValue)   view.options   = (ushort)ctrl.Options.Value;
+        if (ctrl.EventMask.HasValue) view.eventMask = (ushort)ctrl.EventMask.Value;
+        if (ctrl.GrowMode.HasValue)  view.growMode  = (byte)ctrl.GrowMode.Value;
+        if (ctrl.DragMode.HasValue)  view.dragMode  = (byte)ctrl.DragMode.Value;
+        if (ctrl.Disabled)           view.state    |= Views.sfDisabled;
+    }
+
+    private TView ApplyClusterValue(ControlDecl ctrl, TCluster cluster)
+    {
+        if (ctrl.Value.HasValue) cluster.value = (uint)ctrl.Value.Value;
+        return cluster;
+    }
+
+    private static string KindKeyword(ControlKind kind) => kind switch
+    {
+        ControlKind.Button     => "button",
+        ControlKind.Static     => "static",
+        ControlKind.Label      => "label",
+        ControlKind.Input      => "input",
+        ControlKind.Checkbox   => "checkbox",
+        ControlKind.Radio      => "radio",
+        ControlKind.ListBox    => "listbox",
+        ControlKind.Memo       => "memo",
+        ControlKind.ScrollBar  => "scrollbar",
+        ControlKind.InputLong  => "inputlong",
+        ControlKind.MultiCheck => "multicheck",
+        _                      => kind.ToString(),
+    };
+
+    private TScrollBar BuildScrollBar(ControlDecl ctrl, TRect rect)
+    {
+        var sb = new TScrollBar(rect);
+        if (ctrl.Range != null || ctrl.Value.HasValue)
+        {
+            int min = ctrl.Range != null ? (int)ctrl.Range.Min : 0;
+            int max = ctrl.Range != null ? (int)ctrl.Range.Max : 0;
+            int val = ctrl.Value.HasValue ? (int)ctrl.Value.Value : min;
+            sb.SetParams(val, min, max, 1, 1);
+        }
+        return sb;
+    }
+
+    private TListBox BuildListBox(ControlDecl ctrl, TRect rect, TScrollBar? hScroll, TScrollBar? vScroll)
+    {
+        ushort columns = (ushort)Math.Clamp(ctrl.Columns ?? 1, 1, 255);
+        var lb = new TListBox(rect, columns, vScroll);
+        if (hScroll != null) lb.hScrollBar = hScroll;
+        if (ctrl.Items != null && ctrl.Items.Count > 0)
+        {
+            var list = new TStringCollection();
+            foreach (var item in ctrl.Items) list.Insert(item);
+            lb.NewList(list);
+        }
+        return lb;
+    }
+
+    private const int DefaultMemoBufferSize = 1024;
+
+    private TMemo BuildMemo(ControlDecl ctrl, TRect rect, TScrollBar? hScroll, TScrollBar? vScroll)
+    {
+        int text = ctrl.HasTitle ? ctrl.Title.Length : 0;
+        uint size = (uint)Math.Max(ctrl.BufSize ?? DefaultMemoBufferSize, 1);
+        if (text > size)
+        {
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                $"memo text ({text} characters) does not fit bufsize ({size})", ctrl.Line, ctrl.Column));
+            text = (int)size;
+        }
+        var memo = new TMemo(rect, hScroll, vScroll, null, size);
+        if (text > 0)
+        {
+            var data = new TMemoData(size) { length = (uint)text };
+            ctrl.Title.CopyTo(0, data.buffer, 0, text);
+            memo.SetData(data);
+        }
+        return memo;
+    }
+
+    private TInputLine BuildInputLong(ControlDecl ctrl, TRect rect)
+    {
+        int maxLen = ctrl.MaxLen ?? 11;
+        var input = new TInputLine(rect, maxLen);
+        long min = ctrl.Range?.Min ?? int.MinValue;
+        long max = ctrl.Range?.Max ?? int.MaxValue;
+        input.Validator = new TRangeValidator(min, max);
+        return input;
+    }
+
+    private TMultiCheckBoxes BuildMultiCheck(ControlDecl ctrl, TRect rect)
+    {
+        string states = ctrl.States ?? " X";
+        int selRange = ctrl.SelRange ?? Math.Max(states.Length, 1);
+        ushort flags = (ushort)(ctrl.Flags ?? TMultiCheckBoxes.cfTwoBits);
+        if (states.Length == 0)
+        {
+            _diag.Add(new Diagnostic(DiagnosticCodes.InvalidAttribute,
+                "multicheck states must contain at least one character", ctrl.Line, ctrl.Column));
+            states = " ";
+        }
+        return new TMultiCheckBoxes(rect, BuildTSItemList(ctrl), (byte)Math.Clamp(selRange, 1, 255), flags, states);
     }
 
     private TButton BuildButton(ControlDecl ctrl, TRect rect)
@@ -139,13 +370,14 @@ public sealed class Builder
         byte   flags = ctrl.IsDefault
             ? ButtonConstants.bfDefault
             : ButtonConstants.bfNormal;
+        if (ctrl.Flags.HasValue) flags |= (byte)ctrl.Flags.Value;
         return new TButton(rect, ctrl.Title, cmd, flags);
     }
 
     private TInputLine BuildInput(ControlDecl ctrl, TRect rect)
     {
-        int maxLen = rect.b.x - rect.a.x;
-        if (maxLen < 2) maxLen = 80;
+        int maxLen = ctrl.MaxLen ?? rect.b.x - rect.a.x;
+        if (!ctrl.MaxLen.HasValue && maxLen < 2) maxLen = 80;
         var input = new TInputLine(rect, maxLen);
         if (ctrl.Validator != null)
             input.Validator = BuildValidator(ctrl.Validator);
@@ -296,6 +528,17 @@ public sealed class Builder
             "Declare it with 'const NAME = VALUE;' or use a built-in name.",
             line, col));
         return 0;
+    }
+
+    private ushort ResolveHelp(string text, int line, int col)
+    {
+        if (int.TryParse(text, out int number)) return (ushort)number;
+        if (text == "hcNoContext") return Views.hcNoContext;
+        if (_consts.TryGetValue(text, out int value)) return (ushort)value;
+        _diag.Add(new Diagnostic(DiagnosticCodes.UndefinedHelpContext,
+            $"Undefined help context identifier '{text}'. Declare it with 'const NAME = VALUE;'.",
+            line, col));
+        return Views.hcNoContext;
     }
 
     private ushort ResolveKeyCode(string? keyText, int line, int col)

@@ -1,6 +1,6 @@
 # Platform support
 
-All nine library packages target `net10.0`: core, the Console/SDL/Terminal drivers, and CodeEditor, Graphics, HexView, TableView and Terminal extensions. `TSharpVision.Graphics` is new in 1.2.0; the other eight were also released as 1.1.0. The three command-line tool packages (`svrc`, `svhc`, `svres`), new in 1.2.0, are framework-dependent .NET tools for `net10.0` and run wherever the .NET 10 runtime does. Build with the .NET 10 SDK. Framework-dependent applications need the matching runtime and architecture.
+All nine library packages target `net10.0`: core, the Console/SDL/Terminal drivers, and CodeEditor, Graphics, HexView, TableView and Terminal extensions. `TSharpVision.Graphics` is new in 1.2.0; the other eight were also released as 1.1.0. The command-line tool packages (`svrc`, `svhc`, `svres`, new in 1.2.0, and `svdlgdsn`, new in 1.5.0) are framework-dependent .NET tools for `net10.0` and run wherever the .NET 10 runtime does. `svdlgdsn` is interactive: it carries the Console and Terminal drivers and needs a Windows console or an interactive Linux/macOS terminal (its `--check` mode needs neither). It does not bundle the SDL drivers, and its interactive use has been verified in a Windows console only. Build with the .NET 10 SDK. Framework-dependent applications need the matching runtime and architecture.
 
 ## Intended support
 

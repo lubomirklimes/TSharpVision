@@ -56,18 +56,20 @@ SDL driver, Terminal driver, Graphics, HexView, TableView, Terminal).
 Discovery/order/version are dynamic. `TSharpVision.Graphics` is a new package ID in
 1.2.0: the NuGet.org trusted-publishing policy must allow it before the first push.
 
-The three command-line tools are .NET tool packages (`PackAsTool`), listed separately
+The four command-line tools are .NET tool packages (`PackAsTool`), listed separately
 in `Directory.Build.props` (`IsTSharpVisionTool`): `TSharpVision.ResourceCompiler`
-(`svrc`), `TSharpVision.HelpCompiler` (`svhc`) and `TSharpVision.ResourceTools`
-(`svres`). They share the version, repository, license and README metadata, but not
+(`svrc`), `TSharpVision.HelpCompiler` (`svhc`), `TSharpVision.ResourceTools`
+(`svres`) and, from 1.5.0, `TSharpVision.DialogDesigner` (`svdlgdsn`). They share the version, repository, license and README metadata, but not
 the library rules: no public API analyzer or baseline, no package validation baseline
-and no `.snupkg`. A release therefore has twelve `.nupkg` (nine libraries, three
+and no `.snupkg`. A release therefore has thirteen `.nupkg` (nine libraries, four
 tools) and nine `.snupkg`. Tools are validated by their own route: one `DotnetTool`
 command matching `ToolCommandName`, a framework-dependent payload under
 `tools/net10.0/any`, only the tool assembly and the TSharpVision assemblies it
-bundles through project references, and no NuGet dependencies. The release manifest
-lists the libraries in dependency order, then the tools. All three are new package
-IDs in 1.2.0 and need the same trusted-publishing allowance as `TSharpVision.Graphics`.
+bundles through direct and transitive project references (by assembly name, so
+`svrc.dll` inside the DialogDesigner package), and no NuGet dependencies. The release manifest
+lists the libraries in dependency order, then the tools. The first three are new package
+IDs in 1.2.0 and need the same trusted-publishing allowance as `TSharpVision.Graphics`;
+`TSharpVision.DialogDesigner` is a new package ID in 1.5.0 and needs it too.
 
 ### Configure once, manually
 
@@ -194,9 +196,9 @@ for the final Actions job; do not use it during local validation.
 
 ## Stable 1.x releases
 
-The current repository version is **1.4.0**. Merging to main does not publish packages: NuGet publication is a separate manual workflow dispatch, and a `v*` tag starts the GitHub Release workflow. All nine library packages and the three tool packages use the repository version. Package validation compares all nine library packages, including `TSharpVision.Graphics`, with released 1.3.0 (`PackageValidationBaselineVersion` in `Directory.Build.props`). The 1.3.0 declarations and the 1.4.0 additions are in `PublicAPI.Shipped.txt`, and `PublicAPI.Unshipped.txt` is empty. Additions made after 1.4.0 go to `PublicAPI.Unshipped.txt` until the owner approves them for a release; then promote them into Shipped and keep all released declarations intact. After 1.4.0 is published, the next development cycle moves `PackageValidationBaselineVersion` to 1.4.0.
+The current repository version is **1.5.0**. Merging to main does not publish packages: NuGet publication is a separate manual workflow dispatch, and a `v*` tag starts the GitHub Release workflow. All nine library packages and the four tool packages use the repository version. Package validation compares all nine library packages, including `TSharpVision.Graphics`, with released 1.4.0 (`PackageValidationBaselineVersion` in `Directory.Build.props`), downloaded from NuGet.org during restore. The tool packages, including the new `TSharpVision.DialogDesigner`, have no validation baseline. 1.5.0 adds no library API: the released declarations are in `PublicAPI.Shipped.txt`, and `PublicAPI.Unshipped.txt` is empty. Additions made after 1.5.0 go to `PublicAPI.Unshipped.txt` until the owner approves them for a release; then promote them into Shipped and keep all released declarations intact. After 1.5.0 is published, the next development cycle moves `PackageValidationBaselineVersion` to 1.5.0.
 
-Release scope: 1.2.0 was the display and graphics release (palette families, SDL GPU physical palettes and display effects, `TSharpVision.Graphics`, localization, Help search, the session file-dialog directory). 1.3 is the Unicode text release (grapheme-cluster layout, Editor v2 with multi-level Undo/Redo, the SDL GPU startup fallback and TVDemo's character browser). 1.4 adds window minimization and the window list, asynchronous UI callbacks, help hardening and Native AOT support through explicit driver registration; see the changelog.
+Release scope: 1.2.0 was the display and graphics release (palette families, SDL GPU physical palettes and display effects, `TSharpVision.Graphics`, localization, Help search, the session file-dialog directory). 1.3 is the Unicode text release (grapheme-cluster layout, Editor v2 with multi-level Undo/Redo, the SDL GPU startup fallback and TVDemo's character browser). 1.4 adds window minimization and the window list, asynchronous UI callbacks, help hardening and Native AOT support through explicit driver registration. 1.5 is the resource design release: the DialogDesigner tool (`svdlgdsn`) and the additional `svrc` controls, with no library API change; see the changelog.
 
 Internal driver attachment, output tracing and pixel-readback seams remain in the driver assemblies because they exercise production rendering. Friend assembly grants to external Workbench diagnostics are intentional; they do not make Workbench projects, scenarios or orchestration part of this repository. The CPU-only atlas uses the same density-aware sizing as production; use its instance `Size` for its actual side length.
 

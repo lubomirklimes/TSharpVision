@@ -13,9 +13,10 @@ import xml.etree.ElementTree as ET
 NUMBER = r'(?:0|[1-9][0-9]*)'
 IDENT = r'(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
 SEMVER = re.compile(rf'{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{IDENT}(?:\.{IDENT})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\Z')
-# The reviewed distribution: nine libraries plus three .NET tool packages (PackAsTool), twelve packages in total.
+# The reviewed distribution: nine libraries plus four .NET tool packages (PackAsTool), thirteen packages in total.
+# 1.5.0 adds TSharpVision.DialogDesigner (svdlgdsn), the visual .trc designer.
 EXPECTED_LIBRARY_IDS = {'TSharpVision', 'TSharpVision.Drivers.Console', 'TSharpVision.Drivers.Terminal', 'TSharpVision.Drivers.SDL', 'TSharpVision.Graphics', 'TSharpVision.CodeEditor', 'TSharpVision.HexView', 'TSharpVision.TableView', 'TSharpVision.Terminal'}
-EXPECTED_TOOLS = {'TSharpVision.ResourceCompiler': 'svrc', 'TSharpVision.HelpCompiler': 'svhc', 'TSharpVision.ResourceTools': 'svres'}
+EXPECTED_TOOLS = {'TSharpVision.ResourceCompiler': 'svrc', 'TSharpVision.HelpCompiler': 'svhc', 'TSharpVision.ResourceTools': 'svres', 'TSharpVision.DialogDesigner': 'svdlgdsn'}
 PROPERTIES = 'IsPackable,PackageId,Version,PackageVersion,TargetFramework,RepositoryUrl,PackageLicenseExpression,PackageReadmeFile,Description,PackAsTool,ToolCommandName'
 
 # 'generate' (default): CHANGELOG gets a "## <version>" section built from metadata changes, or must already
@@ -136,8 +137,8 @@ def evaluate(root, commands):
     tools = [p for p in packages if p['IsTool']]
     if {p['PackageId'] for p in libraries} != EXPECTED_LIBRARY_IDS or len(libraries) != 9:
         raise Blocked('Library inventory differs from the reviewed nine-library architecture')
-    if {p['PackageId']: p.get('ToolCommandName') for p in tools} != EXPECTED_TOOLS or len(tools) != 3:
-        raise Blocked('Tool inventory differs from the reviewed three-tool architecture (package IDs and commands)')
+    if {p['PackageId']: p.get('ToolCommandName') for p in tools} != EXPECTED_TOOLS or len(tools) != 4:
+        raise Blocked('Tool inventory differs from the reviewed four-tool architecture (package IDs and commands)')
     for p in packages:
         if p['PackageId'] != Path(p['Project']).stem:
             raise Blocked('Package identity override requires owner review')

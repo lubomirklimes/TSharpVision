@@ -1,0 +1,27 @@
+{
+  "version": "1.5.0",
+  "channel": "stable",
+  "changelog": "existing",
+  "summary": "TSharpVision 1.5.0 is the resource design release: TSharpVision DialogDesigner, a visual text-mode designer for .trc resource scripts, ships as the .NET tool svdlgdsn, and the resource compiler learns the remaining standard controls.",
+  "changes": [
+    "New .NET tool package TSharpVision.DialogDesigner (command svdlgdsn): live design surface for dialogs with twelve control kinds, menu bars, status lines, string tables and constants, with property sheets, undo/redo, Try and Compile to .tvr.",
+    "The .trc script is the designer's document; saving is lossless for untouched text and keeps the previous file as .bak.",
+    "svdlgdsn --check validates, compiles and reads back a script without a screen; --help and --version as in the other tools.",
+    "svrc compiles listbox, memo, scrollbar, inputlong and multicheck controls, validators, control ids, links, help contexts and options, with diagnostics TRC0210 to TRC0213."
+  ],
+  "compatibility": "The nine library packages have no API change and validate against NuGet 1.4.0. Existing .trc scripts compile as before; the eight framework translations recompile byte for byte to the committed 1.4.0 .tvr files. svhc and svres are unchanged. A release has thirteen .nupkg (nine libraries, four .NET tools) and nine .snupkg; TSharpVision.DialogDesigner is a new package ID.",
+  "limitations": [
+    "svdlgdsn is a framework-dependent .NET 10 tool; it bundles the Console and Terminal drivers, not SDL.",
+    "Interactive svdlgdsn use is verified in a Windows console; real Linux and macOS terminals still need verification.",
+    "Some lossless-save edits, such as an edit inside a commented-out statement, are refused rather than rewriting text."
+  ],
+  "scope": [
+    "Resource design release: DialogDesigner tool and additive ResourceCompiler support; see CHANGELOG.md section 1.5.0."
+  ],
+  "excluded_claims": [
+    "ResourceDesigner",
+    "semantic rendering",
+    "dlgdsn command"
+  ],
+  "readme_summary": "The svdlgdsn visual resource designer and additional svrc controls, with nine libraries and four command-line tools."
+}

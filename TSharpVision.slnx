@@ -32,9 +32,11 @@
     <Project Path="samples/TSharpVision.Samples.TVTerm/TSharpVision.Samples.TVTerm.csproj" />
   </Folder>
   <Folder Name="/Tools/">
+    <Project Path="tests/TSharpVision.DialogDesigner.Tests/TSharpVision.DialogDesigner.Tests.csproj" />
     <Project Path="tests/TSharpVision.HelpCompiler.Tests/TSharpVision.HelpCompiler.Tests.csproj" />
     <Project Path="tests/TSharpVision.ResourceCompiler.Tests/TSharpVision.ResourceCompiler.Tests.csproj" />
     <Project Path="tests/TSharpVision.ResourceTools.Tests/TSharpVision.ResourceTools.Tests.csproj" />
+    <Project Path="tools/TSharpVision.DialogDesigner/TSharpVision.DialogDesigner.csproj" />
     <Project Path="tools/TSharpVision.HelpCompiler/TSharpVision.HelpCompiler.csproj" />
     <Project Path="tools/TSharpVision.ResourceCompiler/TSharpVision.ResourceCompiler.csproj" />
     <Project Path="tools/TSharpVision.ResourceTools/TSharpVision.ResourceTools.csproj" />

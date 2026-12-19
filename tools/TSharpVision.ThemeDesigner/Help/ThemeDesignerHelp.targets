@@ -1,0 +1,45 @@
+<Project>
+
+  <!-- The manual, compiled by the repository's svhc and deployed as Help/theme-designer.hlp beside the
+       executable by build, run and publish (beside it also in a single-file publish). Imported by the designer and by
+       the test project that compiles the designer's sources. A warning, such as a link to no topic, fails the build. -->
+  <PropertyGroup>
+    <_DesignerHelpText>$(MSBuildThisFileDirectory)theme-designer.txt</_DesignerHelpText>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Build-time only: the compiler is neither referenced nor copied, and it runs on the build machine. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\TSharpVision.HelpCompiler\TSharpVision.HelpCompiler.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="_DesignerHelpCompiler" Private="false" PrivateAssets="all"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed;PublishAot;PublishReadyToRun;PublishDir" />
+  </ItemGroup>
+
+  <Target Name="_LocateDesignerHelp">
+    <PropertyGroup>
+      <_DesignerHelpFile>$(IntermediateOutputPath)Help\theme-designer.hlp</_DesignerHelpFile>
+      <_DesignerHelpSymbols>$(IntermediateOutputPath)Help\theme-designer.symbols.txt</_DesignerHelpSymbols>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="CompileDesignerHelp" DependsOnTargets="_LocateDesignerHelp;ResolveProjectReferences"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(_DesignerHelpText);$(MSBuildThisFileFullPath);@(_DesignerHelpCompiler)" Outputs="$(_DesignerHelpFile)">
+    <PropertyGroup>
+      <_DesignerHelpHost>$(DOTNET_HOST_PATH)</_DesignerHelpHost>
+      <_DesignerHelpHost Condition="'$(_DesignerHelpHost)' == ''">dotnet</_DesignerHelpHost>
+      <_DesignerHelpCompilerPath>@(_DesignerHelpCompiler->'%(FullPath)')</_DesignerHelpCompilerPath>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)Help" />
+    <Exec Command="&quot;$(_DesignerHelpHost)&quot; &quot;$(_DesignerHelpCompilerPath)&quot; --quiet --warn-as-error --format v2 &quot;$(_DesignerHelpText)&quot; &quot;$(_DesignerHelpFile)&quot; &quot;$(_DesignerHelpSymbols)&quot;" />
+  </Target>
+
+  <Target Name="AddDesignerHelp" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileDesignerHelp"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <Content Include="$(_DesignerHelpFile)" Link="Help\theme-designer.hlp" TargetPath="Help\theme-designer.hlp"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+      <FileWrites Include="$(_DesignerHelpFile);$(_DesignerHelpSymbols)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

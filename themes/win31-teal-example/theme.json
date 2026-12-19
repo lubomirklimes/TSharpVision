@@ -1,0 +1,21 @@
+{
+  "$schema": "../theme.schema.json",
+  "schemaVersion": 1,
+  "id": "win31-teal-example",
+  "name": "Windows 3.1 Teal (example)",
+  "description": "Example branding over the built-in Windows 3.1 family: only colours and the title size change; the bevels, sizing frames, crisp font and title placement are inherited. Copy this folder, rename it and edit it; no rebuild is needed.",
+  "baseTheme": "windows-31",
+  "colors": {
+    "desktop": "#008080",
+    "desktopPattern": "#008080",
+    "titleActive": "#006A6A",
+    "accent": "#006A6A",
+    "accentHover": "#007A7A",
+    "accentPressed": "#004F4F",
+    "selection": "#006A6A",
+    "barHotkey": "#006A6A"
+  },
+  "typography": {
+    "titleSizeScale": 0.9
+  }
+}

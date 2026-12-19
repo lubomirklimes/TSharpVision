@@ -35,5 +35,14 @@ public sealed class SdlDriverConfiguration : IConfigurationSection
         Continuous    = rawValues.GetValueOrDefault("continuous");
         AllowedFrames = rawValues.GetValueOrDefault("allowedFrames");
         Diagnostics   = rawValues.GetValueOrDefault("diagnostics");
+        Style         = rawValues.GetValueOrDefault("style");
+        ThemesDirectory = rawValues.GetValueOrDefault("themesDirectory");
     }
+
+    // Styled rendering: "classic" (default) | "modern-light" | "modern-dark" (and aliases). Internal (not part
+    // of the public configuration surface) until the styled mode leaves the POC.
+    internal string? Style { get; private set; }
+
+    // Folder of external themes (relative = under the application base directory; default "themes"). Internal POC.
+    internal string? ThemesDirectory { get; private set; }
 }

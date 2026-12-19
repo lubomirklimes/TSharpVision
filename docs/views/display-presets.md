@@ -2,8 +2,9 @@
 
 A driver can offer two output-stage display settings on top of whatever the application draws:
 
-- a **physical palette**, which recolours the 16 attribute colours the driver presents (for example an amber
-  monochrome monitor), and
+- a **physical palette**, which recolours what the driver presents (for example an amber monochrome monitor); it is
+  defined by a 16-entry table for the 16 attribute colours, and `SDLGpuDriver` applies it to the whole finished
+  frame, and
 - a **display effect**, which post-processes the finished frame (for example scanlines or a CRT curvature).
 
 Both only change how the driver shows the screen. Logical attributes, `TColorAttr` values, the application palette
@@ -45,8 +46,7 @@ effect=Scanlines
 
 ## Physical palettes
 
-Each palette is a fixed 16-entry table indexed by the attribute colour (0 = black ... 15 = white). The tables are
-precomputed, so a palette costs nothing per frame.
+Each palette is defined by a fixed 16-entry table indexed by the attribute colour (0 = black ... 15 = white):
 
 | Id | Output |
 |---|---|
@@ -60,6 +60,42 @@ draw it at `t = 0.12 + 0.88 * Y` of the phosphor colour. Index 0 stays exactly b
 distinguishable from black. Brightness therefore follows the `Default` luma order, and different colours of similar luma look
 alike, as on a real monochrome monitor. Use the BlackWhite or Monochrome family when the user interface must stay
 readable without colour; the ramps are a presentation choice.
+
+### Scope: the whole frame
+
+`SDLGpuDriver` applies the selected palette **once to the finished frame**: classic cells, and under an experimental
+styled theme also the theme's surfaces, borders, shadows, text, icons and logos, plus pixel graphics layers. A pixel
+of one of the 16 attribute colours is drawn exactly as its table entry; every other colour (anti-aliased glyph edges,
+theme colours, gradients, images) goes through a smooth transform derived from the same table:
+
+- All 16 attribute colours have components 0x00, 0x55, 0xAA or 0xFF, so they are 16 corners of a 4 x 4 x 4 grid of
+  RGB colours. The palette assigns each of the 64 grid corners a colour: the 16 attribute colours their table entry;
+  a corner that lies exactly halfway between two attribute colours the average of their two entries (so a 50 % blend
+  of those colours looks as it did before); every other corner the ramp formula above applied to its own luma.
+- A pixel's colour is interpolated (trilinearly) between the 8 surrounding corners, then rounded. The calculation
+  uses the stored (gamma-encoded) values, as the tables do; alpha is unchanged; black stays black and Grayscale output
+  is always neutral gray.
+
+Because a frame's pixels no longer carry their attribute index, the edges of letters are computed from the blended
+colour rather than blended from table entries. Solid areas are unchanged from 1.2; edge pixels between a highlight
+entry (4, 12, 14, 15 in Green and Amber) and another colour come out darker than in 1.2. `Default` is the identity:
+it adds no pass and no GPU resource, and the output is bit-identical to a driver without physical palettes.
+
+Physical palettes never change logical colours: the application palette family (Color, BlackWhite, Monochrome),
+`TPalette` lookups and `TColorAttr` values are the same whatever palette is shown. Grayscale is an output palette;
+it is not the BlackWhite or Monochrome family, which change the attributes the views draw with.
+
+### Pass order
+
+```
+cells + styled theme + pixel graphics  →  physical palette  →  display effect  →  window
+```
+
+The palette pass runs only for a non-`Default` palette: one full-screen pass and one offscreen texture (created on
+first use). With a post-process effect (Glow, Curvature, ShadowMask) the effect reads the recoloured picture; Scanlines
+are drawn over it. The CPU compositing fallback applies the same transform on the CPU, after pixel graphics and before
+Scanlines. If the GPU palette pass cannot be created, the driver writes one warning to standard error and falls back
+to recolouring classic cells only (the 1.2 behaviour; styled layers and pixel graphics are then shown unconverted).
 
 ## Display effects
 
@@ -84,7 +120,7 @@ Effect parameters are fixed by the driver:
 
 | Effect | Parameters | GPU cost when selected |
 |---|---|---|
-| Scanlines | 35% black strips, thickness `max(1, round(density))` device px, period 2x thickness | one extra draw in the same render pass |
+| Scanlines | 35% black strips, thickness `max(1, round(density))` device px, period 2x thickness | one extra draw in the same render pass (the palette pass, when a palette is selected) |
 | Glow | brightness threshold smoothstep 0.5..0.9 (Rec.601 luma), strength 0.5, 33-tap single-pass blur, radius `clamp(2.5 x density, 1, 8)` px; pixels farther than the radius from a bright pixel are unchanged, nothing gets darker | grid drawn to an offscreen texture, plus one full-screen pass |
 | Curvature | barrel warp `src = c * (1 + 0.05 * dot(c * aspect, c * aspect))` in centred coordinates; corners and a thin edge band (about 2% of the width) are black, every cell stays visible, 1 px antialiased edge, bilinear sampling | offscreen texture plus one full-screen pass |
 | ShadowMask | neutral 3x2 staggered slot mask, mask cell `round(density)` device px, dark cells x0.8 (average 6.7% dimmer), no coloured subpixels, no resampling | offscreen texture plus one full-screen pass |

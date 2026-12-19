@@ -76,5 +76,21 @@ finally {
 if ($smoke -ne 0) { throw "AotDemo --smoke exited with $smoke; expected 0." }
 if ($discover -ne 4) { throw "AotDemo --smoke --discover exited with $discover; expected 4 (discovery refused under Native AOT)." }
 
-Write-Host "Native AOT smoke passed: publish without IL warnings, self-check passed, discovery refused."
+# The semantic adapters decide from virtual dispatch which views they describe; this probe checks that decision as a
+# Native AOT executable, where the member metadata of application types is not available to reflection.
+$probeProject = Join-Path $root 'tests/AotProbes/SemanticTrustProbe/SemanticTrustProbe.csproj'
+$probeOutput = "$OutputDirectory-semantic-probe"
+$probeLog = "$probeOutput.publish.log"
+if (Test-Path $probeOutput) { Remove-Item -Recurse -Force $probeOutput }
+& dotnet publish $probeProject -c Release -r win-x64 -o $probeOutput 2>&1 | Tee-Object -FilePath $probeLog
+if ($LASTEXITCODE -ne 0) { throw "Semantic trust probe publish failed with exit code $LASTEXITCODE (log: $probeLog)." }
+$probeWarnings = @(Select-String -Path $probeLog -Pattern 'warning IL\d{4}' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique)
+if ($probeWarnings.Count -gt 0) {
+    $probeWarnings | ForEach-Object { Write-Host $_ }
+    throw "Semantic trust probe publish reported $($probeWarnings.Count) IL warning(s)."
+}
+& (Join-Path $probeOutput 'TSharpVision.SemanticTrustProbe.exe')
+if ($LASTEXITCODE -ne 0) { throw "Semantic trust probe exited with $LASTEXITCODE; expected 0." }
+
+Write-Host "Native AOT smoke passed: publish without IL warnings, self-check passed, discovery refused, semantic trust probe passed."
 $global:LASTEXITCODE = 0

@@ -1,0 +1,38 @@
+{
+  "$schema": "../theme.schema.json",
+  "schemaVersion": 1,
+  "id": "acme-example",
+  "name": "ACME Corporate (example)",
+  "description": "Example company branding: extends Modern Light with ACME teal and orange, Verdana UI text and a desktop logo. Copy this folder, rename it and edit it; no rebuild is needed.",
+  "baseTheme": "modern-light",
+  "appearance": "light",
+  "colors": {
+    "desktop": "#DCE7E6",
+    "accent": "#0E7C7B",
+    "accentHover": "#11908F",
+    "accentPressed": "#0A6160",
+    "focusRing": "#0E7C7BB0",
+    "selection": "#BFE3E2",
+    "titleActive": "#0E7C7B",
+    "titleText": "#FFFFFF",
+    "barHotkey": "#B85F0A",
+    "barOpen": "#F6D9BC",
+    "barHover": "#FBE8D5",
+    "menuBar": "#F4F7F7",
+    "statusBar": "#F4F7F7",
+    "icon": "#FFFFFF",
+    "iconOnHover": "#FFFFFF"
+  },
+  "metrics": {
+    "controlRadius": 3,
+    "windowRadius": 6
+  },
+  "typography": {
+    "uiFont": "system:verdana.ttf",
+    "uiFontSemibold": "system:verdanab.ttf",
+    "sizeScale": 0.92
+  },
+  "assets": {
+    "logo": { "path": "logo.png", "placement": "bottom-right", "maxWidthCells": 22, "maxHeightCells": 5, "opacity": 0.9 }
+  }
+}

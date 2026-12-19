@@ -384,7 +384,7 @@ internal sealed class SdlCellGlyphRasterizer : IDisposable
     /// A rasterised glyph. SDL_ttf starts the surface at the pen origin, or at the left bearing
     /// when that is negative, and puts the baseline <c>max(ascent, maxY)</c> rows below its top.
     /// </summary>
-    private sealed record Glyph(byte[] Alpha, int Width, int Height, int OriginX, int BaselineRow, int Advance, SdlGlyphInk Ink)
+    internal sealed record Glyph(byte[] Alpha, int Width, int Height, int OriginX, int BaselineRow, int Advance, SdlGlyphInk Ink)
     {
         /// <summary>Copies the glyph onto <paramref name="cell"/> with its pen at <paramref name="penX"/>, clipped to the cell.</summary>
         public void CopyTo(byte[] cell, int cellWidth, int cellHeight, int penX, int baseline)
@@ -404,7 +404,7 @@ internal sealed class SdlCellGlyphRasterizer : IDisposable
         }
     }
 
-    private static Glyph? Render(IntPtr font, char ch)
+    internal static Glyph? Render(IntPtr font, char ch)
     {
         int ascent = SDL3.TTF.GetFontAscent(font);
         if (!SDL3.TTF.GetGlyphMetrics(font, ch, out int minX, out _, out _, out int maxY, out int advance))

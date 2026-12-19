@@ -4,8 +4,11 @@ namespace TSharpVision.Drivers.SDL.Gpu;
 
 /// <summary>
 /// A physical palette of the SDL GPU driver: the 16-entry ARGB table (<c>0xAARRGGBB</c>, index =
-/// VGA attribute nibble) that the GPU vertex build (<c>TerminalGpuPipeline.BuildVertices</c>)
-/// and the renderer's CPU-compositing fallback map attribute colours through.
+/// VGA attribute nibble) that defines it, and the final-frame RGB transform derived from that table
+/// (<see cref="LatticeNodes"/>, <see cref="TransformRgb"/>), which the renderer applies once to the whole composed
+/// frame: classic cells, styled surfaces and text, logos and pixel graphics. Exact at the 16 VGA colours.
+/// The table is still what <c>TerminalGpuPipeline.BuildVertices</c> maps through in the explicit fallback when the
+/// final-frame pass is unavailable (<see cref="GpuPaletteStageKind.CellTable"/>).
 /// <para>
 /// This is an output-stage substitution only: logical attributes, Borland palettes and
 /// blink/intensity semantics are unchanged. Every table is precomputed once; selecting a palette
@@ -32,12 +35,36 @@ internal sealed class GpuPhysicalPalette
 {
     private readonly uint[] _argb;
 
-    private GpuPhysicalPalette(string id, uint[] argb)
+    private GpuPhysicalPalette(string id, uint[] argb, bool identity = false)
     {
-        Id    = id;
-        _argb = argb;
-        Argb  = Array.AsReadOnly(argb);
+        Id         = id;
+        _argb      = argb;
+        Argb       = Array.AsReadOnly(argb);
+        IsIdentity = identity;
+        _lattice   = identity ? Array.Empty<uint>() : BuildLattice(argb, id);
+        _cpuNodes  = new byte[_lattice.Length * 3];
+        for (int i = 0; i < _lattice.Length; i++)
+        {
+            _cpuNodes[i * 3]     = (byte)(_lattice[i] >> 16);
+            _cpuNodes[i * 3 + 1] = (byte)(_lattice[i] >> 8);
+            _cpuNodes[i * 3 + 2] = (byte)_lattice[i];
+        }
     }
+
+    /// <summary>
+    /// True for <c>Default</c>: the final-frame transform is the identity and is never run (no pass, no rounding).
+    /// </summary>
+    public bool IsIdentity { get; }
+
+    private readonly uint[] _lattice;
+    private readonly byte[] _cpuNodes;
+
+    /// <summary>
+    /// The final-frame transform's 64 node colours (<c>0xFFRRGGBB</c>), index <c>r*16 + g*4 + b</c> with
+    /// <c>r, g, b</c> in 0..3 standing for the levels 0x00, 0x55, 0xAA, 0xFF. Empty for <c>Default</c>.
+    /// See <see cref="TransformRgb"/> for the rule.
+    /// </summary>
+    internal ReadOnlySpan<uint> LatticeNodes => _lattice;
 
     /// <summary>Canonical id (one of the <c>DisplayPresetNames</c> values).</summary>
     public string Id { get; }
@@ -66,7 +93,7 @@ internal sealed class GpuPhysicalPalette
     private static readonly uint[] GrayscaleTable = PhosphorRamp(0xFF, 0xFF, 0xFF);
 
     // Default owns a copy, so the ramp source table is never aliased by a profile.
-    private static readonly GpuPhysicalPalette DefaultPalette   = new("Default",   (uint[])VgaTable.Clone());
+    private static readonly GpuPhysicalPalette DefaultPalette   = new("Default",   (uint[])VgaTable.Clone(), identity: true);
     private static readonly GpuPhysicalPalette GreenPalette     = new("Green",     GreenTable);
     private static readonly GpuPhysicalPalette AmberPalette     = new("Amber",     AmberTable);
     private static readonly GpuPhysicalPalette GrayscalePalette = new("Grayscale", GrayscaleTable);
@@ -166,4 +193,170 @@ internal sealed class GpuPhysicalPalette
 
     private static uint Scale(byte channel, double t) =>
         (uint)Math.Clamp(Math.Round(channel * t, MidpointRounding.AwayFromZero), 0, 255);
+
+    // ─── Final-frame transform ────────────────────────────────────
+
+    /// <summary>Lattice levels per axis: 0x00, 0x55, 0xAA, 0xFF (every VGA component is one of them).</summary>
+    internal const int LatticeLevels = 4;
+
+    /// <summary>Lattice nodes: <see cref="LatticeLevels"/>³.</summary>
+    internal const int LatticeNodeCount = LatticeLevels * LatticeLevels * LatticeLevels;
+
+    private static int LevelOf(uint component) => (int)(component / 0x55);
+
+    private static int NodeIndex(uint argb) =>
+        LevelOf((argb >> 16) & 0xFF) * 16 + LevelOf((argb >> 8) & 0xFF) * 4 + LevelOf(argb & 0xFF);
+
+    private static uint NodeColor(int index) =>
+        0xFF000000u | ((uint)(index / 16) * 0x55u << 16) | ((uint)(index / 4 % 4) * 0x55u << 8) | (uint)(index % 4) * 0x55u;
+
+    /// <summary>
+    /// Builds the 64 lattice nodes of a non-Default palette from its 16-entry table:
+    /// (1) the 16 VGA nodes take the table entry; (2) a node that is the exact midpoint of two VGA colours takes the
+    /// average of the two mapped entries (over all such pairs), so a 50 % blend of those canonical colours maps as
+    /// the 1.2 blend did; (3) every other node takes the 1.2 ramp of its own Rec.601 luma,
+    /// <c>round(phosphor * (0.12 + 0.88 Y))</c> with the phosphor colour of the palette (the table's white before
+    /// highlights). All values are rounded to bytes (midpoint away from zero).
+    /// </summary>
+    private static uint[] BuildLattice(uint[] table, string id)
+    {
+        (byte pr, byte pg, byte pb) = id switch
+        {
+            "Green" => ((byte)0x33, (byte)0xFF, (byte)0x33),
+            "Amber" => ((byte)0xFF, (byte)0xB0, (byte)0x00),
+            _       => ((byte)0xFF, (byte)0xFF, (byte)0xFF),
+        };
+        var nodes  = new uint[LatticeNodeCount];
+        var pinned = new bool[LatticeNodeCount];
+        for (int n = 0; n < LatticeNodeCount; n++)
+        {
+            double t = 0.12 + 0.88 * Luma(NodeColor(n));
+            nodes[n] = 0xFF000000u | (Scale(pr, t) << 16) | (Scale(pg, t) << 8) | Scale(pb, t);
+        }
+        for (int i = 0; i < 16; i++)
+        {
+            int n = NodeIndex(VgaTable[i]);
+            nodes[n]  = 0xFF000000u | table[i];
+            pinned[n] = true;
+        }
+
+        var sum   = new double[LatticeNodeCount * 3];
+        var count = new int[LatticeNodeCount];
+        for (int i = 0; i < 16; i++)
+            for (int j = i + 1; j < 16; j++)
+            {
+                uint a = VgaTable[i], b = VgaTable[j];
+                bool isNode = true;
+                int index = 0;
+                for (int shift = 16, weight = 16; shift >= 0; shift -= 8, weight /= 4)
+                {
+                    uint sumC = ((a >> shift) & 0xFF) + ((b >> shift) & 0xFF);
+                    if (sumC % (2 * 0x55) != 0) { isNode = false; break; }
+                    index += (int)(sumC / (2 * 0x55)) * weight;
+                }
+                if (!isNode || pinned[index]) continue;
+                count[index]++;
+                for (int c = 0, shift = 16; c < 3; c++, shift -= 8)
+                    sum[index * 3 + c] += (((table[i] >> shift) & 0xFF) + ((table[j] >> shift) & 0xFF)) / 2.0;
+            }
+        for (int n = 0; n < LatticeNodeCount; n++)
+        {
+            if (count[n] == 0) continue;
+            uint r = Round(sum[n * 3] / count[n]), g = Round(sum[n * 3 + 1] / count[n]), b = Round(sum[n * 3 + 2] / count[n]);
+            nodes[n] = 0xFF000000u | (r << 16) | (g << 8) | b;
+        }
+        return nodes;
+    }
+
+    private static uint Round(double v) => (uint)Math.Clamp(Math.Round(v, MidpointRounding.AwayFromZero), 0, 255);
+
+    /// <summary>
+    /// CPU reference of the final-frame transform (the shader <c>PhysicalPaletteFrag.hlsl</c> implements the same
+    /// math): gamma-encoded RGB in, trilinear interpolation between the 8 surrounding <see cref="LatticeNodes"/>
+    /// (per axis <c>p = c/255 * 3</c>, <c>i = min(floor p, 2)</c>, <c>f = p - i</c>), clamped and rounded to the
+    /// nearest byte. Exact at the 16 VGA colours. Alpha is not an input: callers keep it unchanged.
+    /// <c>Default</c> returns its input.
+    /// </summary>
+    internal (byte R, byte G, byte B) TransformRgb(byte r, byte g, byte b)
+    {
+        if (IsIdentity) return (r, g, b);
+        float pr = r * (3f / 255f), pg = g * (3f / 255f), pb = b * (3f / 255f);
+        int ri = Math.Min((int)pr, LatticeLevels - 2), gi = Math.Min((int)pg, LatticeLevels - 2), bi = Math.Min((int)pb, LatticeLevels - 2);
+        float rf = pr - ri, gf = pg - gi, bf = pb - bi;
+        // Weights in the same order as the shader's loops (r outer, b inner); products formed the same way.
+        float w0 = 1 - rf, w1 = rf, v0 = 1 - gf, v1 = gf, u0 = 1 - bf, u1 = bf;
+        ReadOnlySpan<byte> n = _cpuNodes;
+        int o000 = (ri * 16 + gi * 4 + bi) * 3;
+        const int R1 = 16 * 3, G1 = 4 * 3, B1 = 3;
+        float c0 = 0, c1 = 0, c2 = 0;
+        Acc(n, o000,               w0 * v0 * u0, ref c0, ref c1, ref c2);
+        Acc(n, o000 + B1,          w0 * v0 * u1, ref c0, ref c1, ref c2);
+        Acc(n, o000 + G1,          w0 * v1 * u0, ref c0, ref c1, ref c2);
+        Acc(n, o000 + G1 + B1,     w0 * v1 * u1, ref c0, ref c1, ref c2);
+        Acc(n, o000 + R1,          w1 * v0 * u0, ref c0, ref c1, ref c2);
+        Acc(n, o000 + R1 + B1,     w1 * v0 * u1, ref c0, ref c1, ref c2);
+        Acc(n, o000 + R1 + G1,     w1 * v1 * u0, ref c0, ref c1, ref c2);
+        Acc(n, o000 + R1 + G1 + B1, w1 * v1 * u1, ref c0, ref c1, ref c2);
+        return (ToByte(c0), ToByte(c1), ToByte(c2));
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void Acc(ReadOnlySpan<byte> n, int o, float w, ref float c0, ref float c1, ref float c2)
+    {
+        c0 += w * n[o];
+        c1 += w * n[o + 1];
+        c2 += w * n[o + 2];
+    }
+
+    /// <summary><see cref="TransformRgb"/> on a <c>0xAARRGGBB</c> value; alpha passes through unchanged.</summary>
+    internal uint TransformArgb(uint argb)
+    {
+        if (IsIdentity) return argb;
+        var (r, g, b) = TransformRgb((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+        return (argb & 0xFF000000u) | ((uint)r << 16) | ((uint)g << 8) | b;
+    }
+
+    /// <summary>
+    /// Applies the transform in place to tightly packed RGBA8 pixels (the CPU-compositing fallback). Alpha is kept.
+    /// A frame holds few distinct colours (cells, flat styled surfaces), so results are memoised per call in a
+    /// 4096-entry direct-mapped cache on the stack. Allocation-free.
+    /// </summary>
+    internal void TransformRgba(Span<byte> rgba)
+    {
+        if (IsIdentity) return;
+        const int CacheSize = 4096;
+        Span<int> keys = stackalloc int[CacheSize];
+        Span<int> values = stackalloc int[CacheSize];
+        keys.Fill(-1);
+        for (int i = 0; i + 3 < rgba.Length; i += 4)
+        {
+            int key = rgba[i] << 16 | rgba[i + 1] << 8 | rgba[i + 2];
+            int slot = (int)((uint)(key * -1640531535) >> 20);   // Fibonacci hash, top 12 bits
+            int packed;
+            if (keys[slot] == key) packed = values[slot];
+            else
+            {
+                var (r, g, b) = TransformRgb(rgba[i], rgba[i + 1], rgba[i + 2]);
+                packed = r << 16 | g << 8 | b;
+                keys[slot] = key;
+                values[slot] = packed;
+            }
+            rgba[i] = (byte)(packed >> 16); rgba[i + 1] = (byte)(packed >> 8); rgba[i + 2] = (byte)packed;
+        }
+    }
+
+    private static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Floor(v + 0.5f), 0, 255);
+
+    /// <summary>
+    /// The shader uniforms: 64 <c>float4</c> (node / 255, alpha 1), 1024 bytes, in <see cref="LatticeNodes"/> order.
+    /// </summary>
+    internal void WriteShaderNodes(Span<System.Numerics.Vector4> destination)
+    {
+        for (int i = 0; i < _lattice.Length; i++)
+        {
+            uint v = _lattice[i];
+            destination[i] = new System.Numerics.Vector4(
+                ((v >> 16) & 0xFF) / 255f, ((v >> 8) & 0xFF) / 255f, (v & 0xFF) / 255f, 1f);
+        }
+    }
 }

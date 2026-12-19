@@ -4,7 +4,8 @@ namespace TSharpVision.Drivers.SDL.Gpu;
 
 // Pixel graphics pass (IPixelGraphicsDriver layers). Drawn after the glyph pass and before Scanlines, in the
 // same render pass and viewport, so Scanlines and the post-process effects treat graphics exactly like text.
-// Physical palettes do not apply: layer colours are RGBA.
+// Layer colours are RGBA; a non-Default physical palette recolours them afterwards with the whole composed frame
+// (the final-frame pass), never here.
 //
 // Instanced: GpuGraphicsBatch packs one 32-byte GpuGraphicsInstance per Line/FillRect/Image primitive into an
 // instance-rate vertex buffer; GraphicsVert.hlsl generates a quad over each instance's device box, and

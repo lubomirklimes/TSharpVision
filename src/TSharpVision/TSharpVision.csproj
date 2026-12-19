@@ -11,6 +11,10 @@
     <InternalsVisibleTo Include="TSharpVision.Drivers.Terminal" />
     <InternalsVisibleTo Include="TSharpVision.Tests" />
     <InternalsVisibleTo Include="TSharpVision.Drivers.SDL" />
+    <!-- Device-free styled-rendering tests read the internal semantic snapshot the SDL driver consumes. -->
+    <InternalsVisibleTo Include="TSharpVision.Drivers.SDL.Tests" />
+    <!-- Native AOT check of the semantic trust selection (tests/AotProbes/SemanticTrustProbe, run by scripts/aot-smoke.ps1). -->
+    <InternalsVisibleTo Include="TSharpVision.SemanticTrustProbe" />
   </ItemGroup>
   <ItemGroup>
     <!-- Turns driver discovery off in trimmed and Native AOT applications that use the package. -->

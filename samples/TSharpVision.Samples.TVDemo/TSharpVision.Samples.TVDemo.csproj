@@ -22,6 +22,11 @@
     <None Update="TSharpVision.Samples.TVDemo.cfg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The example external themes, deployed as data next to the executable (themes/<folder>/theme.json). -->
+  <ItemGroup>
+    <None Include="..\..\themes\**\*" Link="themes\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Unicode 16.0.0 names, aliases and CLDR 46 annotations for Diagnostics > Character Map, generated offline by
        tests/TSharpVision.Tests/Samples/CharacterNameDataGenerator.cs (TSV_REGENERATE_CHARACTER_NAMES=1). -->
   <ItemGroup>

@@ -16,6 +16,12 @@ public class TDisplay : IDisposable
     /// </remarks>
     public static IDriver? driver;
 
+    /// <summary>
+    /// The active driver's optional presentation-theme capability, or null when the driver has none (or no driver
+    /// is initialized). Evaluated on every call from <see cref="driver"/>, so it never outlives a driver change.
+    /// </summary>
+    public static IPresentationThemeService? PresentationThemes => driver as IPresentationThemeService;
+
     internal static IDriver ActiveDriver =>
         driver ?? throw new InvalidOperationException("The display driver is not initialized.");
 

@@ -1,6 +1,7 @@
 // Minimizing desktop windows within TSharpVision (TWindow.Minimize / Restore, wfMinimize, cmMinimize).
 using TSharpVision;
 using TSharpVision.Constants;
+using TSharpVision.Semantics;
 using TSharpVision.Tests.Infrastructure;
 using Xunit;
 using static TSharpVision.Tests.Dialogs.ComboInput;
@@ -517,5 +518,29 @@ public sealed class WindowMinimizationTests : IDisposable
         var chars = new char[TScreen.ScreenWidth];
         for (int x = 0; x < chars.Length; x++) chars[x] = cells[x, y].Character;
         return new string(chars);
+    }
+
+    // ── semantic snapshot ──────────────────────────────────────────────────
+
+    [Fact]
+    public void Semantic_snapshots_omit_minimized_windows_and_mark_minimizable_ones()
+    {
+        TWindow plain = Open(new TRect(40, 2, 75, 20), "Plain", minimizable: false);
+        TWindow w = Open(new TRect(2, 2, 36, 18), "Min");
+        _app.Redraw();
+
+        SemanticSnapshot shown = SemanticCapture.Capture(_app);
+        SemanticSnapshotBuilder builder = SemanticCapture.BuilderFor(_app);
+        Assert.True(builder.Ids.TryGet(w, out SemanticId wId));
+        Assert.True(builder.Ids.TryGet(plain, out SemanticId plainId));
+        Assert.True((shown.Nodes[shown.IndexOf(wId)].State & SemanticState.Minimizable) != 0);
+        Assert.True((shown.Nodes[shown.IndexOf(plainId)].State & SemanticState.Minimizable) == 0);
+
+        Assert.True(w.Minimize());
+        SemanticSnapshot minimized = SemanticCapture.Capture(_app);
+        Assert.True(minimized.IndexOf(wId) < 0);
+        Assert.True(minimized.IndexOf(plainId) >= 0);
+        foreach (SemanticNode node in minimized.Nodes)
+            Assert.NotEqual("Min", node.Content?.Text);
     }
 }

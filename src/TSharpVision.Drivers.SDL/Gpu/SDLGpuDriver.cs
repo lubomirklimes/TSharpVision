@@ -235,6 +235,8 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             _attached = true;
             TScreen.ScreenWidth  = _cols;
             TScreen.ScreenHeight = _rows;
+            // Experimental styled rendering only when explicitly configured; classic creates nothing.
+            ApplyConfiguredStyle(_styledTheme ?? ResolveConfiguredStyle(options));
         }
         catch (Exception ex)
         {
@@ -391,7 +393,10 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             {
                 var kind = type == SDL3.SDL.EventType.MouseButtonDown
                     ? SdlMouseEventKind.Down : SdlMouseEventKind.Up;
-                var cell = WindowToCell(e.Button.X, e.Button.Y);
+                var (bx, by) = _scale.WindowToPixel(e.Button.X, e.Button.Y);
+                // Styled pointer routing (a no-op in classic mode): the first press picks the offset from the
+                // drawn gadget geometry, every event of the press uses it (capture).
+                var cell = RoutePointerButton(bx, by, kind == SdlMouseEventKind.Down);
                 var mev = SdlMouseTranslator.MakeEvent(
                     kind, e.Button.Button, cell.x, cell.y, e.Button.Clicks,
                     controlKeyState: _modifierTranslator.LogicalState);
@@ -400,6 +405,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                     _heldButtons |= changedButton;
                 else
                     _heldButtons &= (byte)~changedButton;
+                if (_heldButtons == 0) EndPointerCapture(bx, by);
 
                 // Flush any pending motion before the button event so that
                 // the TEventQueue ordering is: ...motion → button.
@@ -421,8 +427,18 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 // The coalescer holds drawable pixels; SDL reports window coordinates.
                 var (px, py) = _scale.WindowToPixel(e.Motion.X, e.Motion.Y);
                 _coalescer.Accumulate(px, py, _heldButtons, _modifierTranslator.LogicalState);
+                // Renderer-local hover (styled mode only; presents once when the hovered target changes).
+                // The hover follows the routed cell (the drawn gadget, not TFrame's old cells) and the native
+                // cursor follows the operation under the pointer.
+                if (StyledInputActive) UpdateStyledPointer(px, py);
+                UpdateEmbeddedPointerAt(px, py);
                 break;
             }
+
+            case SDL3.SDL.EventType.WindowMouseLeave:
+                if (StyledInputActive) { UpdateStyledHover(-1, -1); PointerLeft(); }
+                UpdateEmbeddedPointer(-1, -1);
+                break;
 
             case SDL3.SDL.EventType.MouseWheel:
             {
@@ -483,6 +499,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 out int px, out int py, out byte held, out uint controlKeyState))
             return;
         var cell = DrawablePixelToCell(px, py);
+        if (held != 0) cell = ApplyPointerCapture(cell);
         var mev  = SdlMouseTranslator.MakeEvent(
             SdlMouseEventKind.Move, 0, cell.x, cell.y,
             heldButtons: held, controlKeyState: controlKeyState);
@@ -512,12 +529,19 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
     /// </summary>
     private TPoint DrawablePixelToCell(int px, int py)
     {
-        if (PresentedEffect == GpuDisplayEffect.Curvature)
-        {
-            int gridW = _cols * _metrics.PixelWidth, gridH = _rows * _metrics.PixelHeight;
-            GpuCurvature.MapPixelToSourcePixel(px, py, gridW, gridH, out px, out py);
-        }
+        DrawablePixelToSource(ref px, ref py);
         return SdlMouseTranslator.PixelToCell(px, py, _metrics.PixelWidth, _metrics.PixelHeight);
+    }
+
+    /// <summary>
+    /// The grid (source) pixel a drawable pixel shows: the Curvature inverse while that effect is presented,
+    /// else the same pixel. Every pointer path (cells, styled routing, hover, cursor) goes through here exactly once.
+    /// </summary>
+    private void DrawablePixelToSource(ref int px, ref int py)
+    {
+        if (PresentedEffect != GpuDisplayEffect.Curvature) return;
+        int gridW = _cols * _metrics.PixelWidth, gridH = _rows * _metrics.PixelHeight;
+        GpuCurvature.MapPixelToSourcePixel(px, py, gridW, gridH, out px, out py);
     }
 
     /// <summary>The effect the last presented frame actually drew (Default while detached).</summary>
@@ -654,6 +678,12 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         _idleWait.Stop();
         TEventQueue.Wake();
         _graphicsLayers.Clear();
+        // No scene observer or publisher outlives the renderer it fed.
+        _styledSession?.Dispose();
+        _styledSession = null;
+        ClearEmbedded();
+        _cursors?.Dispose();
+        _cursors = null;
         if (!_attached) return;
         // Do not destroy the window or quit SDL if the worker is still accessing them.
         _gpuRenderer?.Dispose();

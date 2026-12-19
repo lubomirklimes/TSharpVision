@@ -1,1 +1,98 @@
 #nullable enable
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.BaseThemeId.get -> string!
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ColorKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Create(string! id, string! name, string! description, string! baseThemeId, string? baseThemesDirectory) -> TSharpVision.Drivers.SDL.Themes.StyledThemeDocument!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.CreateSnapshot() -> TSharpVision.Drivers.SDL.Themes.StyledThemeSnapshot!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Description.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Description.set -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.FilePath.get -> string?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.GetColor(string! key) -> string?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.GetInheritedColor(string! key) -> string?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.GetMissingBaseThemes(string! themesDirectory) -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Id.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.IsDirty.get -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.IsEdited(string! key) -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.IsOverridden(string! key) -> bool
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ListBaseThemes(string? themesDirectory) -> System.Collections.Generic.IReadOnlyList<TSharpVision.Drivers.PresentationThemeInfo!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Name.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Name.set -> void
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Open(string! path) -> TSharpVision.Drivers.SDL.Themes.StyledThemeDocument!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ReadSavedFiles() -> System.Collections.Generic.IReadOnlyDictionary<string!, byte[]!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ResetColor(string! key) -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Revert() -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Save() -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.SaveAs(string! themesDirectory, string! id, string! name, bool copyMissingBaseThemes = false) -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.SetBaseTheme(string! baseThemeId) -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.SetColor(string! key, string! value) -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.SetId(string! id) -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ThemesDirectory.get -> string?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocumentException
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocumentException.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.PropertyKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.DiscardUnusedImports() -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ImportFont(string! sourcePath) -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.GetProperty(string! key) -> TSharpVision.Drivers.SDL.Themes.StyledThemeProperty!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ResetProperty(string! key) -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.SetProperty(string! key, TSharpVision.Drivers.SDL.Themes.StyledThemeValue! value, out string? error) -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Error.get -> string?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.InheritedValue.get -> TSharpVision.Drivers.SDL.Themes.StyledThemeValue?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.IsEdited.get -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.IsOverridden.get -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Key.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Kind.get -> TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Maximum.get -> double?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Minimum.get -> double?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Section.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.Value.get -> TSharpVision.Drivers.SDL.Themes.StyledThemeValue?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind.Choice = 1 -> TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind.Font = 2 -> TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind.Number = 0 -> TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeValue
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemeValue.Equals(object? obj) -> bool
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemeValue.GetHashCode() -> int
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemeValue.ToString() -> string!
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeValue.FromChoice(string! value) -> TSharpVision.Drivers.SDL.Themes.StyledThemeValue!
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeValue.FromFonts(System.Collections.Generic.IEnumerable<string!>! references) -> TSharpVision.Drivers.SDL.Themes.StyledThemeValue!
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeValue.FromNumber(double value) -> TSharpVision.Drivers.SDL.Themes.StyledThemeValue!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeValue.Choice.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeValue.Equals(TSharpVision.Drivers.SDL.Themes.StyledThemeValue? other) -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeValue.Fonts.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeValue.Kind.get -> TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeValue.Number.get -> double
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeContrast
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeContrast.BackgroundKey.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeContrast.ForegroundKey.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeContrast.IsAdvisory.get -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeContrast.Minimum.get -> double
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeContrast.Ratio.get -> double
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeContrast.Usage.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.BeginEdit() -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.CancelEdit() -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.CanRedo.get -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.CanUndo.get -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.EndEdit() -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.GetContrast() -> System.Collections.Generic.IReadOnlyList<TSharpVision.Drivers.SDL.Themes.StyledThemeContrast!>?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.ImportLogo(string! sourcePath) -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Redo() -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeDocument.Undo() -> System.Collections.Generic.IReadOnlyList<string!>!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeProperty.IsInteger.get -> bool
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind.Asset = 3 -> TSharpVision.Drivers.SDL.Themes.StyledThemePropertyKind
+[TSVTHEME001]static TSharpVision.Drivers.SDL.Themes.StyledThemeValue.FromAsset(string! path) -> TSharpVision.Drivers.SDL.Themes.StyledThemeValue!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeValue.AssetPath.get -> string!
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.Problem.get -> string?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.StyledThemePreviewView(TSharpVision.TRect bounds, System.Action<TSharpVision.TGroup!>! compose) -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.Theme.get -> TSharpVision.Drivers.SDL.Themes.StyledThemeSnapshot?
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.Theme.set -> void
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.ChangeBounds(TSharpVision.TRect bounds) -> void
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.Draw() -> void
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.HandleEvent(ref TSharpVision.TEvent event) -> void
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.SetState(ushort aState, bool enable) -> void
+[TSVTHEME001]override TSharpVision.Drivers.SDL.Themes.StyledThemePreviewView.ShutDown() -> void
+[TSVTHEME001]TSharpVision.Drivers.SDL.Themes.StyledThemeSnapshot

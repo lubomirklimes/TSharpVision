@@ -193,7 +193,7 @@ public class TStatusLine : TView
         return StatusItemAtLocal(MakeLocal(p));
     }
 
-    /// <summary>The item under a local cell, with the widths <see cref="DrawSelect"/> uses; mouse handling and internal geometry queries share it.</summary>
+    /// <summary>The item under a local cell, with the widths <see cref="DrawSelect"/> uses; mouse handling and semantic snapshots share it.</summary>
     internal TStatusItem? StatusItemAtLocal(TPoint p)
     {
         if (p.y != 0) return null;
@@ -206,7 +206,7 @@ public class TStatusLine : TView
 
     /// <summary>
     /// Steps to the next item with text and returns its cells [start, end) on row 0, laid out as <see cref="DrawSelect"/>
-    /// lays them out: <see cref="StatusItemAtLocal"/> and internal geometry queries walk the items through it.
+    /// lays them out: <see cref="StatusItemAtLocal"/> and semantic snapshots walk the items through it.
     /// </summary>
     internal static bool NextItemSpan(ref TStatusItem? t, ref int i, out TStatusItem item, out int start, out int end)
     {

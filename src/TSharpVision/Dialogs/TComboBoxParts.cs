@@ -152,7 +152,7 @@ internal sealed class TComboBoxDropDown : TWindow
 
     internal TScrollBar? ScrollBar => _scrollBar;
 
-    /// <summary>The combo box this dropdown belongs to (the dropdown is described by its combo box).</summary>
+    /// <summary>The combo box this dropdown belongs to (automation names the dropdown after it).</summary>
     internal TComboBox Combo => _combo;
 
     public override TPalette GetPalette() => _palette;

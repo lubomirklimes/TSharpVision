@@ -14,7 +14,7 @@ public enum TScreenCellKind
 }
 
 /// <summary>
-/// One screen cell: a Unicode character plus a <see cref="TColorAttr"/>.
+/// One screen cell: a Unicode character plus a <see cref="TColorAttr"/> and optional exact RGB channels.
 /// Mirrors upstream's packed <c>ushort</c> (low byte char, high byte attr).
 /// </summary>
 /// <remarks>
@@ -25,7 +25,14 @@ public enum TScreenCellKind
 /// <see cref="Character"/> therefore still sees one sensible character per cell.</para>
 /// <para>Writing <see cref="Character"/> directly turns a lead into an ordinary <see cref="TScreenCellKind.Single"/>
 /// cell: a lead is a lead only while <see cref="Character"/> still holds its fallback.</para>
-/// <para>The struct is 8 bytes and unmanaged (TSharpVision 1.2 and earlier: 4 bytes).</para>
+/// <para>Colour (TSharpVision 2.0): <see cref="Attr"/> is the cell's palette colour, two 16-colour indices. Each
+/// channel can additionally carry an exact RGB colour (<see cref="ForegroundRgb"/>, <see cref="BackgroundRgb"/>);
+/// <c>null</c> means "use the palette colour of <see cref="Attr"/>". A styled theme may remap the 16 palette colours,
+/// never an explicit RGB channel. A write that supplies a palette attribute (every <see cref="TDrawBuffer"/> write with a
+/// non-zero attribute, <see cref="TDrawBuffer.putAttribute"/>, a shadow) resets both RGB channels; a glyph-only write and
+/// a copy of the whole cell keep them. Assigning the <see cref="Attr"/> field directly does not touch them: assign a new
+/// cell or call <see cref="ResetRgbColors"/>.</para>
+/// <para>The struct is 16 bytes and unmanaged (TSharpVision 2.0 before RGB channels: 8 bytes; 1.2 and earlier: 4).</para>
 /// </remarks>
 public struct TScreenChar
 {
@@ -37,12 +44,16 @@ public struct TScreenChar
     public char Character;
     // Lead: a Unicode scalar value, or a ClusterTable handle when bit 2 of _flags is set.
     private int _payload;
+    // Explicit RGB channels: PresentBit | 0xRRGGBB, or 0 = none (the palette colour of Attr).
+    private uint _foregroundRgb;
+    private uint _backgroundRgb;
 
     private const byte KindMask = 0x03;
     private const byte KindLead = 0x01;
     private const byte KindTrail = 0x02;
     private const byte HandleFlag = 0x04;
     private const int WidthShift = 3;
+    internal const uint RgbPresent = 0x0100_0000;
 
     /// <summary>The largest <see cref="CellWidth"/> a lead can carry.</summary>
     public const int MaxCellWidth = 7;
@@ -52,6 +63,84 @@ public struct TScreenChar
     {
         Character = character;
         Attr = attr;
+    }
+
+    /// <summary>
+    /// Creates a screen cell whose channels use the supplied exact colours; a <c>null</c> channel uses the palette colour
+    /// of <paramref name="attr"/>, which is also what drivers without RGB output draw.
+    /// </summary>
+    public TScreenChar(char character, TColorAttr attr, TColorRGB? foreground, TColorRGB? background)
+    {
+        Character = character;
+        Attr = attr;
+        _foregroundRgb = Pack(foreground);
+        _backgroundRgb = Pack(background);
+    }
+
+    /// <summary>The exact foreground colour, or <c>null</c> for the palette foreground of <see cref="Attr"/>.</summary>
+    public TColorRGB? ForegroundRgb
+    {
+        readonly get => Unpack(_foregroundRgb);
+        set => _foregroundRgb = Pack(value);
+    }
+
+    /// <summary>The exact background colour, or <c>null</c> for the palette background of <see cref="Attr"/>.</summary>
+    public TColorRGB? BackgroundRgb
+    {
+        readonly get => Unpack(_backgroundRgb);
+        set => _backgroundRgb = Pack(value);
+    }
+
+    /// <summary>Whether either channel carries an exact colour.</summary>
+    public readonly bool HasRgbColors => (_foregroundRgb | _backgroundRgb) != 0;
+
+    /// <summary>Sets both channels; <c>null</c> returns a channel to the palette colour of <see cref="Attr"/>.</summary>
+    public void SetRgbColors(TColorRGB? foreground, TColorRGB? background)
+    {
+        _foregroundRgb = Pack(foreground);
+        _backgroundRgb = Pack(background);
+    }
+
+    /// <summary>Returns both channels to the palette colours of <see cref="Attr"/>.</summary>
+    public void ResetRgbColors()
+    {
+        _foregroundRgb = 0;
+        _backgroundRgb = 0;
+    }
+
+    /// <summary>The packed foreground channel: <see cref="RgbPresent"/> | 0xRRGGBB, or 0 (palette).</summary>
+    internal readonly uint PackedForegroundRgb => _foregroundRgb;
+    /// <summary>The packed background channel: <see cref="RgbPresent"/> | 0xRRGGBB, or 0 (palette).</summary>
+    internal readonly uint PackedBackgroundRgb => _backgroundRgb;
+
+    /// <summary>Copies both RGB channels of <paramref name="source"/> (glyph-only rewrites keep the cell's colours).</summary>
+    internal void CopyRgbColorsFrom(in TScreenChar source)
+    {
+        _foregroundRgb = source._foregroundRgb;
+        _backgroundRgb = source._backgroundRgb;
+    }
+
+    /// <summary>Sets the packed channels directly (values from <see cref="PackedForegroundRgb"/> / <see cref="PackedBackgroundRgb"/>).</summary>
+    internal void SetPackedRgb(uint foreground, uint background)
+    {
+        _foregroundRgb = foreground;
+        _backgroundRgb = background;
+    }
+
+    /// <summary>A packed channel for <paramref name="color"/>: <see cref="RgbPresent"/> | 0xRRGGBB, or 0 for null.</summary>
+    internal static uint Pack(TColorRGB? color) => color is { } c ? RgbPresent | c.Rgb : 0u;
+
+    private static TColorRGB? Unpack(uint packed) => packed == 0 ? null : new TColorRGB(packed & 0xFFFFFF);
+
+    /// <summary>
+    /// <paramref name="cell"/> with <paramref name="character"/> as an ordinary <see cref="TScreenCellKind.Single"/> cell
+    /// that keeps the attribute and both RGB channels: the glyph-only rewrite of blanks, repairs and <c>putChar</c>.
+    /// </summary>
+    internal static TScreenChar WithCharacter(in TScreenChar cell, char character)
+    {
+        var result = new TScreenChar(character, cell.Attr);
+        result.CopyRgbColorsFrom(cell);
+        return result;
     }
 
     /// <summary>

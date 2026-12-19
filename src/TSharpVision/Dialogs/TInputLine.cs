@@ -210,7 +210,7 @@ public class TInputLine : TView
 
     /// <summary>
     /// The highlighted text columns [left, right), counted from the first text column (cell 1), as <see cref="Draw"/>
-    /// paints them while the line is selected; empty when left is not below right. Internal geometry queries use the same values.
+    /// paints them while the line is selected; empty when left is not below right. Semantic snapshots use the same values.
     /// </summary>
     internal (int Left, int Right) SelectionColumns()
     {

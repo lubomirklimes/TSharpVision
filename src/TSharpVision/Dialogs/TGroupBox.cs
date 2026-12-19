@@ -139,7 +139,7 @@ public class TGroupBox : TGroup
     /// <summary>
     /// The title block <see cref="Draw"/> writes into the top border (local column <paramref name="start"/>, <paramref name="block"/>
     /// cells: a space, the first <paramref name="length"/> UTF-16 units of <see cref="Title"/> in <paramref name="cells"/>
-    /// cells, a space); false when no title is drawn. The one layout function of the drawing and the internal geometry queries.
+    /// cells, a space); false when no title is drawn. The one layout function of the drawing and the semantic description.
     /// </summary>
     internal bool TryGetTitleBlock(out int start, out int block, out int length, out int cells)
     {
@@ -351,7 +351,7 @@ public class TGroupBox : TGroup
 
     // An ordinary bottommost decoration restores uncovered cells on child Hide,
     // Remove and Move, which redraw underlying siblings without calling group.Draw.
-    // Internal (not private) only so internal geometry queries can recognise it; nothing else uses it.
+    // Internal (not private) only so the internal semantic adapters can recognise it; nothing else uses it.
     internal sealed class Background : TView
     {
         internal Background(TRect bounds) : base(bounds)

@@ -1,0 +1,45 @@
+<Project>
+
+  <!-- The manual, compiled by the repository's svhc as the Theme Designer's is, and deployed as
+       Help/font-designer.hlp beside the executable. A warning, such as a link to no topic, fails the build. The names
+       differ from the Theme Designer's, because one test project imports both. -->
+  <PropertyGroup>
+    <_FontHelpText>$(MSBuildThisFileDirectory)font-designer.txt</_FontHelpText>
+  </PropertyGroup>
+
+  <!-- Build-time only: the compiler is neither referenced nor copied. -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\TSharpVision.HelpCompiler\TSharpVision.HelpCompiler.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="_FontHelpCompiler" Private="false" PrivateAssets="all"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishTrimmed;PublishAot;PublishReadyToRun;PublishDir" />
+  </ItemGroup>
+
+  <Target Name="_LocateFontHelp">
+    <PropertyGroup>
+      <_FontHelpFile>$(IntermediateOutputPath)Help\font-designer.hlp</_FontHelpFile>
+      <_FontHelpSymbols>$(IntermediateOutputPath)Help\font-designer.symbols.txt</_FontHelpSymbols>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="CompileFontDesignerHelp" DependsOnTargets="_LocateFontHelp;ResolveProjectReferences"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(_FontHelpText);$(MSBuildThisFileFullPath);@(_FontHelpCompiler)" Outputs="$(_FontHelpFile)">
+    <PropertyGroup>
+      <_FontHelpHost>$(DOTNET_HOST_PATH)</_FontHelpHost>
+      <_FontHelpHost Condition="'$(_FontHelpHost)' == ''">dotnet</_FontHelpHost>
+      <_FontHelpCompilerPath>@(_FontHelpCompiler->'%(FullPath)')</_FontHelpCompilerPath>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)Help" />
+    <Exec Command="&quot;$(_FontHelpHost)&quot; &quot;$(_FontHelpCompilerPath)&quot; --quiet --warn-as-error --format v2 &quot;$(_FontHelpText)&quot; &quot;$(_FontHelpFile)&quot; &quot;$(_FontHelpSymbols)&quot;" />
+  </Target>
+
+  <Target Name="AddFontDesignerHelp" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileFontDesignerHelp"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <Content Include="$(_FontHelpFile)" Link="Help\font-designer.hlp" TargetPath="Help\font-designer.hlp"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+      <FileWrites Include="$(_FontHelpFile);$(_FontHelpSymbols)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

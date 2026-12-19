@@ -24,7 +24,8 @@ internal sealed record GpuFrameCapture(
     long   FramesPresented,
     long   FramesSkipped,
     TimeSpan GpuWait,
-    GpuDisplayEffect Effect = GpuDisplayEffect.Default);
+    GpuDisplayEffect Effect = GpuDisplayEffect.Default,
+    bool Styled = false);
 
 /// <summary>
 /// Native-pixel qualification seams. Nothing here runs unless a capture is requested: the render
@@ -80,7 +81,8 @@ internal sealed partial class SDLGpuRenderer
     }
 
     private sealed record PinnedFrame(ScreenBuffer Buffer, uint Columns, uint Rows, long Frame,
-        int CursorX, int CursorY, ushort CursorType, PixelGraphicsFrame Graphics);
+        int CursorX, int CursorY, ushort CursorType, PixelGraphicsFrame Graphics,
+        Semantics.SemanticSnapshot? Scene = null, Styled.StyledTheme? Theme = null, GpuEmbeddedFrame[]? Embedded = null);
 
     private readonly record struct RetainedCapture(IntPtr Fence, IntPtr Texture, IntPtr Transfer);
 
@@ -166,7 +168,8 @@ internal sealed partial class SDLGpuRenderer
         for (uint row = 0; row < rows; row++)
             for (uint col = 0; col < cols; col++)
                 copy.SetChar(col, row, _snap!.GetChar(col, row));
-        request.Pinned = new PinnedFrame(copy, cols, rows, _snapFrame, _cursorX, _cursorY, _cursorType, _snapGraphics);
+        request.Pinned = new PinnedFrame(copy, cols, rows, _snapFrame, _cursorX, _cursorY, _cursorType, _snapGraphics, _snapScene, _snapTheme,
+            _snapEmbedded);
     }
 
     private void ServeCaptureRequest()
@@ -200,6 +203,7 @@ internal sealed partial class SDLGpuRenderer
         CompositeScreen(pinned.Buffer, 0, 0, pinned.Columns, pinned.Rows,
             screenW, pinned.CursorX, pinned.CursorY, pinned.CursorType);
         RasterizeGraphics(pinned.Graphics, screenW, pinned.Rows * (uint)_cellHeight);
+        ApplyCpuPhysicalPalette(_framePalette, screenW, pinned.Rows * (uint)_cellHeight);
         ApplyDisplayEffect(_frameEffect, screenW, pinned.Rows * (uint)_cellHeight);
     }
 
@@ -217,7 +221,11 @@ internal sealed partial class SDLGpuRenderer
 
         // Same pre-acquire work RenderSync does (both may wait for GPU idle when they reallocate).
         uint screenW = cols * (uint)_cellWidth, screenH = rows * (uint)_cellHeight;
-        if (_termPipeline != null) _termPipeline.EnsureCapacity(cols, rows);
+        if (_termPipeline != null)
+        {
+            _termPipeline.EnsureCapacity(cols, rows);
+            EnsureEmbedded(pinned.Embedded ?? []);
+        }
         else
         {
             EnsureScreenTexture(screenW, screenH);
@@ -250,6 +258,7 @@ internal sealed partial class SDLGpuRenderer
         IntPtr cmdBuf = IntPtr.Zero;
         string mode;
         GpuDisplayEffect drawnEffect = _frameEffect;
+        bool styledDrawn = false;
         CaptureGpuCalls calls = CaptureCallsForTesting;
         try
         {
@@ -263,10 +272,17 @@ internal sealed partial class SDLGpuRenderer
             if (_termPipeline != null)
             {
                 _termPipeline.SetGraphics(pinned.Graphics, GraphicsScale);
+                Styled.StyledTheme theme = pinned.Theme ?? _styledTheme;
+                if (pinned.Scene != null) PrepareStyledTheme(theme);
+                _termPipeline.SetStyled(pinned.Scene, theme);
+                (int hoverX, int hoverY) = StyledHover;   // The capture shows the same hover as the screen
+                _termPipeline.SetStyledHover(hoverX, hoverY);
+                _termPipeline.SetEmbedded(RecordEmbedded(cmdBuf, pinned.Embedded ?? []));
                 _termPipeline.RenderFrame(cmdBuf, target, w, h, buf, cols, rows,
-                    pinned.CursorX, pinned.CursorY, pinned.CursorType, _physicalPalette,
+                    pinned.CursorX, pinned.CursorY, pinned.CursorType, _framePalette,
                     _frameEffect, _metrics.Density);
                 mode = "shader";
+                styledDrawn = _termPipeline.LastFrameStyled;
                 // The effect actually drawn: Default when the requested effect is unavailable or
                 // not implemented. Post effects are captured post-processed (same RenderFrame).
                 drawnEffect = _termPipeline.LastDrawnEffect;
@@ -295,6 +311,7 @@ internal sealed partial class SDLGpuRenderer
         {
             // The GPU never saw this command buffer: cancel it and free everything now.
             if (cmdBuf != IntPtr.Zero) calls.CancelCommandBuffer(cmdBuf);
+            InvalidateEmbedded();
             if (download != IntPtr.Zero) calls.ReleaseTransferBuffer(_device, download);
             calls.ReleaseTexture(_device, target);
             throw;
@@ -308,7 +325,7 @@ internal sealed partial class SDLGpuRenderer
 
         return new GpuFrameCapture((int)w, (int)h, formatName, rgba, mode, _backend, pinned.Frame,
             (int)cols, (int)rows, pinned.CursorX, pinned.CursorY, pinned.CursorType,
-            FramesPresented, FramesSkipped, gpuWait, drawnEffect);
+            FramesPresented, FramesSkipped, gpuWait, drawnEffect, styledDrawn);
     }
 
     /// <summary>

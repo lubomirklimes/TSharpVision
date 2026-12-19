@@ -567,7 +567,9 @@ public sealed class GpuGraphicsNativeTests
     }
 
     [NativeGpuFact]
-    public void Physical_palettes_do_not_recolour_graphics()
+    // TV20e-2c: the physical palette is applied once to the composed frame, graphics included (1.2 left graphics
+    // unconverted). Every pixel, inside and outside the graphics clip, is the palette transform of the Default pixel.
+    public void Physical_palettes_recolour_graphics_once_with_the_rest_of_the_frame()
     {
         using var session = Session.Open();
         ScreenBuffer screen = Screen();
@@ -587,16 +589,19 @@ public sealed class GpuGraphicsNativeTests
             {
                 session.Renderer.PhysicalPalette = palette;
                 GpuFrameCapture drawn = session.Capture(screen, graphics);
-                int textDiffers = 0;
+                int graphicsDiffers = 0, textDiffers = 0;
                 for (int y = 0; y < (int)Rows * dh; y++)
                     for (int x = 0; x < (int)Cols * dw; x++)
                     {
                         bool inClip = x >= dw && x < 7 * dw && y >= dh && y < 3 * dh;
-                        if (inClip) Assert.True(Px(drawn, x, y) == Px(reference, x, y), $"{palette.Id}: graphics pixel ({x},{y}) recoloured");
-                        else if (Px(drawn, x, y) != Px(reference, x, y)) textDiffers++;
+                        int o = (y * reference.Width + x) * 4;
+                        var (er, eg, eb) = palette.TransformRgb(reference.Rgba[o], reference.Rgba[o + 1], reference.Rgba[o + 2]);
+                        Assert.True(Math.Abs(drawn.Rgba[o] - er) <= 1 && Math.Abs(drawn.Rgba[o + 1] - eg) <= 1
+                            && Math.Abs(drawn.Rgba[o + 2] - eb) <= 1, $"{palette.Id}: pixel ({x},{y}) is not T(Default)");
+                        if (Px(drawn, x, y) != Px(reference, x, y)) { if (inClip) graphicsDiffers++; else textDiffers++; }
                     }
-                Assert.True(textDiffers > 0, $"{palette.Id} did not change the text");
-                _output.WriteLine($"backend={drawn.Backend} palette={palette.Id}: graphics unchanged, {textDiffers} text pixels recoloured");
+                Assert.True(graphicsDiffers > 0 && textDiffers > 0, $"{palette.Id}: graphics {graphicsDiffers}, text {textDiffers} pixels recoloured");
+                _output.WriteLine($"backend={drawn.Backend} palette={palette.Id}: {graphicsDiffers} graphics and {textDiffers} text pixels recoloured once");
             }
         }
         finally

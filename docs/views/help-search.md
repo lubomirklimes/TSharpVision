@@ -40,7 +40,7 @@ public override void ShutDown()
 
 In a help window press **Alt+S** (or send `Views.cmHelpSearch`). The window asks for words, lists the matching topics
 as *title [source]*, and **Enter**, **Open** or a double-click opens one. **Backspace** returns to the topic shown
-before, as after following a link. The prompt offers the previous words. Sending `cmHelpSearch` to the program opens
+before, as after following a link, with the link and line it was left at. The prompt offers the previous words. Sending `cmHelpSearch` to the program opens
 the help window first when none is open, so a menu item such as TVDemo's **Help > Search...** works from anywhere.
 
 Matching rules:
@@ -51,6 +51,7 @@ Matching rules:
   ignored (`zlutoucky` does not find *žluťoučký*), and `ß` does not match `SS`.
 - Characters have no special meaning: there are no operators, quotes, wildcards or regular expressions.
 - The whole topic text is searched, not only titles. A topic's title is its first non-blank line.
+- The index topic (context 1), which names nearly everything, is listed last in the window's result list.
 - Ranking: each occurrence in the title counts 8, each occurrence in the text counts 1, and the whole query found as a
   phrase adds 20. Equal scores keep registration order, then context number, so results are deterministic.
 
@@ -59,3 +60,27 @@ two bytes per character of help text); later searches reuse it. Removing the fil
 left out of the results instead of failing the search. Use the collection on the UI thread.
 
 A program that still uses `GetHelpFile` gets the same search over its single file.
+
+## The index topic
+
+Context 1 (`THelpViewer.IndexContext`, **Alt+I**) is an ordinary topic of links, and the viewer navigates it as a list:
+
+- typing selects the first link that starts with what was typed, ignoring case;
+- **Up** and **Down** move the selected link while there is one nearby, otherwise they scroll a line;
+- **Page Up** and **Page Down** move a page and keep a link in sight selected;
+- **Enter** opens it, **Backspace** returns to that entry.
+
+In every other topic those keys work as before. A link may start a line, also one that wrapping starts.
+
+## Page colors (experimental)
+
+A help viewer can have a page of its own without changing a palette or a theme:
+
+```csharp
+#pragma warning disable TSVHELP001
+window.Viewer!.Colors = THelpColors.LightYellow; // or new THelpColors(background, text, link, selectedText, selectedBackground)
+```
+
+They are explicit RGB cells: the styled renderer keeps them as they are, and a console driver shows the palette's
+attributes. Only that viewer changes; the frame and scroll bars follow the application. `null` restores the palette's
+(or theme's) colors. The API raises `TSVHELP001`, which you suppress to opt in.

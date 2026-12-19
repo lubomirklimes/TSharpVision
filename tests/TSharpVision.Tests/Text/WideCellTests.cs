@@ -9,7 +9,7 @@ using Xunit;
 
 namespace TSharpVision.Tests.Text;
 
-/// <summary>The 8-byte cell, the cluster table and the cluster-aware draw-buffer writers.</summary>
+/// <summary>The cell (16 bytes since TV20e-6a-1), the cluster table and the cluster-aware draw-buffer writers.</summary>
 public sealed class WideCellTests
 {
     internal const string Sample1 = "A\U0001F600B\U0001F44D\U0001F3FDC\U0001F1E8\U0001F1FFD\U0001F468\u200D\U0001F469\u200D\U0001F467E";
@@ -55,9 +55,10 @@ public sealed class WideCellTests
     // ---- TScreenChar ------------------------------------------------------------------------------------
 
     [Fact]
-    public void CellIsEightBytesAndUnmanaged()
+    public void CellIsSixteenBytesAndUnmanaged()
     {
-        Assert.Equal(8, Unsafe.SizeOf<TScreenChar>());
+        // TV20e-6a-1: 8 bytes of character, attribute and cluster data plus two packed 4-byte RGB channels.
+        Assert.Equal(16, Unsafe.SizeOf<TScreenChar>());
         Assert.False(RuntimeHelpers.IsReferenceOrContainsReferences<TScreenChar>());
         Span<TScreenChar> onStack = stackalloc TScreenChar[2];
         Assert.Equal(TScreenCellKind.Single, onStack[0].Kind);

@@ -6,6 +6,8 @@
     <!-- The keyboard diagnostics project references every driver. Their namespaces must not leak
          into this project, where an unqualified Console has to stay System.Console. -->
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <!-- TV20e-8a: tests of the experimental theme document and of the designer built on it. -->
+    <NoWarn>$(NoWarn);TSVTHEME001;TSVHELP001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -33,6 +35,44 @@
     <ProjectReference Include="..\..\diagnostics\TSharpVision.Diagnostics.SdlGlyphs\TSharpVision.Diagnostics.SdlGlyphs.csproj" />
     <!-- Shared layout profiles and the sequence matcher: the same expectation per physical key on every driver. -->
     <ProjectReference Include="..\..\diagnostics\TSharpVision.Diagnostics.Keyboard\TSharpVision.Diagnostics.Keyboard.csproj" />
+    <!-- TV20e-6b: the visual-closure captures render TVDemos own views and the TableView / HexView extensions. -->
+    <ProjectReference Include="..\..\src\TSharpVision.Graphics\TSharpVision.Graphics.csproj" />
+    <ProjectReference Include="..\..\extensions\TSharpVision.CodeEditor\TSharpVision.CodeEditor.csproj" />
+    <ProjectReference Include="..\..\extensions\TSharpVision.HexView\TSharpVision.HexView.csproj" />
+    <ProjectReference Include="..\..\extensions\TSharpVision.TableView\TSharpVision.TableView.csproj" />
+    <ProjectReference Include="..\..\extensions\TSharpVision.Terminal\TSharpVision.Terminal.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- TV20e-6b: TVDemos sources (as in TSharpVision.Tests), for native captures of its views and the Theme dialog. -->
+    <Compile Include="..\..\samples\TSharpVision.Samples.TVDemo\*.cs"
+             Exclude="..\..\samples\TSharpVision.Samples.TVDemo\Program.cs"
+             Link="Samples\TVDemo\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\TSharpVision.Samples.TVDemo\Unicode\CharacterNames.txt.gz"
+                      LogicalName="TSharpVision.Samples.TVDemo.CharacterNames.txt.gz" />
+    <!-- TV20e-8a: the designer's sources and its event harness, for tests with the real service and renderer. Linked
+         rather than referenced, so its deployed themes folder does not land beside these tests. -->
+    <Compile Include="..\..\tools\TSharpVision.ThemeDesigner\**\*.cs"
+             Exclude="..\..\tools\TSharpVision.ThemeDesigner\Program.cs;..\..\tools\TSharpVision.ThemeDesigner\bin\**;..\..\tools\TSharpVision.ThemeDesigner\obj\**"
+             Link="Tools\ThemeDesigner\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\TSharpVision.ThemeDesigner.Tests\DesignerHarness.cs" Link="Tools\ThemeDesigner\DesignerHarness.cs" />
+    <!-- TV20e-8d-4: the Font Designer's sources and harness, for its captures on the real driver. The TVF format
+         itself comes from the driver, whose internals these tests see. -->
+    <Compile Include="..\..\tools\TSharpVision.FontDesigner\**\*.cs"
+             Exclude="..\..\tools\TSharpVision.FontDesigner\Program.cs;..\..\tools\TSharpVision.FontDesigner\bin\**;..\..\tools\TSharpVision.FontDesigner\obj\**"
+             Link="Tools\FontDesigner\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\TSharpVision.FontDesigner.Tests\FontDesignerHarness.cs" Link="Tools\FontDesigner\FontDesignerHarness.cs" />
+    <Compile Include="..\TSharpVision.FontDesigner.Tests\ScreenLayoutFont.cs" Link="Tools\FontDesigner\ScreenLayoutFont.cs" />
+    <Compile Include="..\..\src\TSharpVision.Graphics\VisibleRegion.cs" Link="Tools\FontDesigner\VisibleRegion.cs" />
+    <None Include="..\..\tools\TSharpVision.FontDesigner\MappingProfiles\*.json"
+          Link="MappingProfiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\TSharpVision.Samples.TVDemo\Help\tvdemo.hlp"
+          Link="Help\tvdemo.hlp" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- TV20e-8d-2: the linked designer's manual. -->
+  <Import Project="..\..\tools\TSharpVision.ThemeDesigner\Help\ThemeDesignerHelp.targets" />
+  <!-- TV20e-8d-4: the linked Font Designer's manual. -->
+  <Import Project="..\..\tools\TSharpVision.FontDesigner\Help\FontDesignerHelp.targets" />
 
 </Project>

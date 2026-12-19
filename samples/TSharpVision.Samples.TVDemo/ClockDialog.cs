@@ -108,4 +108,8 @@ internal static class ShowcasePalette
     }
 
     public static bool IsClassic(TView view) => Family(view) == TProgram.AP.Color;
+
+    // A showcase dialog's hand-picked classic colours apply in the classic presentation only; a styled theme
+    // gets the standard roles (DemoPresentation). Gray-window looks need no switch: the theme draws gray surfaces itself.
+    public static bool ClassicLook(TView view) => IsClassic(view) && !DemoPresentation.Styled;
 }

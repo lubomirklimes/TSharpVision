@@ -17,7 +17,7 @@ There is no `.resx` and no gettext: strings are keyed tables in TSharpVision's o
 | `pl` | Polish |
 | `sk` | Slovak |
 
-Every translation covers every key of the English inventory (118 keys), with the same `~X~` hotkey markers and the same `{0}` placeholders. The test suite enforces this; see [Adding or changing a translation](#adding-or-changing-a-translation).
+Every translation covers every key of the English inventory (140 keys), with the same `~X~` hotkey markers and the same `{0}` placeholders. The test suite enforces this; see [Adding or changing a translation](#adding-or-changing-a-translation).
 
 Strings that a component passes with an inline English fallback but that are not in the English inventory are not translated by the built-in tables; they show the English fallback in every language.
 

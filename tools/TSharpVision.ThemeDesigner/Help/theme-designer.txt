@@ -1,0 +1,4355 @@
+.topic Contents=2
+ Theme Designer Help - Contents
+ 
+ {Overview:Overview}
+ {Using help:UsingHelp}
+ {Index of properties and concepts:Index}
+ 
+ Getting Started
+   {Getting started:GettingStarted}
+   {New theme:NewTheme}
+   {Open a theme:OpenTheme}
+   {Save and Save As:SaveTheme}
+   {Unsaved changes:UnsavedChanges}
+ 
+ Theme Files and Inheritance
+   {Theme files:ThemeFiles}
+   {Inheritance and reset:Inheritance}
+   {Change the parent:ChangeParent}
+ 
+ Workspace and Navigation
+   {Workspace:Workspace}
+   {Groups and Find:GroupsAndFind}
+   {Properties table:PropertiesTable}
+   {Whole values:WholeValues}
+ 
+ Colors and Cell Palette
+   {Colors:Colors}
+   {Color picker:ColorPicker}
+   {Cell palette:CellPalette}
+   {Classic cell attributes:CellAttributes}
+   {Cell palette table:PaletteTable}
+ 
+ Metrics
+   {Metrics:Metrics}
+ 
+ Decoration
+   {Decoration:Decoration}
+   {Frames:Frames}
+   {Controls:Controls}
+   {Menus, bars and desktop:Menus}
+ 
+ Typography and Fonts
+   {Typography:Typography}
+   {Cell fonts:CellFonts}
+   {TVF bitmap fonts:TvfFonts}
+   {Font list:FontList}
+   {Import a font:ImportFont}
+ 
+ Assets and Logos
+   {Assets and logo:Assets}
+   {Import a logo:ImportLogo}
+ 
+ Contrast and Validation
+   {Contrast:Contrast}
+   {Validation:Validation}
+ 
+ Undo/Redo
+   {Undo and redo:UndoRedo}
+ 
+ Live Preview
+   {Live preview:LivePreview}
+   {Apply saved:ApplySaved}
+   {Appearance of the Designer:EditorLook}
+ 
+ Keyboard Shortcuts
+   {Keyboard shortcuts:Shortcuts}
+ 
+ Troubleshooting
+   {Troubleshooting:Troubleshooting}
+
+.topic Overview=10
+ Theme Designer overview
+ 
+Theme Designer creates and edits styled themes for TSharpVision applications on the SDL GPU driver. A theme is a
+folder with a theme.json file and, optionally, fonts and a logo. It changes how an application looks. It never
+changes what the application's views do.
+ 
+A theme extends a parent and stores only the values it sets itself. See {inheritance:Inheritance}. You edit colors,
+the 16 colors of the cell palette, metrics, decoration styles, typography and the logo, and you watch the result in
+the {live preview:LivePreview} before you save.
+ 
+New here? Read {Getting started:GettingStarted}. Press F1 on any property for that property's own topic. The
+{Contents:Contents} list every section, and the {index:Index} lists every property and concept.
+
+.topic GettingStarted=11
+ Getting started
+ 
+To make a theme, choose File > New (Ctrl+N), enter an id and a name, and choose a parent such as modern-light or
+modern-dark. See {New theme:NewTheme}. To change an existing theme, choose File > Open (F3). See
+{Open a theme:OpenTheme}.
+ 
+Choose a group on the left, or type in Find (Ctrl+F). Select a property and press Enter. A color opens the
+{color picker:ColorPicker}, a number is typed in the Value field, and a style, font or logo opens its own dialog.
+ 
+Press F9 to see the theme live, with the changes that are not saved yet. Press F6 to move between the editor and
+the preview. Press F2 to save.
+ 
+To use the theme, copy its folder into the themes folder next to your application and select its id. See
+{Theme files:ThemeFiles}.
+
+.topic NewTheme=12
+ New theme
+ 
+The id names the theme's folder and is what applications and child themes refer to. It uses a-z, 0-9 and '-', up
+to 48 characters, and cannot be the id of a built-in theme. The name is what theme lists show, up to 64 characters.
+The description is optional, up to 512 characters.
+ 
+Choose the parent in the Parent list. The built-in modern-light and modern-dark are always offered. To extend
+another theme, enter its themes folder in "Parents from" and press List, or press Browse. An entry marked
+[invalid] cannot be chosen.
+ 
+OK creates the theme in memory. Nothing is written until you {save:SaveTheme}. Cancel creates nothing. See also
+{inheritance:Inheritance} and {theme files:ThemeFiles}.
+
+.topic OpenTheme=13
+ Open a theme
+ 
+Choose a theme.json file. It is checked by the driver's own loader first. A file that is not valid is refused with
+the reasons, and the theme you were editing stays as it was.
+ 
+If the current theme has unsaved changes, you are asked to save or discard them, or to cancel. See
+{unsaved changes:UnsavedChanges}.
+ 
+Opening writes nothing. The file changes only when you {save:SaveTheme}, and the first overwrite asks for
+confirmation. Built-in themes have no file to open. Start from one with {New theme:NewTheme}.
+
+.topic SaveTheme=14
+ Save and Save As
+ 
+Save (F2) writes the theme's own file. The first overwrite of an opened file asks for confirmation. A new theme is
+saved with Save As.
+ 
+Save As creates a folder named by the id, with theme.json inside, in the themes folder you choose. It never
+overwrites. It copies the referenced fonts and logo and offers to copy a parent theme that the folder does not
+have. Make sure you may redistribute the files it copies.
+ 
+Saving is refused while {validation:Validation} reports errors, when the file changed on disk after it was opened,
+and when the change would break a theme that extends this one. A failed save leaves the old file whole.
+ 
+Settings the Designer does not edit, such as appearance, are written back as they were. A save with changes
+re-indents the file and cannot keep JSON comments. The id of a saved theme is fixed, so use Save As for another id.
+ 
+Warnings and notes never block saving.
+
+.topic UnsavedChanges=15
+ Unsaved changes
+ 
+An asterisk in the window title means that the theme differs from the saved file. In the Status column an asterisk
+marks each changed color or setting.
+ 
+New, Open, Close and Exit ask before changes can be lost. Save writes them, Discard drops them, and Cancel or Esc
+returns to the editor with everything as it was.
+ 
+Edit > Revert all changes returns to the saved theme after a confirmation and starts a new undo history. See
+{Undo and redo:UndoRedo} and {Save and Save As:SaveTheme}.
+
+.topic ThemeFiles=16
+ Theme files
+ 
+A theme is one folder with a theme.json file. Applications read themes from a themes folder next to their
+executable.
+ 
+   themes/
+     my-brand/
+       theme.json
+       logo.png
+       fonts/Brand.ttf
+       fonts/Retro.tvf
+ 
+The file has these members:
+ 
+   schemaVersion  always 1
+   id             the theme's id
+   name           the display name
+   description    optional text, not inherited
+   baseTheme      the parent's id
+   appearance     light or dark, not edited here
+   colors         color tokens
+   cellPalette    the 16 cell colors
+   metrics        sizes in DIP
+   decoration     styles from closed lists
+   typography     fonts and text settings
+   assets         the logo
+ 
+Unknown keys are errors. Paths of fonts and images are relative to the theme's folder and must stay inside it. A
+theme.json may have at most 64 KiB.
+ 
+To deploy a theme, copy its folder and the folders of all external parents into the application's themes folder.
+Select it with style=my-brand in the [sdl] section of the application's cfg file, or with the environment variable
+TSHARPVISION_SDLGPU_STYLE. Nothing is registered or packaged.
+ 
+See {inheritance:Inheritance}, {bundled fonts:ImportFont}, {the logo:Assets} and
+{theme properties:ListTheme}.
+
+.topic Inheritance=17
+ Inheritance and reset
+ 
+Every theme has a parent, named by baseTheme. A value the theme does not set comes from the parent, which may have
+a parent of its own, up to eight levels. Cycles and missing parents are errors.
+ 
+In the {Properties table:PropertiesTable} the Parent column shows the inherited value and Source says where the
+value in effect comes from. A bullet in Status marks the theme's own value.
+ 
+Reset (F4) removes the theme's own value, so the parent's applies again. Reset in the color picker does the same
+when you press OK. Setting an override you just made back to the parent's value also removes it, except for fonts.
+An override that was already in the file stays until you reset it.
+ 
+Some settings have an automatic value until a theme in the chain sets a number. The format expresses Auto only by
+leaving the key out, so a child cannot return to Auto when its parent sets a number.
+ 
+Three things inherit differently. The description is not inherited. Setting typography.uiFont resets the semibold
+face unless the theme sets that too. A logo is inherited as a whole, never option by option. See
+{Typography:Typography}, {Assets and logo:Assets} and {Change the parent:ChangeParent}.
+
+.topic ChangeParent=18
+ Change the parent
+ 
+Edit > Change parent, or the Parent button, chooses another parent from the built-in themes and the theme's own
+themes folder. The theme's own values stay. Every inherited value follows the new parent.
+ 
+With unsaved changes you are first asked to save or discard them, or to cancel. The change itself is one undo step
+and is not saved until you press F2.
+ 
+See {inheritance:Inheritance}.
+
+.topic Workspace=19
+ Workspace and navigation
+ 
+{Groups:GroupsAndFind} are at the left. Find is at the top right. The {Properties table:PropertiesTable} takes the
+middle. Below it, the selected property's canonical key heads its details. The value, its rule, the value in effect
+and the Reset, Edit and Parent buttons are on the left. What the property does is on the right, for a color with
+its {contrast pairs:Contrast}.
+ 
+{Validation:Validation} and the theme's id, parent, counts and file are at the bottom. A click on the file shows
+the whole path, as does File > Theme path.
+ 
+Tab and Shift+Tab move between the parts. Alt+G goes to Groups, Alt+R to Properties, Alt+N to Find, Alt+V to the
+Value field, Alt+T to the contrast pairs and Alt+O to Validation.
+ 
+F6 moves between the editor and an open {live preview:LivePreview}. The Designer is made for a large window, about
+120 by 37 cells or more. Smaller windows shorten columns and details.
+
+.topic GroupsAndFind=20
+ Groups and Find
+ 
+Groups limit the table to one subject. All shows every property. Decoration shows all decoration styles, and
+Frames, Controls and Menus below it show them by subject. "Own values" lists what this theme sets itself.
+"Unsaved edits" lists what changed since the last save. Both are evaluated when you choose them.
+ 
+Find (Ctrl+F) searches the names and canonical keys of all groups as you type. For example, metrics. lists all
+metrics and accent lists the accent colors. Enter returns to the table. Choosing a group ends the search.
+ 
+Find searches properties. To search the manual use Help > Search, described in {Using help:UsingHelp}.
+
+.topic PropertiesTable=21
+ Properties table
+ 
+ The five columns:
+ 
+   Status   marks, listed below
+   Name     the property's name
+   Value    the value in effect, with a swatch for a color
+   Parent   the parent's value, or a dash where there is none
+   Source   where the value in effect comes from
+ 
+ The marks:
+ 
+   •        the theme sets this value itself
+   *        changed since the last save
+   !        not a valid value, or an error
+ 
+Source reads Own, Own = parent, Inherited, Logo default, Reset by UI font, or This theme for id, name, description
+and parent.
+ 
+Enter or a double click edits the row. A click on a Value swatch opens the {color picker:ColorPicker}. A click on a
+Parent swatch selects the row. A translucent swatch is drawn over a checker.
+ 
+A column shortens only what is shown. See {whole values:WholeValues}, {inheritance:Inheritance} and
+{validation:Validation}.
+
+.topic WholeValues=22
+ Whole values
+ 
+Edit > Whole value and parent, or a click on Effective, shows the selected value and the parent's value complete,
+to read, select and copy. It changes nothing.
+ 
+Enter, a double click or the Edit button opens a value's editor. An id, name or description that does not fit the
+field opens in a dialog. There, OK is one undo step and Cancel changes nothing. Text that is not valid is refused
+with the reason and stays for you to correct.
+ 
+See {Properties table:PropertiesTable}.
+
+.topic Colors=23
+ Colors
+ 
+A color token is a named part of the styled look, such as colors.accent or colors.panel. Write it as #RRGGBB, or
+as #RRGGBBAA with alpha. Alpha FF is opaque and 00 is transparent. A translucent color is drawn over the surface
+below it. The colors of the {cell palette:CellPalette} are always opaque.
+ 
+The Groups list arranges the tokens by subject. Every token has its own topic, which says where it is drawn. Press
+F1 on the token, or use the {index:Index}.
+ 
+Enter opens the {color picker:ColorPicker}. You can also type a value in the Value field (Alt+V). Nothing typed is
+trimmed or repaired. An entry that is no color stays as typed and blocks saving until it is corrected or dropped
+with Esc.
+ 
+Readability of the pairs that the renderer draws is measured under {Contrast:Contrast}. See also
+{all color tokens:ListColors}.
+
+.topic ColorPicker=24
+ Color picker
+ 
+Hex takes typed or pasted text. Red, Green, Blue and Alpha take 0 to 255, Hue 0 to 360, Sat and Val 0 to 100.
+Beside each number is a bar of the colors it would give. Click or drag it, or use Left and Right for steps of 1,
+Page Up, Page Down, Ctrl+Left and Ctrl+Right for 16, and Home and End for the ends. A cell color has no Alpha.
+ 
+New is the candidate, Now is the current color and Parent is the inherited one. The line "On OK" says what OK will
+do. A field that is not a value is named and blocks OK.
+ 
+Nothing changes before OK, and OK is one {undo step:UndoRedo}. Esc and Cancel change nothing. Reset to parent
+(Alt+E or F4) also waits for OK. "OK, next" (Alt+N) and "OK, previous" (Alt+P) set this color and continue with
+the neighboring one.
+ 
+The {contrast:Contrast} list compares each pair now and with the candidate. Enter on a pair is OK and then edits
+the other color. An open {live preview:LivePreview} follows the candidate and returns on Cancel.
+
+.topic CellPalette=25
+ Cell palette
+ 
+Content without a styled adapter is drawn from character cells: editors, tables, hex views, file viewers and custom
+views. A styled theme gives each of the 16 classic color indexes one color, used for text and for backgrounds
+alike. These are the cellPalette keys.
+ 
+A color is shared by every cell with that index, so a change for one view changes all of them. Cells with exact RGB
+colors are never changed. The Classic look keeps the original colors.
+ 
+Values are opaque #RRGGBB, and each key is inherited separately. Press F7 for the
+{cell palette table:PaletteTable}.
+ 
+See {all cell colors:ListCells}, {classic cell attributes:CellAttributes} for how indexes form pairs, and
+{contrast:Contrast} for the pairs that must stay readable.
+
+.topic CellAttributes=26
+ Classic cell attributes
+ 
+A classic attribute is one byte. The high hexadecimal digit is the background index and the low digit is the
+foreground index. For example, 1E is yellow (14) on blue (1). A background of 8 or more is a bright color. Nothing
+blinks.
+ 
+   0 black      4 red          8 darkGray     C lightRed
+   1 blue       5 magenta      9 lightBlue    D lightMagenta
+   2 green      6 brown        A lightGreen   E yellow
+   3 cyan       7 lightGray    B lightCyan    F white
+ 
+ The pairs that the contrast check measures:
+ 
+   1E  editor, hex and table text on blue
+   1F  table headers and errors on blue
+   17  table lines and muted rows
+   1A  NULL and special values on blue
+   71  selection in a blue window
+   70  plain text on gray
+   07  terminal text
+   0F  terminal bold text
+   30  memo text, terminal selection, custom views
+   2F  memo selection, custom views on green
+   3E  editor and table in a cyan window
+   3F  table header in a cyan window
+   20  custom views on green
+   4F  custom views on red
+ 
+A stock memo keeps 30 and 2F only where both read at 4.5:1 in the theme's palette. Otherwise it is drawn with
+field, fieldText, selection and selectionText.
+ 
+See {cell palette:CellPalette} and {contrast:Contrast}.
+
+.topic PaletteTable=27
+ Cell palette table
+ 
+F7 shows the 16 cell colors in four rows of four, with index, name, color and HEX. The arrows, Home and End move.
+Enter, a double click or "Edit color" opens the {color picker:ColorPicker}. "Show in list" selects the property.
+Close changes nothing.
+ 
+Below are the indexed pairs the driver checks, with a sample and what draws them. The role "text" is text that is
+read, "content" is a color that carries meaning, and "backdrop" is a colored background of custom content. The
+mark > shows the pairs of the selected color. Enter on a pair marks its foreground, and Enter again its background.
+ 
+See {classic cell attributes:CellAttributes} and {cell palette:CellPalette}.
+
+.topic Metrics=28
+ Metrics
+ 
+Metrics are sizes in DIP, device-independent pixels, which are multiplied by the display's density. Type a number
+within the range shown below the field. The decimal separator is a point on every system.
+ 
+Without a value some metrics are automatic. The window and menu radius and the shadow offset use a formula, and the
+two scroll bar thicknesses fill the whole cell. See {inheritance:Inheritance} for why a child cannot return to
+Auto.
+ 
+Some metrics depend on styles. Radii need rounded corners. The focus ring metrics need the ring style. The shadow
+offset needs a shadow style. The close inset needs button placement frame or left, and the zoom inset needs frame.
+ 
+Drawn sizes never grow the clickable cells of scroll bars. See {all metrics:ListMetrics} and
+{Decoration:Decoration}.
+
+.topic Decoration=29
+ Decoration
+ 
+A decoration style is one value from a closed list. The themes never carry code. Enter, or a click on the Value
+field, lists the values with their meaning. Moving the highlight changes nothing. Enter or OK chooses and Esc
+cancels.
+ 
+The styles are arranged by subject as {Frames:Frames}, {Controls:Controls} and
+{Menus, bars and desktop:Menus}. Corner shape and shadow style apply to several of them. See
+{all decoration styles:ListDecoration}.
+ 
+A style can switch other settings off. Each property's topic says which. The live preview also says when the
+selected setting has no effect in the theme as it is.
+
+.topic Frames=30
+ Frames
+ 
+Frame styles shape windows and dialogs: the title band and its fill, the caption's alignment, the frame profile,
+and the look, symbols and placement of the close, minimize and zoom buttons.
+ 
+The title band never leaves the title row. With placement frame or left, the drawn buttons are what reacts to the
+mouse. The minimize symbol follows the zoom icon's family.
+ 
+See {all frame styles:ListFrames}, {Decoration:Decoration} and {Metrics:Metrics}.
+
+.topic Controls=31
+ Controls
+ 
+Control styles shape buttons and the default button, fields and lists, check boxes and their marks, scroll bars,
+arrows and the focus indicator.
+ 
+They change only what is drawn. Cells, hit regions, focus and keyboard behavior stay those of Turbo Vision.
+ 
+See {all control styles:ListControls}, {Decoration:Decoration} and {Colors:Colors}.
+
+.topic Menus=32
+ Menus, bars and desktop
+ 
+Menu styles decide how the open title in the menu bar is shown, how a menu box joins the bar, and how hotkey letters
+are marked. The desktop dither is listed here too.
+ 
+Hotkeys work the same with every emphasis. A menu box never leaves its cells, so what is drawn is what can be
+clicked.
+ 
+See {all menu, bar and desktop styles:ListMenus} and {Decoration:Decoration}.
+
+.topic TvfFonts=48
+ TVF bitmap fonts
+ 
+A TVF is a TSharpVision Font: fixed cells, one bit per pixel, made with Font Designer. The settings
+{typography.cellFont:P_typography_cellFont}, {typography.uiFont:P_typography_uiFont} and
+{typography.uiFontSemibold:P_typography_uiFontSemibold} accept a .tvf file in the theme's folder. There is no
+system: reference for one.
+ 
+Text uses only the font's Unicode map. Three numberings must not be confused:
+ 
+   Glyph ID            a bitmap's number in the file
+   Unicode             the character of the text
+   Atari screen code   a position in an Atari character set
+   ATASCII             the Atari's text bytes, yet another order
+ 
+A theme never applies a legacy map such as atari-screen or atascii. An @ shows an Atari logo only when the font
+maps U+0040 to that glyph. A character that is not mapped comes from the fallback fonts. A mapped blank glyph stays
+blank.
+ 
+In cells, box drawing and blocks (U+2500-259F) stay built-in, so that borders join. Combined characters, wide
+characters and characters above U+FFFF use the built-in cell path. In UI text, characters above U+FFFF can be
+mapped, and a letter with separate combining marks uses a fallback font.
+ 
+The grid never changes. Pixels are enlarged without smoothing, by whole steps where that fills the cell. Otherwise
+some strokes are a pixel wider than others. A cell that is narrower than the font loses detail. Text rendering
+smooth does not soften a TVF.
+ 
+Cell text ignores Text size. UI text takes the nearest whole step, so a size of 0.8 can look like 1.0 or like the
+next smaller step. Semibold is not made from a bitmap. Give a bold .tvf as the semibold face if you have one.
+ 
+A damaged file, or a newer TVF version, is an error that blocks Save. A driver from before this format reports the
+theme as invalid.
+ 
+See {Import a font:ImportFont}, {cell fonts:CellFonts} and {live preview:LivePreview}.
+
+.topic Typography=33
+ Typography and fonts
+ 
+The UI font draws menu bars, menus, status lines, window titles, labels, group captions, buttons and check or radio
+captions. Input values, list rows, static text, editors and help are cell content. They use the built-in cell font
+unless the theme sets a {cell font:CellFonts}. The two fonts are set independently.
+ 
+All three font keys also take a {TVF bitmap font:TvfFonts}, so one retro font can draw both cells and UI text.
+ 
+The nine keys set the {font list:FontList}, its semibold face and the cell font, the text size, smooth or crisp
+rendering, and the size, weight, centering and nudge of titles.
+ 
+Text never grows past its cell. Title centering and the vertical nudge show only when there is room in the row, for
+example at a text size of 0.8. Title size is not used with title weight activeSemibold.
+ 
+See {all typography settings:ListTypography}, {Import a font:ImportFont} and {inheritance:Inheritance}.
+
+.topic CellFonts=47
+ Cell fonts
+ 
+The setting {typography.cellFont:P_typography_cellFont} draws what Turbo Vision draws in cells: input fields, memos,
+editors, list and table rows, help, static text and other traditional cell views. It works in the styled
+presentation. The Classic look always keeps the built-in cell font.
+ 
+When no theme of the chain sets it, the built-in cell font stays. The value cell selects the built-in font too, so
+a child theme can switch off its parent's cell font.
+ 
+The grid never resizes. Columns, rows, wrapping, the caret, selections and clicks stay where they are, and no color
+changes. The font is fitted to the height of the built-in font. What is too wide is condensed into its cell. Text
+rendering crisp applies to it, and text size does not.
+ 
+A {TVF bitmap font:TvfFonts} says what each glyph means, so the rules below are for TrueType and OpenType fonts
+alone. Such a font can have a picture where text has a character, so not every glyph is used:
+ 
+   Box drawing, blocks, arrows      built-in font
+   Other characters beyond ASCII    built-in font, see below
+   Missing, blank, look-alike       built-in font
+   Fixed pitch, own character set   not ^ ` {{ } ~
+   Proportional, own character set  letters and digits only
+   One digit not usable             all digits built-in
+ 
+A standard font has all of ASCII, every character distinct, and a blank no-break space. It also supplies its own
+accented Latin letters, such as Czech. Any other font has a character set of its own, such as ATASCII. Czech words
+then show two typefaces.
+ 
+A damaged file in the theme's folder is an error that blocks Save. A file that still cannot be opened is reported
+by the preview, which then shows the built-in cell font.
+ 
+To try one, select Cell font, press Enter, use "Import into theme" and press OK. The {live preview:LivePreview}
+(F9) shows it before Save. See {font list:FontList} and {importing a font:ImportFont}.
+
+.topic FontList=34
+ Font list
+ 
+A font setting is the word cell, or up to eight references in order. The first one that is installed is used. When
+none is, the UI font is the system's and the cell font is the built-in one.
+ 
+   system:verdana.ttf   a font installed in the system's font folder
+   fonts/Brand.ttf      a file inside the theme's folder
+   fonts/Retro.tvf      a bitmap font inside the theme's folder
+   cell                 the built-in cell font, a single value
+ 
+An empty row is an unused row. A comma never separates fonts. Move up (Alt+U) and Move down (Alt+D) change the
+order. Make own copies an inherited list into this theme. "Use cell" selects the built-in cell font.
+ 
+Nothing changes before OK. Setting the UI font resets the semibold face. A semibold face needs this theme's own UI
+font and cannot accompany cell.
+ 
+Installed fonts are found by file name, so names differ between operating systems. See
+{Import a font:ImportFont}.
+
+.topic ImportFont=35
+ Import a font
+ 
+In the font list, select the row the font should take and press "Import into theme" (Alt+I). Choose a .ttf, .otf, .ttc
+or .tvf file. Its name appears in that row and the rows below move down. Press OK, then save.
+ 
+Your file is only read. Until Save the copy is held in memory, so Cancel, Revert, a discarded theme or a failed
+save leaves no file behind. Save copies it into the theme's folder and the JSON holds the file name, never your
+path. Different content never replaces a file. The import gets a numbered name instead. The Designer deletes none
+of your files.
+ 
+A font may have at most 32 MiB and needs a TrueType or OpenType signature. A file can pass that check and still not
+open. The preview then shows the system UI font, or the built-in cell font for a cell font, and says so. A cell
+font needs whole font tables as well.
+ 
+A TVF may have at most 16 MiB and is checked whole when it is imported. A damaged file or one of a newer version
+is refused with the reason. See {TVF bitmap fonts:TvfFonts}.
+ 
+A bundled font is fitted to the cell grid. A fixed-pitch font that is wider than a cell is condensed to one cell.
+Characters it lacks come from fallback fonts. Ship only fonts you may redistribute.
+ 
+See {font list:FontList} and {theme files:ThemeFiles}.
+
+.topic Assets=36
+ Assets and logo
+ 
+The only asset in this format is a logo on the desktop, with five keys: the file, its placement, a width and a
+height limit in cells, and its opacity.
+ 
+A logo is inherited as a whole. Without its own logo a theme shows the parent's logo with the parent's options, and
+the four options cannot be edited. With its own logo, an option it does not set has the format's default, never the
+parent's value.
+ 
+Reset on the file removes the theme's whole logo object, so the parent's applies again. The format cannot switch an
+inherited logo off.
+ 
+Windows, menus and bars always cover the logo. See {all logo settings:ListAssets} and
+{Import a logo:ImportLogo}.
+
+.topic ImportLogo=37
+ Import a logo
+ 
+Edit > Logo opens the logo's dialog. "Import into theme" (Alt+I) takes an 8-bit PNG that is not interlaced, of at
+most 1 MiB and 1024 x 1024 pixels. SVG is not supported.
+ 
+Your file is only read, and Save copies it into the theme's folder. Naming, Cancel and failed saves work as for
+{fonts:ImportFont}.
+ 
+Importing over an inherited logo writes the options that were in use as this theme's own, as one undo step, so that
+only the picture changes. The path may also name a PNG that is already in the theme's folder.
+ 
+See {Assets and logo:Assets}.
+
+.topic Contrast=38
+ Contrast
+ 
+The Designer measures the color pairs that the renderer draws with the theme's own styles, with inherited values
+included. Translucent colors are composited over their surface.
+ 
+   4.5:1   text that is read                        warning
+   4.5:1   advisory cell content pairs              note
+   3:1     marks, such as focus, caret and icons    note
+   1.5:1   disabled text, which is low by intent    note
+ 
+A pair that the current styles do not draw is left out. For a selected color the right side of the details lists
+its pairs, the worst first, with the ratio and the minimum. Enter selects the other color. Shift+F1 lists every pair
+of the color, passing ones too.
+ 
+Contrast never blocks saving and is not a certificate of accessibility. Borders, shadows, scroll bars and progress
+bars are not measured. While the theme does not resolve, the figures are marked out of date.
+ 
+See {validation:Validation}, {Colors:Colors} and {classic cell attributes:CellAttributes}.
+
+.topic Validation=39
+ Validation
+ 
+Validation uses the driver's own loader, so what the Designer accepts an application accepts.
+ 
+   Error     blocks Save and Preview
+   Warning   text that is hard to read, a font that is not installed
+   Note      low by intent, or not text
+ 
+Enter on a finding selects the property at fault. Enter again on a contrast finding steps through the other colors
+involved.
+ 
+An invalid entry stays as typed and is marked with an exclamation mark, while the theme keeps the value it had
+before you began typing. Correct it, or drop it with Esc or Ctrl+Z.
+ 
+See {contrast:Contrast} and {troubleshooting:Troubleshooting}.
+
+.topic UndoRedo=40
+ Undo and redo
+ 
+Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. Each committed change is one step: a color, number, style, font
+list, logo, reset, text or parent change. The keys typed in one visit of a field are one step.
+ 
+Cancel and invalid entries are no steps. Undo drops an invalid entry first, and Redo waits until there is none.
+Opening and closing help changes nothing.
+ 
+The asterisk compares with the saved file, so undoing back to it clears the mark. Saving keeps the history. Save As
+keeps it as far as the parents of those steps exist in the new folder. New, Open, Close and Revert start a new
+history.
+ 
+The last 256 steps are kept. Imported files that only the history needs are held up to 64 MiB. Undo and redo never
+write a file. The {live preview:LivePreview} follows them.
+
+.topic LivePreview=41
+ Live preview
+ 
+F9 opens the live preview of the theme as it is being edited, or activates the one that is open. F6 moves between
+the editor and the preview. F8 closes it.
+ 
+The preview is a sample application in a theme scope of its own. The Designer keeps its own look. The preview
+follows every committed edit and the {color picker's:ColorPicker} candidate. It commits nothing, writes no theme and
+changes no application.
+ 
+From 120 columns it has a place beside the editor. In a narrower window it lies over the editor. Its first line
+says whether it shows the saved state, unsaved edits, a candidate or a stale state. The second says what the sample
+cannot show of the selected property.
+ 
+The sample takes keys and the mouse while it has the focus. Alt+M opens its menu. It needs the SDL GPU driver with
+the shader pipeline.
+ 
+To judge the whole Designer in the saved theme use {Apply saved:ApplySaved} (Shift+F9).
+
+.topic ApplySaved=42
+ Apply saved
+ 
+Shift+F9 shows the saved theme on real controls and, while that window is open, on the whole Designer. Unsaved
+changes have to be saved first, or the preview is canceled. It is not live, so press Shift+F9 again after saving.
+ 
+The saved theme and its parents are copied into a private temporary folder of this Designer process. No
+application's themes folder is touched. Closing the window or pressing F8 restores the Designer's look.
+ 
+For unsaved edits use the {live preview:LivePreview} (F9).
+
+.topic EditorLook=43
+ Appearance of the Designer
+ 
+Preview > "Editor in Modern Light", "Editor in Modern Dark" and "Editor in Classic" change only the Designer's own
+appearance. They change neither the theme being edited nor the live preview.
+ 
+In Modern Light and Modern Dark, help has a light yellow page. Other looks keep their own help colors.
+ 
+See {Live preview:LivePreview}.
+
+.topic Shortcuts=44
+ Keyboard shortcuts
+ 
+ Files
+   Ctrl+N         new theme
+   F3             open
+   F2             save
+   Ctrl+W         close the theme
+   Alt+X          exit
+ 
+ Editing
+   Enter          edit the row
+   Ctrl+Enter     choose a color or value
+   Esc            drop an invalid entry, or return to the table
+   F4             reset to inherited
+   F7             cell palette table
+   Ctrl+Z         undo
+   Ctrl+Y         redo, as does Ctrl+Shift+Z
+ 
+ Navigation
+   Ctrl+F         find a property
+   Alt+G          Groups
+   Alt+R          Properties
+   Alt+N          Find
+   Alt+V          Value
+   Alt+T          contrast pairs
+   Alt+O          Validation
+   Alt+A          change the parent
+   Tab            next part
+   F5             zoom the window
+   F10            menu
+ 
+ Preview
+   F9             live preview, unsaved changes included
+   Shift+F9       apply the saved theme
+   F6             switch editor and live preview
+   F8             close the preview
+ 
+ Help
+   F1             help on what has the focus
+   Shift+F1       short explanation, a color's contrast pairs
+   Esc            close help
+   Tab            next link, Shift+Tab for the one before
+   Enter          follow the link
+   Backspace      back
+   Alt+C          Contents
+   Alt+I          Index
+   Alt+S          Search
+ 
+See {Workspace:Workspace}, {Color picker:ColorPicker} and {Using help:UsingHelp}.
+
+.topic Troubleshooting=45
+ Troubleshooting
+ 
+Save or Preview is refused. Look under {Validation:Validation} for rows marked Error. Press Esc on an invalid entry
+to drop it. A file that changed on disk after it was opened has to be opened again or saved under another id with
+Save As.
+ 
+A color change is not visible. Another setting may switch that part off, or the part may need the pointer, a press
+or the caret. The second line of the {live preview:LivePreview} says so, and the property's topic names the
+conditions.
+ 
+Cell colors changed in other views. A {cell palette:CellPalette} color is shared by every cell with that index.
+ 
+A bitmap font changes nothing. A raw import has no Unicode map until you assign one in Font Designer, and
+Validation warns about that. See {TVF bitmap fonts:TvfFonts}.
+ 
+The preview shows another font. The referenced font is not installed or cannot be opened. In cells some characters
+always come from the built-in font. See the {font list:FontList} and {cell fonts:CellFonts}.
+ 
+The preview says that it needs the SDL GPU driver. Start the Designer on a system with Direct3D 12, Vulkan or
+Metal and the shader pipeline.
+ 
+The preview says STALE. The edit is invalid. The last valid state is shown until it is corrected.
+ 
+A parent is missing. Copy the parent's folder into the same themes folder. See {inheritance:Inheritance}.
+ 
+Help cannot be opened. The folder Help with theme-designer.hlp has to be next to the Designer's executable.
+ 
+A help topic says that no help is available. That topic of the help file is damaged; copy the Help folder
+again from the build.
+
+.topic UsingHelp=46
+ Using help
+ 
+F1 shows help on what has the focus: the selected property, a group, a dialog or a preview. Help never changes the
+theme, and Esc returns to exactly where you were. While help is open the Designer waits, as it does for a dialog.
+ 
+Tab and Shift+Tab select a link and Enter follows it. A click follows a link too. Backspace returns to the topic
+before, at the place you left it. Up, Down, Page Up and Page Down scroll.
+ 
+Alt+C opens the {Contents:Contents}. Alt+I opens the {index:Index}. In the index, type the first letters of a name
+or key to jump to it. Up, Down, Page Up and Page Down move the selected entry and Enter opens it.
+ 
+Alt+S, or Help > Search, searches the full text of every topic, titles included. A topic is found when it contains
+every word you typed, in any order. Case does not matter and a word also matches inside a longer one, so shadow
+finds windowShadow. There are no operators, quotes or wildcards. More occurrences rank higher, a word in the title
+counts most, and the exact phrase adds to the rank. The index is listed last.
+ 
+To find a property in the editor use {Find:GroupsAndFind} instead.
+
+.topic Index=1
+ Index
+ 
+ Type the first letters of a name or key to jump to it.
+ Up and Down move, Enter opens, Backspace returns.
+ 
+ A
+   {Accent (colors.accent):P_colors_accent}
+   {Accent, focus, color group:G_Accentfocus}
+   {Accent, hover (colors.accentHover):P_colors_accentHover}
+   {Accent, pressed (colors.accentPressed):P_colors_accentPressed}
+   {Active title bar (colors.titleActive):P_colors_titleActive}
+   {Active title text (colors.titleText):P_colors_titleText}
+   {All cell colors:ListCells}
+   {All color tokens:ListColors}
+   {All control styles:ListControls}
+   {All decoration styles:ListDecoration}
+   {All frame styles:ListFrames}
+   {All logo settings:ListAssets}
+   {All menu, bar and desktop styles:ListMenus}
+   {All metrics:ListMetrics}
+   {All typography settings:ListTypography}
+   {Alpha and translucent colors:Colors}
+   {Appearance of the Designer:EditorLook}
+   {Apply saved (Shift+F9):ApplySaved}
+   {Arrow glyphs (decoration.arrows):P_decoration_arrows}
+   {ASCII and ATASCII glyphs in cells:CellFonts}
+   {assets.logo.maxHeightCells:P_assets_logo_maxHeightCells}
+   {assets.logo.maxWidthCells:P_assets_logo_maxWidthCells}
+   {assets.logo.opacity:P_assets_logo_opacity}
+   {assets.logo.path:P_assets_logo_path}
+   {assets.logo.placement:P_assets_logo_placement}
+   {Atari screen codes and ATASCII:TvfFonts}
+   {Auto values:Metrics}
+ 
+ B
+   {Back in help:UsingHelp}
+   {Bar border (colors.barBorder):P_colors_barBorder}
+   {Bar hotkey (colors.barHotkey):P_colors_barHotkey}
+   {Bar item, hover (colors.barHover):P_colors_barHover}
+   {Bar item, open (colors.barOpen):P_colors_barOpen}
+   {Bar text (colors.barText):P_colors_barText}
+   {baseTheme:P_baseTheme}
+   {Bevel, lit edge (colors.bevelLight):P_colors_bevelLight}
+   {Bevel, shaded edge (colors.bevelDark):P_colors_bevelDark}
+   {Bitmap fonts (.tvf):TvfFonts}
+   {Black (cellPalette.black):P_cellPalette_black}
+   {Blue (cellPalette.blue):P_cellPalette_blue}
+   {Border width (metrics.borderWidth):P_metrics_borderWidth}
+   {Brown (cellPalette.brown):P_cellPalette_brown}
+   {Bundled fonts:ImportFont}
+   {Button (colors.button):P_colors_button}
+   {Button border (colors.buttonBorder):P_colors_buttonBorder}
+   {Button border, hover (colors.buttonBorderHover):P_colors_buttonBorderHover}
+   {Button face (decoration.buttons):P_decoration_buttons}
+   {Button placement (decoration.windowButtonPlacement):P_decoration_windowButtonPlacement}
+   {Button shadow (colors.buttonShadow):P_colors_buttonShadow}
+   {Button text (colors.buttonText):P_colors_buttonText}
+   {Button, hover (colors.buttonHover):P_colors_buttonHover}
+   {Button, pressed (colors.buttonPressed):P_colors_buttonPressed}
+   {Buttons, color group:G_Buttons}
+ 
+ C
+   {Canceling an edit:UndoRedo}
+   {Caret (colors.caret):P_colors_caret}
+   {Cell font (typography.cellFont):P_typography_cellFont}
+   {Cell fonts:CellFonts}
+   {Cell palette (cellPalette):CellPalette}
+   {Cell palette table (F7):PaletteTable}
+   {cellPalette.black:P_cellPalette_black}
+   {cellPalette.blue:P_cellPalette_blue}
+   {cellPalette.brown:P_cellPalette_brown}
+   {cellPalette.cyan:P_cellPalette_cyan}
+   {cellPalette.darkGray:P_cellPalette_darkGray}
+   {cellPalette.green:P_cellPalette_green}
+   {cellPalette.lightBlue:P_cellPalette_lightBlue}
+   {cellPalette.lightCyan:P_cellPalette_lightCyan}
+   {cellPalette.lightGray:P_cellPalette_lightGray}
+   {cellPalette.lightGreen:P_cellPalette_lightGreen}
+   {cellPalette.lightMagenta:P_cellPalette_lightMagenta}
+   {cellPalette.lightRed:P_cellPalette_lightRed}
+   {cellPalette.magenta:P_cellPalette_magenta}
+   {cellPalette.red:P_cellPalette_red}
+   {cellPalette.white:P_cellPalette_white}
+   {cellPalette.yellow:P_cellPalette_yellow}
+   {Check box (colors.checkBox):P_colors_checkBox}
+   {Check box border (colors.checkBorder):P_colors_checkBorder}
+   {Check box, hover (colors.checkHover):P_colors_checkHover}
+   {Check boxes, color group:G_Checkboxes}
+   {Check mark (decoration.checkMark):P_decoration_checkMark}
+   {Checked box fill (decoration.checkBoxes):P_decoration_checkBoxes}
+   {Classic cell attributes:CellAttributes}
+   {Close button (colors.closeButton):P_colors_closeButton}
+   {Close button inset (metrics.windowCloseInset):P_metrics_windowCloseInset}
+   {Close button, hover (colors.closeButtonHover):P_colors_closeButtonHover}
+   {Close icon (decoration.closeIcon):P_decoration_closeIcon}
+   {Close light (colors.trafficClose):P_colors_trafficClose}
+   {Color picker:ColorPicker}
+   {Color tokens (colors):Colors}
+   {colors.accent:P_colors_accent}
+   {colors.accentHover:P_colors_accentHover}
+   {colors.accentPressed:P_colors_accentPressed}
+   {colors.arrow:P_colors_arrow}
+   {colors.barBorder:P_colors_barBorder}
+   {colors.barHotkey:P_colors_barHotkey}
+   {colors.barHover:P_colors_barHover}
+   {colors.barOpen:P_colors_barOpen}
+   {colors.barText:P_colors_barText}
+   {colors.bevelDark:P_colors_bevelDark}
+   {colors.bevelLight:P_colors_bevelLight}
+   {colors.button:P_colors_button}
+   {colors.buttonBorder:P_colors_buttonBorder}
+   {colors.buttonBorderHover:P_colors_buttonBorderHover}
+   {colors.buttonHover:P_colors_buttonHover}
+   {colors.buttonPressed:P_colors_buttonPressed}
+   {colors.buttonShadow:P_colors_buttonShadow}
+   {colors.buttonText:P_colors_buttonText}
+   {colors.caret:P_colors_caret}
+   {colors.checkBorder:P_colors_checkBorder}
+   {colors.checkBox:P_colors_checkBox}
+   {colors.checkHover:P_colors_checkHover}
+   {colors.closeButton:P_colors_closeButton}
+   {colors.closeButtonHover:P_colors_closeButtonHover}
+   {colors.desktop:P_colors_desktop}
+   {colors.desktopPattern:P_colors_desktopPattern}
+   {colors.field:P_colors_field}
+   {colors.fieldBorder:P_colors_fieldBorder}
+   {colors.fieldBorderHover:P_colors_fieldBorderHover}
+   {colors.fieldText:P_colors_fieldText}
+   {colors.focusRing:P_colors_focusRing}
+   {colors.hotkey:P_colors_hotkey}
+   {colors.hotkeyOnAccent:P_colors_hotkeyOnAccent}
+   {colors.icon:P_colors_icon}
+   {colors.iconOnHover:P_colors_iconOnHover}
+   {colors.link:P_colors_link}
+   {colors.list:P_colors_list}
+   {colors.listBorder:P_colors_listBorder}
+   {colors.listHover:P_colors_listHover}
+   {colors.listSelected:P_colors_listSelected}
+   {colors.listSelectedText:P_colors_listSelectedText}
+   {colors.listText:P_colors_listText}
+   {colors.menu:P_colors_menu}
+   {colors.menuBar:P_colors_menuBar}
+   {colors.menuBorder:P_colors_menuBorder}
+   {colors.onAccent:P_colors_onAccent}
+   {colors.panel:P_colors_panel}
+   {colors.panelBorder:P_colors_panelBorder}
+   {colors.selection:P_colors_selection}
+   {colors.selectionText:P_colors_selectionText}
+   {colors.separator:P_colors_separator}
+   {colors.statusBar:P_colors_statusBar}
+   {colors.text:P_colors_text}
+   {colors.textDisabled:P_colors_textDisabled}
+   {colors.textSecondary:P_colors_textSecondary}
+   {colors.thumb:P_colors_thumb}
+   {colors.thumbHover:P_colors_thumbHover}
+   {colors.titleActive:P_colors_titleActive}
+   {colors.titleInactive:P_colors_titleInactive}
+   {colors.titleSeparator:P_colors_titleSeparator}
+   {colors.titleText:P_colors_titleText}
+   {colors.titleTextInactive:P_colors_titleTextInactive}
+   {colors.track:P_colors_track}
+   {colors.trafficBorder:P_colors_trafficBorder}
+   {colors.trafficClose:P_colors_trafficClose}
+   {colors.trafficIcon:P_colors_trafficIcon}
+   {colors.trafficInactive:P_colors_trafficInactive}
+   {colors.trafficMinimize:P_colors_trafficMinimize}
+   {colors.trafficZoom:P_colors_trafficZoom}
+   {colors.windowShadow:P_colors_windowShadow}
+   {Contents:Contents}
+   {Contrast:Contrast}
+   {Control corner radius (metrics.controlRadius):P_metrics_controlRadius}
+   {Control styles:Controls}
+   {Corner shape (decoration.corners):P_decoration_corners}
+   {Cyan (cellPalette.cyan):P_cellPalette_cyan}
+ 
+ D
+   {Dark gray (cellPalette.darkGray):P_cellPalette_darkGray}
+   {Decoration (decoration):Decoration}
+   {decoration.arrows:P_decoration_arrows}
+   {decoration.barHighlight:P_decoration_barHighlight}
+   {decoration.buttons:P_decoration_buttons}
+   {decoration.checkBoxes:P_decoration_checkBoxes}
+   {decoration.checkMark:P_decoration_checkMark}
+   {decoration.closeIcon:P_decoration_closeIcon}
+   {decoration.corners:P_decoration_corners}
+   {decoration.defaultButton:P_decoration_defaultButton}
+   {decoration.desktopPattern:P_decoration_desktopPattern}
+   {decoration.fields:P_decoration_fields}
+   {decoration.focus:P_decoration_focus}
+   {decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis}
+   {decoration.listFrame:P_decoration_listFrame}
+   {decoration.menuAttachment:P_decoration_menuAttachment}
+   {decoration.scrollBars:P_decoration_scrollBars}
+   {decoration.shadows:P_decoration_shadows}
+   {decoration.titleAlignment:P_decoration_titleAlignment}
+   {decoration.titleBar:P_decoration_titleBar}
+   {decoration.titleFill:P_decoration_titleFill}
+   {decoration.windowButtonPlacement:P_decoration_windowButtonPlacement}
+   {decoration.windowButtons:P_decoration_windowButtons}
+   {decoration.windowFrame:P_decoration_windowFrame}
+   {decoration.zoomIcon:P_decoration_zoomIcon}
+   {Default button mark (decoration.defaultButton):P_decoration_defaultButton}
+   {Deploying a theme:ThemeFiles}
+   {description:P_description}
+   {Description (description):P_description}
+   {Desktop (colors.desktop):P_colors_desktop}
+   {Desktop dither (decoration.desktopPattern):P_decoration_desktopPattern}
+   {Desktop pattern (colors.desktopPattern):P_colors_desktopPattern}
+   {DIP, device-independent pixels:Metrics}
+   {Disabled text (colors.textDisabled):P_colors_textDisabled}
+ 
+ E
+   {Editor and input field font:CellFonts}
+   {Errors, warnings and notes:Validation}
+ 
+ F
+   {Field (colors.field):P_colors_field}
+   {Field border (colors.fieldBorder):P_colors_fieldBorder}
+   {Field border, hover (colors.fieldBorderHover):P_colors_fieldBorderHover}
+   {Field edge (decoration.fields):P_decoration_fields}
+   {Field text (colors.fieldText):P_colors_fieldText}
+   {Find a property (Ctrl+F):GroupsAndFind}
+   {Focus indicator (decoration.focus):P_decoration_focus}
+   {Focus ring (colors.focusRing):P_colors_focusRing}
+   {Focus ring gap (metrics.focusRingGap):P_metrics_focusRingGap}
+   {Focus ring width (metrics.focusRingWidth):P_metrics_focusRingWidth}
+   {Font fallback list:FontList}
+   {Frame profile (decoration.windowFrame):P_decoration_windowFrame}
+   {Frame styles:Frames}
+ 
+ G
+   {Getting started:GettingStarted}
+   {Glyph fallback in cells:CellFonts}
+   {Green (cellPalette.green):P_cellPalette_green}
+   {Grid size and fonts:CellFonts}
+   {Groups:GroupsAndFind}
+ 
+ H
+   {Help link (colors.link):P_colors_link}
+   {Help, how to use:UsingHelp}
+   {HEX colors:Colors}
+   {Horizontal bar height (metrics.horizontalScrollBarThickness):P_metrics_horizontalScrollBarThickness}
+   {Hotkey (colors.hotkey):P_colors_hotkey}
+   {Hotkey emphasis (decoration.hotkeyEmphasis):P_decoration_hotkeyEmphasis}
+   {Hotkey on accent (colors.hotkeyOnAccent):P_colors_hotkeyOnAccent}
+   {HSV:ColorPicker}
+ 
+ I
+   {id:P_id}
+   {Id (id):P_id}
+   {Import a font:ImportFont}
+   {Import a logo:ImportLogo}
+   {Inactive light (colors.trafficInactive):P_colors_trafficInactive}
+   {Inactive title bar (colors.titleInactive):P_colors_titleInactive}
+   {Inactive title text (colors.titleTextInactive):P_colors_titleTextInactive}
+   {Inheritance:Inheritance}
+   {Inputs, color group:G_Inputs}
+   {Invalid entries:Validation}
+ 
+ K
+   {Keyboard shortcuts:Shortcuts}
+ 
+ L
+   {Light blue (cellPalette.lightBlue):P_cellPalette_lightBlue}
+   {Light border (colors.trafficBorder):P_colors_trafficBorder}
+   {Light cyan (cellPalette.lightCyan):P_cellPalette_lightCyan}
+   {Light gray (cellPalette.lightGray):P_cellPalette_lightGray}
+   {Light green (cellPalette.lightGreen):P_cellPalette_lightGreen}
+   {Light magenta (cellPalette.lightMagenta):P_cellPalette_lightMagenta}
+   {Light mark (colors.trafficIcon):P_colors_trafficIcon}
+   {Light red (cellPalette.lightRed):P_cellPalette_lightRed}
+   {List (colors.list):P_colors_list}
+   {List border (colors.listBorder):P_colors_listBorder}
+   {List frame (decoration.listFrame):P_decoration_listFrame}
+   {List text (colors.listText):P_colors_listText}
+   {Lists, color group:G_Lists}
+   {Live preview (F9):LivePreview}
+   {Logo (assets):Assets}
+   {Logo file (assets.logo.path):P_assets_logo_path}
+   {Logo height limit (assets.logo.maxHeightCells):P_assets_logo_maxHeightCells}
+   {Logo opacity (assets.logo.opacity):P_assets_logo_opacity}
+   {Logo placement (assets.logo.placement):P_assets_logo_placement}
+   {Logo width limit (assets.logo.maxWidthCells):P_assets_logo_maxWidthCells}
+ 
+ M
+   {Magenta (cellPalette.magenta):P_cellPalette_magenta}
+   {Marks in the Status column:PropertiesTable}
+   {Memo colors:CellAttributes}
+   {Menu (colors.menu):P_colors_menu}
+   {Menu attachment (decoration.menuAttachment):P_decoration_menuAttachment}
+   {Menu bar (colors.menuBar):P_colors_menuBar}
+   {Menu border (colors.menuBorder):P_colors_menuBorder}
+   {Menu corner radius (metrics.menuRadius):P_metrics_menuRadius}
+   {Menu, bar and desktop styles:Menus}
+   {Menus, bars, color group:G_Menusbars}
+   {Metrics (metrics):Metrics}
+   {metrics.borderWidth:P_metrics_borderWidth}
+   {metrics.controlRadius:P_metrics_controlRadius}
+   {metrics.focusRingGap:P_metrics_focusRingGap}
+   {metrics.focusRingWidth:P_metrics_focusRingWidth}
+   {metrics.horizontalScrollBarThickness:P_metrics_horizontalScrollBarThickness}
+   {metrics.menuRadius:P_metrics_menuRadius}
+   {metrics.shadowOffset:P_metrics_shadowOffset}
+   {metrics.verticalScrollBarThickness:P_metrics_verticalScrollBarThickness}
+   {metrics.windowCloseInset:P_metrics_windowCloseInset}
+   {metrics.windowRadius:P_metrics_windowRadius}
+   {metrics.windowZoomInset:P_metrics_windowZoomInset}
+   {Minimize light (colors.trafficMinimize):P_colors_trafficMinimize}
+   {Monospace and pixel fonts in cells:CellFonts}
+ 
+ N
+   {name:P_name}
+   {Name (name):P_name}
+   {New theme (Ctrl+N):NewTheme}
+ 
+ O
+   {Open a theme (F3):OpenTheme}
+   {Open menu title (decoration.barHighlight):P_decoration_barHighlight}
+   {Overview:Overview}
+   {Own values:Inheritance}
+ 
+ P
+   {Panel (colors.panel):P_colors_panel}
+   {Panel border (colors.panelBorder):P_colors_panelBorder}
+   {Parent theme (baseTheme):P_baseTheme}
+   {Parent, changing it:ChangeParent}
+   {Properties table:PropertiesTable}
+ 
+ R
+   {Red (cellPalette.red):P_cellPalette_red}
+   {Redo (Ctrl+Y):UndoRedo}
+   {Reset to inherited (F4):Inheritance}
+   {Revert all changes:UnsavedChanges}
+   {Row, hover (colors.listHover):P_colors_listHover}
+ 
+ S
+   {Save and Save As (F2):SaveTheme}
+   {Scroll arrow (colors.arrow):P_colors_arrow}
+   {Scroll bar style (decoration.scrollBars):P_decoration_scrollBars}
+   {Scroll bars, color group:G_Scrollbars}
+   {Scroll thumb (colors.thumb):P_colors_thumb}
+   {Scroll thumb, hover (colors.thumbHover):P_colors_thumbHover}
+   {Scroll track (colors.track):P_colors_track}
+   {Search the help:UsingHelp}
+   {Secondary text (colors.textSecondary):P_colors_textSecondary}
+   {Selected row (colors.listSelected):P_colors_listSelected}
+   {Selected row text (colors.listSelectedText):P_colors_listSelectedText}
+   {Selected text (colors.selectionText):P_colors_selectionText}
+   {Selection (colors.selection):P_colors_selection}
+   {Separator (colors.separator):P_colors_separator}
+   {Shadow offset (metrics.shadowOffset):P_metrics_shadowOffset}
+   {Shadow style (decoration.shadows):P_decoration_shadows}
+   {Stale preview:LivePreview}
+   {Status bar (colors.statusBar):P_colors_statusBar}
+   {Surfaces, color group:G_Surfaces}
+   {Switch editor and preview (F6):LivePreview}
+ 
+ T
+   {Text (colors.text):P_colors_text}
+   {Text on accent (colors.onAccent):P_colors_onAccent}
+   {Text rendering (typography.rendering):P_typography_rendering}
+   {Text size (typography.sizeScale):P_typography_sizeScale}
+   {Text, color group:G_Text}
+   {Theme files (theme.json):ThemeFiles}
+   {Theme properties:ListTheme}
+   {Title alignment (decoration.titleAlignment):P_decoration_titleAlignment}
+   {Title band (decoration.titleBar):P_decoration_titleBar}
+   {Title band fill (decoration.titleFill):P_decoration_titleFill}
+   {Title bars, color group:G_Titlebars}
+   {Title centering (typography.titleCentering):P_typography_titleCentering}
+   {Title separator (colors.titleSeparator):P_colors_titleSeparator}
+   {Title size (typography.titleSizeScale):P_typography_titleSizeScale}
+   {Title vertical nudge (typography.titleOffset):P_typography_titleOffset}
+   {Title weight (typography.titleWeight):P_typography_titleWeight}
+   {Troubleshooting:Troubleshooting}
+   {TVF bitmap fonts:TvfFonts}
+   {Typography (typography):Typography}
+   {typography.cellFont:P_typography_cellFont}
+   {typography.rendering:P_typography_rendering}
+   {typography.sizeScale:P_typography_sizeScale}
+   {typography.titleCentering:P_typography_titleCentering}
+   {typography.titleOffset:P_typography_titleOffset}
+   {typography.titleSizeScale:P_typography_titleSizeScale}
+   {typography.titleWeight:P_typography_titleWeight}
+   {typography.uiFont:P_typography_uiFont}
+   {typography.uiFontSemibold:P_typography_uiFontSemibold}
+ 
+ U
+   {UI font (typography.uiFont):P_typography_uiFont}
+   {UI font, semibold (typography.uiFontSemibold):P_typography_uiFontSemibold}
+   {Undo (Ctrl+Z):UndoRedo}
+   {Unicode maps of bitmap fonts:TvfFonts}
+   {Unsaved changes:UnsavedChanges}
+ 
+ V
+   {Validation:Validation}
+   {Vertical bar width (metrics.verticalScrollBarThickness):P_metrics_verticalScrollBarThickness}
+ 
+ W
+   {White (cellPalette.white):P_cellPalette_white}
+   {Whole values:WholeValues}
+   {Window button look (decoration.windowButtons):P_decoration_windowButtons}
+   {Window controls, color group:G_Windowcontrols}
+   {Window corner radius (metrics.windowRadius):P_metrics_windowRadius}
+   {Window icon (colors.icon):P_colors_icon}
+   {Window icon, hover (colors.iconOnHover):P_colors_iconOnHover}
+   {Window shadow (colors.windowShadow):P_colors_windowShadow}
+   {Workspace:Workspace}
+ 
+ Y
+   {Yellow (cellPalette.yellow):P_cellPalette_yellow}
+ 
+ Z
+   {Zoom button inset (metrics.windowZoomInset):P_metrics_windowZoomInset}
+   {Zoom icon (decoration.zoomIcon):P_decoration_zoomIcon}
+   {Zoom light (colors.trafficZoom):P_colors_trafficZoom}
+
+.topic G_Surfaces=100
+ Surfaces - colors
+ 
+   Desktop
+     {colors.desktop:P_colors_desktop}
+   Desktop pattern
+     {colors.desktopPattern:P_colors_desktopPattern}
+   Panel
+     {colors.panel:P_colors_panel}
+   Panel border
+     {colors.panelBorder:P_colors_panelBorder}
+   Window shadow
+     {colors.windowShadow:P_colors_windowShadow}
+   Separator
+     {colors.separator:P_colors_separator}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Titlebars=101
+ Title bars - colors
+ 
+   Active title bar
+     {colors.titleActive:P_colors_titleActive}
+   Inactive title bar
+     {colors.titleInactive:P_colors_titleInactive}
+   Title separator
+     {colors.titleSeparator:P_colors_titleSeparator}
+   Active title text
+     {colors.titleText:P_colors_titleText}
+   Inactive title text
+     {colors.titleTextInactive:P_colors_titleTextInactive}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Text=102
+ Text - colors
+ 
+   Text
+     {colors.text:P_colors_text}
+   Secondary text
+     {colors.textSecondary:P_colors_textSecondary}
+   Disabled text
+     {colors.textDisabled:P_colors_textDisabled}
+   Help link
+     {colors.link:P_colors_link}
+   Hotkey
+     {colors.hotkey:P_colors_hotkey}
+   Hotkey on accent
+     {colors.hotkeyOnAccent:P_colors_hotkeyOnAccent}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Accentfocus=103
+ Accent, focus - colors
+ 
+   Accent
+     {colors.accent:P_colors_accent}
+   Accent, hover
+     {colors.accentHover:P_colors_accentHover}
+   Accent, pressed
+     {colors.accentPressed:P_colors_accentPressed}
+   Text on accent
+     {colors.onAccent:P_colors_onAccent}
+   Focus ring
+     {colors.focusRing:P_colors_focusRing}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Inputs=104
+ Inputs - colors
+ 
+   Field
+     {colors.field:P_colors_field}
+   Field border
+     {colors.fieldBorder:P_colors_fieldBorder}
+   Field border, hover
+     {colors.fieldBorderHover:P_colors_fieldBorderHover}
+   Field text
+     {colors.fieldText:P_colors_fieldText}
+   Selection
+     {colors.selection:P_colors_selection}
+   Selected text
+     {colors.selectionText:P_colors_selectionText}
+   Caret
+     {colors.caret:P_colors_caret}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Buttons=105
+ Buttons - colors
+ 
+   Button
+     {colors.button:P_colors_button}
+   Button border
+     {colors.buttonBorder:P_colors_buttonBorder}
+   Button border, hover
+     {colors.buttonBorderHover:P_colors_buttonBorderHover}
+   Button, hover
+     {colors.buttonHover:P_colors_buttonHover}
+   Button, pressed
+     {colors.buttonPressed:P_colors_buttonPressed}
+   Button text
+     {colors.buttonText:P_colors_buttonText}
+   Button shadow
+     {colors.buttonShadow:P_colors_buttonShadow}
+   Bevel, lit edge
+     {colors.bevelLight:P_colors_bevelLight}
+   Bevel, shaded edge
+     {colors.bevelDark:P_colors_bevelDark}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Checkboxes=106
+ Check boxes - colors
+ 
+   Check box
+     {colors.checkBox:P_colors_checkBox}
+   Check box border
+     {colors.checkBorder:P_colors_checkBorder}
+   Check box, hover
+     {colors.checkHover:P_colors_checkHover}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Lists=107
+ Lists - colors
+ 
+   List
+     {colors.list:P_colors_list}
+   List border
+     {colors.listBorder:P_colors_listBorder}
+   List text
+     {colors.listText:P_colors_listText}
+   Selected row
+     {colors.listSelected:P_colors_listSelected}
+   Selected row text
+     {colors.listSelectedText:P_colors_listSelectedText}
+   Row, hover
+     {colors.listHover:P_colors_listHover}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Scrollbars=108
+ Scroll bars - colors
+ 
+   Scroll track
+     {colors.track:P_colors_track}
+   Scroll thumb
+     {colors.thumb:P_colors_thumb}
+   Scroll thumb, hover
+     {colors.thumbHover:P_colors_thumbHover}
+   Scroll arrow
+     {colors.arrow:P_colors_arrow}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Menusbars=109
+ Menus, bars - colors
+ 
+   Menu bar
+     {colors.menuBar:P_colors_menuBar}
+   Menu
+     {colors.menu:P_colors_menu}
+   Menu border
+     {colors.menuBorder:P_colors_menuBorder}
+   Status bar
+     {colors.statusBar:P_colors_statusBar}
+   Bar text
+     {colors.barText:P_colors_barText}
+   Bar hotkey
+     {colors.barHotkey:P_colors_barHotkey}
+   Bar item, hover
+     {colors.barHover:P_colors_barHover}
+   Bar item, open
+     {colors.barOpen:P_colors_barOpen}
+   Bar border
+     {colors.barBorder:P_colors_barBorder}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic G_Windowcontrols=110
+ Window controls - colors
+ 
+   Close button
+     {colors.closeButton:P_colors_closeButton}
+   Close button, hover
+     {colors.closeButtonHover:P_colors_closeButtonHover}
+   Window icon
+     {colors.icon:P_colors_icon}
+   Window icon, hover
+     {colors.iconOnHover:P_colors_iconOnHover}
+   Close light
+     {colors.trafficClose:P_colors_trafficClose}
+   Minimize light
+     {colors.trafficMinimize:P_colors_trafficMinimize}
+   Zoom light
+     {colors.trafficZoom:P_colors_trafficZoom}
+   Light border
+     {colors.trafficBorder:P_colors_trafficBorder}
+   Light mark
+     {colors.trafficIcon:P_colors_trafficIcon}
+   Inactive light
+     {colors.trafficInactive:P_colors_trafficInactive}
+ 
+See {Colors:Colors}, {Contrast:Contrast} and {all color tokens:ListColors}.
+
+.topic ListTheme=150
+ Theme properties
+ 
+   Id
+     {id:P_id}
+   Name
+     {name:P_name}
+   Description
+     {description:P_description}
+   Parent theme
+     {baseTheme:P_baseTheme}
+ 
+See {about this section:ThemeFiles}.
+
+.topic ListColors=151
+ All color tokens
+ 
+   Desktop
+     {colors.desktop:P_colors_desktop}
+   Desktop pattern
+     {colors.desktopPattern:P_colors_desktopPattern}
+   Panel
+     {colors.panel:P_colors_panel}
+   Panel border
+     {colors.panelBorder:P_colors_panelBorder}
+   Window shadow
+     {colors.windowShadow:P_colors_windowShadow}
+   Separator
+     {colors.separator:P_colors_separator}
+   Active title bar
+     {colors.titleActive:P_colors_titleActive}
+   Inactive title bar
+     {colors.titleInactive:P_colors_titleInactive}
+   Title separator
+     {colors.titleSeparator:P_colors_titleSeparator}
+   Active title text
+     {colors.titleText:P_colors_titleText}
+   Inactive title text
+     {colors.titleTextInactive:P_colors_titleTextInactive}
+   Text
+     {colors.text:P_colors_text}
+   Secondary text
+     {colors.textSecondary:P_colors_textSecondary}
+   Disabled text
+     {colors.textDisabled:P_colors_textDisabled}
+   Help link
+     {colors.link:P_colors_link}
+   Hotkey
+     {colors.hotkey:P_colors_hotkey}
+   Hotkey on accent
+     {colors.hotkeyOnAccent:P_colors_hotkeyOnAccent}
+   Accent
+     {colors.accent:P_colors_accent}
+   Accent, hover
+     {colors.accentHover:P_colors_accentHover}
+   Accent, pressed
+     {colors.accentPressed:P_colors_accentPressed}
+   Text on accent
+     {colors.onAccent:P_colors_onAccent}
+   Focus ring
+     {colors.focusRing:P_colors_focusRing}
+   Field
+     {colors.field:P_colors_field}
+   Field border
+     {colors.fieldBorder:P_colors_fieldBorder}
+   Field border, hover
+     {colors.fieldBorderHover:P_colors_fieldBorderHover}
+   Field text
+     {colors.fieldText:P_colors_fieldText}
+   Selection
+     {colors.selection:P_colors_selection}
+   Selected text
+     {colors.selectionText:P_colors_selectionText}
+   Caret
+     {colors.caret:P_colors_caret}
+   Button
+     {colors.button:P_colors_button}
+   Button border
+     {colors.buttonBorder:P_colors_buttonBorder}
+   Button border, hover
+     {colors.buttonBorderHover:P_colors_buttonBorderHover}
+   Button, hover
+     {colors.buttonHover:P_colors_buttonHover}
+   Button, pressed
+     {colors.buttonPressed:P_colors_buttonPressed}
+   Button text
+     {colors.buttonText:P_colors_buttonText}
+   Button shadow
+     {colors.buttonShadow:P_colors_buttonShadow}
+   Bevel, lit edge
+     {colors.bevelLight:P_colors_bevelLight}
+   Bevel, shaded edge
+     {colors.bevelDark:P_colors_bevelDark}
+   Check box
+     {colors.checkBox:P_colors_checkBox}
+   Check box border
+     {colors.checkBorder:P_colors_checkBorder}
+   Check box, hover
+     {colors.checkHover:P_colors_checkHover}
+   List
+     {colors.list:P_colors_list}
+   List border
+     {colors.listBorder:P_colors_listBorder}
+   List text
+     {colors.listText:P_colors_listText}
+   Selected row
+     {colors.listSelected:P_colors_listSelected}
+   Selected row text
+     {colors.listSelectedText:P_colors_listSelectedText}
+   Row, hover
+     {colors.listHover:P_colors_listHover}
+   Scroll track
+     {colors.track:P_colors_track}
+   Scroll thumb
+     {colors.thumb:P_colors_thumb}
+   Scroll thumb, hover
+     {colors.thumbHover:P_colors_thumbHover}
+   Scroll arrow
+     {colors.arrow:P_colors_arrow}
+   Menu bar
+     {colors.menuBar:P_colors_menuBar}
+   Menu
+     {colors.menu:P_colors_menu}
+   Menu border
+     {colors.menuBorder:P_colors_menuBorder}
+   Status bar
+     {colors.statusBar:P_colors_statusBar}
+   Bar text
+     {colors.barText:P_colors_barText}
+   Bar hotkey
+     {colors.barHotkey:P_colors_barHotkey}
+   Bar item, hover
+     {colors.barHover:P_colors_barHover}
+   Bar item, open
+     {colors.barOpen:P_colors_barOpen}
+   Bar border
+     {colors.barBorder:P_colors_barBorder}
+   Close button
+     {colors.closeButton:P_colors_closeButton}
+   Close button, hover
+     {colors.closeButtonHover:P_colors_closeButtonHover}
+   Window icon
+     {colors.icon:P_colors_icon}
+   Window icon, hover
+     {colors.iconOnHover:P_colors_iconOnHover}
+   Close light
+     {colors.trafficClose:P_colors_trafficClose}
+   Minimize light
+     {colors.trafficMinimize:P_colors_trafficMinimize}
+   Zoom light
+     {colors.trafficZoom:P_colors_trafficZoom}
+   Light border
+     {colors.trafficBorder:P_colors_trafficBorder}
+   Light mark
+     {colors.trafficIcon:P_colors_trafficIcon}
+   Inactive light
+     {colors.trafficInactive:P_colors_trafficInactive}
+ 
+See {about this section:Colors}.
+
+.topic ListCells=152
+ All cell colors
+ 
+   Black
+     {cellPalette.black:P_cellPalette_black}
+   Blue
+     {cellPalette.blue:P_cellPalette_blue}
+   Green
+     {cellPalette.green:P_cellPalette_green}
+   Cyan
+     {cellPalette.cyan:P_cellPalette_cyan}
+   Red
+     {cellPalette.red:P_cellPalette_red}
+   Magenta
+     {cellPalette.magenta:P_cellPalette_magenta}
+   Brown
+     {cellPalette.brown:P_cellPalette_brown}
+   Light gray
+     {cellPalette.lightGray:P_cellPalette_lightGray}
+   Dark gray
+     {cellPalette.darkGray:P_cellPalette_darkGray}
+   Light blue
+     {cellPalette.lightBlue:P_cellPalette_lightBlue}
+   Light green
+     {cellPalette.lightGreen:P_cellPalette_lightGreen}
+   Light cyan
+     {cellPalette.lightCyan:P_cellPalette_lightCyan}
+   Light red
+     {cellPalette.lightRed:P_cellPalette_lightRed}
+   Light magenta
+     {cellPalette.lightMagenta:P_cellPalette_lightMagenta}
+   Yellow
+     {cellPalette.yellow:P_cellPalette_yellow}
+   White
+     {cellPalette.white:P_cellPalette_white}
+ 
+See {about this section:CellPalette}.
+
+.topic ListMetrics=153
+ All metrics
+ 
+   Control corner radius
+     {metrics.controlRadius:P_metrics_controlRadius}
+   Window corner radius
+     {metrics.windowRadius:P_metrics_windowRadius}
+   Menu corner radius
+     {metrics.menuRadius:P_metrics_menuRadius}
+   Border width
+     {metrics.borderWidth:P_metrics_borderWidth}
+   Focus ring width
+     {metrics.focusRingWidth:P_metrics_focusRingWidth}
+   Focus ring gap
+     {metrics.focusRingGap:P_metrics_focusRingGap}
+   Shadow offset
+     {metrics.shadowOffset:P_metrics_shadowOffset}
+   Vertical bar width
+     {metrics.verticalScrollBarThickness:P_metrics_verticalScrollBarThickness}
+   Horizontal bar height
+     {metrics.horizontalScrollBarThickness:P_metrics_horizontalScrollBarThickness}
+   Close button inset
+     {metrics.windowCloseInset:P_metrics_windowCloseInset}
+   Zoom button inset
+     {metrics.windowZoomInset:P_metrics_windowZoomInset}
+ 
+See {about this section:Metrics}.
+
+.topic ListDecoration=154
+ All decoration styles
+ 
+   Corner shape
+     {decoration.corners:P_decoration_corners}
+   Button face
+     {decoration.buttons:P_decoration_buttons}
+   Shadow style
+     {decoration.shadows:P_decoration_shadows}
+   Window button look
+     {decoration.windowButtons:P_decoration_windowButtons}
+   Check mark
+     {decoration.checkMark:P_decoration_checkMark}
+   Title alignment
+     {decoration.titleAlignment:P_decoration_titleAlignment}
+   Title band
+     {decoration.titleBar:P_decoration_titleBar}
+   Title band fill
+     {decoration.titleFill:P_decoration_titleFill}
+   Frame profile
+     {decoration.windowFrame:P_decoration_windowFrame}
+   Close icon
+     {decoration.closeIcon:P_decoration_closeIcon}
+   Zoom icon
+     {decoration.zoomIcon:P_decoration_zoomIcon}
+   Default button mark
+     {decoration.defaultButton:P_decoration_defaultButton}
+   Field edge
+     {decoration.fields:P_decoration_fields}
+   Checked box fill
+     {decoration.checkBoxes:P_decoration_checkBoxes}
+   Scroll bar style
+     {decoration.scrollBars:P_decoration_scrollBars}
+   Arrow glyphs
+     {decoration.arrows:P_decoration_arrows}
+   Focus indicator
+     {decoration.focus:P_decoration_focus}
+   Open menu title
+     {decoration.barHighlight:P_decoration_barHighlight}
+   Desktop dither
+     {decoration.desktopPattern:P_decoration_desktopPattern}
+   Button placement
+     {decoration.windowButtonPlacement:P_decoration_windowButtonPlacement}
+   List frame
+     {decoration.listFrame:P_decoration_listFrame}
+   Hotkey emphasis
+     {decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis}
+   Menu attachment
+     {decoration.menuAttachment:P_decoration_menuAttachment}
+ 
+See {about this section:Decoration}.
+
+.topic ListFrames=155
+ All frame styles
+ 
+   Window button look
+     {decoration.windowButtons:P_decoration_windowButtons}
+   Title alignment
+     {decoration.titleAlignment:P_decoration_titleAlignment}
+   Title band
+     {decoration.titleBar:P_decoration_titleBar}
+   Title band fill
+     {decoration.titleFill:P_decoration_titleFill}
+   Frame profile
+     {decoration.windowFrame:P_decoration_windowFrame}
+   Close icon
+     {decoration.closeIcon:P_decoration_closeIcon}
+   Zoom icon
+     {decoration.zoomIcon:P_decoration_zoomIcon}
+   Button placement
+     {decoration.windowButtonPlacement:P_decoration_windowButtonPlacement}
+ 
+See {about this section:Frames}.
+
+.topic ListControls=156
+ All control styles
+ 
+   Button face
+     {decoration.buttons:P_decoration_buttons}
+   Check mark
+     {decoration.checkMark:P_decoration_checkMark}
+   Default button mark
+     {decoration.defaultButton:P_decoration_defaultButton}
+   Field edge
+     {decoration.fields:P_decoration_fields}
+   Checked box fill
+     {decoration.checkBoxes:P_decoration_checkBoxes}
+   Scroll bar style
+     {decoration.scrollBars:P_decoration_scrollBars}
+   Arrow glyphs
+     {decoration.arrows:P_decoration_arrows}
+   Focus indicator
+     {decoration.focus:P_decoration_focus}
+   List frame
+     {decoration.listFrame:P_decoration_listFrame}
+ 
+See {about this section:Controls}.
+
+.topic ListMenus=157
+ All menu, bar and desktop styles
+ 
+   Open menu title
+     {decoration.barHighlight:P_decoration_barHighlight}
+   Desktop dither
+     {decoration.desktopPattern:P_decoration_desktopPattern}
+   Hotkey emphasis
+     {decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis}
+   Menu attachment
+     {decoration.menuAttachment:P_decoration_menuAttachment}
+ 
+See {about this section:Menus}.
+
+.topic ListTypography=158
+ All typography settings
+ 
+   UI font
+     {typography.uiFont:P_typography_uiFont}
+   UI font, semibold
+     {typography.uiFontSemibold:P_typography_uiFontSemibold}
+   Cell font
+     {typography.cellFont:P_typography_cellFont}
+   Text size
+     {typography.sizeScale:P_typography_sizeScale}
+   Text rendering
+     {typography.rendering:P_typography_rendering}
+   Title size
+     {typography.titleSizeScale:P_typography_titleSizeScale}
+   Title weight
+     {typography.titleWeight:P_typography_titleWeight}
+   Title centering
+     {typography.titleCentering:P_typography_titleCentering}
+   Title vertical nudge
+     {typography.titleOffset:P_typography_titleOffset}
+ 
+See {about this section:Typography}.
+
+.topic ListAssets=159
+ All logo settings
+ 
+   Logo file
+     {assets.logo.path:P_assets_logo_path}
+   Logo placement
+     {assets.logo.placement:P_assets_logo_placement}
+   Logo width limit
+     {assets.logo.maxWidthCells:P_assets_logo_maxWidthCells}
+   Logo height limit
+     {assets.logo.maxHeightCells:P_assets_logo_maxHeightCells}
+   Logo opacity
+     {assets.logo.opacity:P_assets_logo_opacity}
+ 
+See {about this section:Assets}.
+
+.topic P_id=1000
+ Id - id
+ 
+The name of the theme's folder, which applications and child themes use to refer to the theme.
+ 
+Valid values: 1 to 48 characters a-z, 0-9 and '-'. The id is unique and is none of the built-in ids or their
+aliases. A saved theme's id is fixed. Use {Save As:SaveTheme} for another one.
+ 
+Inheritance and reset: each theme has its own. It is not inherited and F4 does not apply. See
+{inheritance:Inheritance}.
+ 
+Related: {name:P_name}, {description:P_description}, {baseTheme:P_baseTheme}, {Theme files:ThemeFiles}.
+
+.topic P_name=1001
+ Name - name
+ 
+The name that theme lists show to people.
+ 
+Valid values: 1 to 64 characters.
+ 
+Inheritance and reset: each theme has its own. It is not inherited and F4 does not apply. See
+{inheritance:Inheritance}.
+ 
+Related: {id:P_id}, {description:P_description}, {baseTheme:P_baseTheme}, {Theme files:ThemeFiles}.
+
+.topic P_description=1002
+ Description - description
+ 
+A sentence about the theme that theme lists can show.
+ 
+Valid values: up to 512 printable characters. It may be empty.
+ 
+Inheritance and reset: it is not inherited and F4 does not apply. Edit the text to change it. See
+{inheritance:Inheritance}.
+ 
+Related: {id:P_id}, {name:P_name}, {baseTheme:P_baseTheme}, {Theme files:ThemeFiles}.
+
+.topic P_baseTheme=1003
+ Parent theme - baseTheme
+ 
+The parent: the theme that gives every value this theme does not set itself.
+ 
+Valid values: modern-light, modern-dark or the id of another external theme in the same themes folder, with no
+cycle and at most eight levels. Use {Change parent:ChangeParent} to change it.
+ 
+Inheritance and reset: this key defines the inheritance, so it is not inherited and F4 does not apply. See
+{inheritance:Inheritance}.
+ 
+Related: {id:P_id}, {name:P_name}, {description:P_description}, {Theme files:ThemeFiles}.
+
+.topic P_colors_desktop=1004
+ Desktop - colors.desktop
+ 
+The background of the desktop and the base below everything that is drawn.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #C9D1DC in Modern Light, #14171C in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.desktopPattern:P_colors_desktopPattern},
+{decoration.desktopPattern:P_decoration_desktopPattern}, {Surfaces:G_Surfaces}, {Contrast:Contrast}.
+
+.topic P_colors_desktopPattern=1005
+ Desktop pattern - colors.desktopPattern
+ 
+The dots of the desktop dither, drawn over the desktop color.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #C9D1DC in Modern Light, #14171C in Modern Dark.
+ 
+Takes effect: only with {decoration.desktopPattern:P_decoration_desktopPattern} set to checker, and visible
+only when it differs from {colors.desktop:P_colors_desktop}.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.desktop:P_colors_desktop}, {decoration.desktopPattern:P_decoration_desktopPattern},
+{Surfaces:G_Surfaces}, {Contrast:Contrast}.
+
+.topic P_colors_panel=1006
+ Panel - colors.panel
+ 
+The surface of windows and dialogs. Disabled fields and check boxes are filled with it too.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #F6F7F9 in Modern Light, #272B32 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.panelBorder:P_colors_panelBorder}, {colors.text:P_colors_text},
+{decoration.windowFrame:P_decoration_windowFrame}, {metrics.borderWidth:P_metrics_borderWidth},
+{Surfaces:G_Surfaces}, {Contrast:Contrast}.
+
+.topic P_colors_panelBorder=1007
+ Panel border - colors.panelBorder
+ 
+The lines of window frames, sizing frames, group boxes, boxed scroll bar tracks and the extra outline of a
+bordered default button.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #B7BEC8 in Modern Light, #40464F in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.panel:P_colors_panel}, {colors.text:P_colors_text},
+{decoration.windowFrame:P_decoration_windowFrame}, {metrics.borderWidth:P_metrics_borderWidth},
+{Surfaces:G_Surfaces}, {Contrast:Contrast}.
+
+.topic P_colors_windowShadow=1008
+ Window shadow - colors.windowShadow
+ 
+The shadow under windows, dialogs, menus and popups. Its alpha sets how dark the shadow is.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #0A12204A in Modern Light, #00000099 in Modern Dark.
+ 
+Takes effect: only while {decoration.shadows:P_decoration_shadows} is soft or hard.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.shadows:P_decoration_shadows}, {metrics.shadowOffset:P_metrics_shadowOffset},
+{Surfaces:G_Surfaces}, {Contrast:Contrast}.
+
+.topic P_colors_separator=1009
+ Separator - colors.separator
+ 
+The lines between the columns of a list. Menu separators use the menu border color instead.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #E3E6EA in Modern Light, #30353C in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.list:P_colors_list}, {colors.menuBorder:P_colors_menuBorder}, {Surfaces:G_Surfaces},
+{Contrast:Contrast}.
+
+.topic P_colors_titleActive=1010
+ Active title bar - colors.titleActive
+ 
+The title band of the active window and the plate behind a caption on a striped band.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #F6F7F9 in Modern Light, #272B32 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.titleText:P_colors_titleText}, {colors.titleInactive:P_colors_titleInactive},
+{colors.titleTextInactive:P_colors_titleTextInactive}, {Title bars:G_Titlebars}, {Contrast:Contrast}.
+
+.topic P_colors_titleInactive=1011
+ Inactive title bar - colors.titleInactive
+ 
+The title band of inactive windows, which is always solid.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #EEF0F3 in Modern Light, #22262C in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.titleActive:P_colors_titleActive}, {colors.titleText:P_colors_titleText},
+{colors.titleTextInactive:P_colors_titleTextInactive}, {Title bars:G_Titlebars}, {Contrast:Contrast}.
+
+.topic P_colors_titleSeparator=1012
+ Title separator - colors.titleSeparator
+ 
+The line below a title band and the stripes of a striped band.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #DDE1E6 in Modern Light, #343941 in Modern Dark.
+ 
+Takes effect: as a line always, as stripes only with {decoration.titleFill:P_decoration_titleFill} set to
+lines.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.titleBar:P_decoration_titleBar}, {decoration.titleFill:P_decoration_titleFill},
+{Title bars:G_Titlebars}, {Contrast:Contrast}.
+
+.topic P_colors_titleText=1013
+ Active title text - colors.titleText
+ 
+The caption of the active window.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.titleActive:P_colors_titleActive}, {colors.titleInactive:P_colors_titleInactive},
+{colors.titleTextInactive:P_colors_titleTextInactive}, {Title bars:G_Titlebars}, {Contrast:Contrast}.
+
+.topic P_colors_titleTextInactive=1014
+ Inactive title text - colors.titleTextInactive
+ 
+The caption of inactive windows.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #56606B in Modern Light, #A6AEB8 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.titleActive:P_colors_titleActive}, {colors.titleText:P_colors_titleText},
+{colors.titleInactive:P_colors_titleInactive}, {Title bars:G_Titlebars}, {Contrast:Contrast}.
+
+.topic P_colors_text=1015
+ Text - colors.text
+ 
+General text on windows and menus: static text, labels, check and radio captions, group captions, menu items
+and the mark of a plain check box. A custom view's text on the window surface uses it too.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.panel:P_colors_panel}, {colors.panelBorder:P_colors_panelBorder},
+{decoration.windowFrame:P_decoration_windowFrame}, {metrics.borderWidth:P_metrics_borderWidth},
+{colors.textSecondary:P_colors_textSecondary}, {colors.textDisabled:P_colors_textDisabled}, {Text:G_Text},
+{Contrast:Contrast}.
+
+.topic P_colors_textSecondary=1016
+ Secondary text - colors.textSecondary
+ 
+Quieter text: menu shortcuts, tree lines, editor position indicators and file details.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #56606B in Modern Light, #A6AEB8 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.textDisabled:P_colors_textDisabled}, {colors.text:P_colors_text}, {Text:G_Text},
+{Contrast:Contrast}.
+
+.topic P_colors_textDisabled=1017
+ Disabled text - colors.textDisabled
+ 
+All disabled text and marks, and the fill of a disabled progress bar. It is low by intent.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #A2A9B2 in Modern Light, #646C76 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.textSecondary:P_colors_textSecondary}, {colors.text:P_colors_text}, {Text:G_Text},
+{Contrast:Contrast}.
+
+.topic P_colors_link=1018
+ Help link - colors.link
+ 
+A link in a help viewer that keeps the theme's colors. The selected link uses the accent or the selected row
+colors.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1A5FB4 in Modern Light, #7CB0FF in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.list:P_colors_list}, {colors.listText:P_colors_listText},
+{colors.listBorder:P_colors_listBorder}, {decoration.listFrame:P_decoration_listFrame}, {Text:G_Text},
+{Contrast:Contrast}.
+
+.topic P_colors_hotkey=1019
+ Hotkey - colors.hotkey
+ 
+Hotkey letters of labels, check items, menu items and buttons that are not on the accent.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #B01C1C in Modern Light, #FFA8A8 in Modern Dark.
+ 
+Takes effect: only while {decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis} is color or
+colorAndUnderline.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.hotkeyOnAccent:P_colors_hotkeyOnAccent}, {colors.barHotkey:P_colors_barHotkey},
+{decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis}, {Text:G_Text}, {Contrast:Contrast}.
+
+.topic P_colors_hotkeyOnAccent=1020
+ Hotkey on accent - colors.hotkeyOnAccent
+ 
+Hotkey letters on the accent: the selected menu item, an inverse menu title, an accent default button and a
+pressed outline button.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFF80 in Modern Light, #FFFF80 in Modern Dark.
+ 
+Takes effect: only while {decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis} is color or
+colorAndUnderline.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.hotkey:P_colors_hotkey}, {colors.barHotkey:P_colors_barHotkey},
+{decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis}, {Text:G_Text}, {Contrast:Contrast}.
+
+.topic P_colors_accent=1021
+ Accent - colors.accent
+ 
+The main highlight: the current row or menu item with the focus, checked boxes, the default button, progress
+fill, the edge of a focused field or list, an inverse menu title and the modified mark.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #2A64D0 in Modern Light, #2C66CC in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.onAccent:P_colors_onAccent}, {colors.accentHover:P_colors_accentHover},
+{colors.accentPressed:P_colors_accentPressed}, {decoration.defaultButton:P_decoration_defaultButton},
+{Accent, focus:G_Accentfocus}, {Contrast:Contrast}.
+
+.topic P_colors_accentHover=1022
+ Accent, hover - colors.accentHover
+ 
+The default button and a checked box under the pointer.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #2F6CDA in Modern Light, #2D68D2 in Modern Dark.
+ 
+Takes effect: under the pointer, with {decoration.defaultButton:P_decoration_defaultButton} set to accent or
+{decoration.checkBoxes:P_decoration_checkBoxes} set to accent.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.accent:P_colors_accent}, {colors.onAccent:P_colors_onAccent},
+{colors.accentPressed:P_colors_accentPressed}, {decoration.defaultButton:P_decoration_defaultButton},
+{Accent, focus:G_Accentfocus}, {Contrast:Contrast}.
+
+.topic P_colors_accentPressed=1023
+ Accent, pressed - colors.accentPressed
+ 
+The pressed default button, a pressed outline button and an open outline drop-down arrow.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #2559C2 in Modern Light, #2A62C2 in Modern Dark.
+ 
+Takes effect: while pressed, with {decoration.defaultButton:P_decoration_defaultButton} set to accent or
+{decoration.buttons:P_decoration_buttons} set to outline.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.accent:P_colors_accent}, {colors.onAccent:P_colors_onAccent},
+{colors.accentHover:P_colors_accentHover}, {decoration.defaultButton:P_decoration_defaultButton},
+{Accent, focus:G_Accentfocus}, {Contrast:Contrast}.
+
+.topic P_colors_onAccent=1024
+ Text on accent - colors.onAccent
+ 
+Text and marks drawn on the accent colors.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFFFF in Modern Light, #FFFFFF in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.accent:P_colors_accent}, {colors.accentHover:P_colors_accentHover},
+{colors.accentPressed:P_colors_accentPressed}, {decoration.defaultButton:P_decoration_defaultButton},
+{Accent, focus:G_Accentfocus}, {Contrast:Contrast}.
+
+.topic P_colors_focusRing=1025
+ Focus ring - colors.focusRing
+ 
+The ring or dotted box around a focused button, check box or radio button. Fields and lists show focus with
+the accent instead.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #2F6FE4B0 in Modern Light, #6A9EF2C0 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.focus:P_decoration_focus}, {metrics.focusRingWidth:P_metrics_focusRingWidth},
+{metrics.focusRingGap:P_metrics_focusRingGap}, {Accent, focus:G_Accentfocus}, {Contrast:Contrast}.
+
+.topic P_colors_field=1026
+ Field - colors.field
+ 
+The surface of input fields, combo boxes, memos drawn as fields and sunken or square progress tracks.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFFFF in Modern Light, #1B1E23 in Modern Dark.
+ 
+Takes effect: on memos only where their two cell pairs are not both readable.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.fieldText:P_colors_fieldText}, {colors.fieldBorder:P_colors_fieldBorder},
+{colors.fieldBorderHover:P_colors_fieldBorderHover}, {decoration.fields:P_decoration_fields},
+{colors.selection:P_colors_selection}, {colors.selectionText:P_colors_selectionText},
+{colors.caret:P_colors_caret}, {Inputs:G_Inputs}, {Contrast:Contrast}.
+
+.topic P_colors_fieldBorder=1027
+ Field border - colors.fieldBorder
+ 
+The edge of fields and progress tracks, the inner line of a sunken edge and a combo box's divider.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #B9C0CA in Modern Light, #4A515B in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.field:P_colors_field}, {colors.fieldText:P_colors_fieldText},
+{colors.fieldBorderHover:P_colors_fieldBorderHover}, {decoration.fields:P_decoration_fields},
+{Inputs:G_Inputs}, {Contrast:Contrast}.
+
+.topic P_colors_fieldBorderHover=1028
+ Field border, hover - colors.fieldBorderHover
+ 
+The edge of a field under the pointer.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #8E97A3 in Modern Light, #6A727D in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.field:P_colors_field}, {colors.fieldText:P_colors_fieldText},
+{colors.fieldBorder:P_colors_fieldBorder}, {decoration.fields:P_decoration_fields}, {Inputs:G_Inputs},
+{Contrast:Contrast}.
+
+.topic P_colors_fieldText=1029
+ Field text - colors.fieldText
+ 
+The text in input fields, combo boxes and memos drawn as fields.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.field:P_colors_field}, {colors.fieldBorder:P_colors_fieldBorder},
+{colors.fieldBorderHover:P_colors_fieldBorderHover}, {decoration.fields:P_decoration_fields},
+{Inputs:G_Inputs}, {Contrast:Contrast}.
+
+.topic P_colors_selection=1030
+ Selection - colors.selection
+ 
+The background of selected text in fields and in memos drawn as fields.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #B9D0FA in Modern Light, #2C4F8C in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.selectionText:P_colors_selectionText}, {colors.caret:P_colors_caret},
+{colors.field:P_colors_field}, {Inputs:G_Inputs}, {Contrast:Contrast}.
+
+.topic P_colors_selectionText=1031
+ Selected text - colors.selectionText
+ 
+Selected text in fields and in memos drawn as fields.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #0F1A2E in Modern Light, #FFFFFF in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.selection:P_colors_selection}, {colors.caret:P_colors_caret}, {colors.field:P_colors_field},
+{Inputs:G_Inputs}, {Contrast:Contrast}.
+
+.topic P_colors_caret=1032
+ Caret - colors.caret
+ 
+The insertion bar in input fields and in memos drawn as fields. An overwrite caret uses the accent.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Takes effect: only while a field has the focus.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.selection:P_colors_selection}, {colors.selectionText:P_colors_selectionText},
+{colors.field:P_colors_field}, {Inputs:G_Inputs}, {Contrast:Contrast}.
+
+.topic P_colors_button=1033
+ Button - colors.button
+ 
+The face of buttons, drop-down buttons, boxed scroll arrows and boxed window buttons.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFFFF in Modern Light, #363B43 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.buttonText:P_colors_buttonText}, {colors.buttonBorder:P_colors_buttonBorder},
+{decoration.buttons:P_decoration_buttons}, {colors.buttonHover:P_colors_buttonHover},
+{colors.buttonPressed:P_colors_buttonPressed}, {colors.buttonBorderHover:P_colors_buttonBorderHover},
+{Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_buttonBorder=1034
+ Button border - colors.buttonBorder
+ 
+The edge of buttons, drop-down buttons, boxed window buttons and boxed scroll bar parts.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #C1C7D0 in Modern Light, #4C535D in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.button:P_colors_button}, {colors.buttonText:P_colors_buttonText},
+{decoration.buttons:P_decoration_buttons}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_buttonBorderHover=1035
+ Button border, hover - colors.buttonBorderHover
+ 
+The edge of a button under the pointer or pressed. Bevel buttons use it at rest as well.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #9AA3AF in Modern Light, #646C77 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.buttonHover:P_colors_buttonHover}, {colors.buttonPressed:P_colors_buttonPressed},
+{colors.button:P_colors_button}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_buttonHover=1036
+ Button, hover - colors.buttonHover
+ 
+The face of a button, drop-down arrow, boxed arrow or boxed window button under the pointer.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #E8EDF4 in Modern Light, #434A54 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.buttonPressed:P_colors_buttonPressed}, {colors.buttonBorderHover:P_colors_buttonBorderHover},
+{colors.button:P_colors_button}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_buttonPressed=1037
+ Button, pressed - colors.buttonPressed
+ 
+The face of a pressed button and of an open drop-down arrow.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #D5DCE6 in Modern Light, #2A2E34 in Modern Dark.
+ 
+Takes effect: while pressed, unless {decoration.buttons:P_decoration_buttons} is outline.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.buttonHover:P_colors_buttonHover}, {colors.buttonBorderHover:P_colors_buttonBorderHover},
+{colors.button:P_colors_button}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_buttonText=1038
+ Button text - colors.buttonText
+ 
+Button captions and the arrows of drop-down buttons.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.button:P_colors_button}, {colors.buttonBorder:P_colors_buttonBorder},
+{decoration.buttons:P_decoration_buttons}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_buttonShadow=1039
+ Button shadow - colors.buttonShadow
+ 
+The small lift shadow under a flat button. The window shadow is separate.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #0A122018 in Modern Light, #00000040 in Modern Dark.
+ 
+Takes effect: only with {decoration.buttons:P_decoration_buttons} set to flat.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.buttons:P_decoration_buttons}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_bevelLight=1040
+ Bevel, lit edge - colors.bevelLight
+ 
+The lit edge of bevels, sunken fields and etched group boxes.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFFFF in Modern Light, #5A626D in Modern Dark.
+ 
+Takes effect: only with bevel {decoration.buttons:P_decoration_buttons}, sunken
+{decoration.fields:P_decoration_fields} or bevel {decoration.windowButtons:P_decoration_windowButtons}.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.bevelDark:P_colors_bevelDark}, {decoration.buttons:P_decoration_buttons},
+{decoration.fields:P_decoration_fields}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_bevelDark=1041
+ Bevel, shaded edge - colors.bevelDark
+ 
+The shaded edge of bevels, sunken fields and etched group boxes, and the shade of a bar close icon.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #6B7480 in Modern Light, #0E1014 in Modern Dark.
+ 
+Takes effect: with bevel {decoration.buttons:P_decoration_buttons}, sunken
+{decoration.fields:P_decoration_fields}, bevel {decoration.windowButtons:P_decoration_windowButtons} or
+{decoration.closeIcon:P_decoration_closeIcon} set to bar.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.bevelLight:P_colors_bevelLight}, {decoration.buttons:P_decoration_buttons},
+{decoration.fields:P_decoration_fields}, {Buttons:G_Buttons}, {Contrast:Contrast}.
+
+.topic P_colors_checkBox=1042
+ Check box - colors.checkBox
+ 
+The inside of an unchecked box or radio button, and of a checked one in the plain style.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFFFF in Modern Light, #1B1E23 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.checkBorder:P_colors_checkBorder}, {colors.checkHover:P_colors_checkHover},
+{decoration.checkBoxes:P_decoration_checkBoxes}, {decoration.checkMark:P_decoration_checkMark},
+{Check boxes:G_Checkboxes}, {Contrast:Contrast}.
+
+.topic P_colors_checkBorder=1043
+ Check box border - colors.checkBorder
+ 
+The edge of an unchecked box or radio button, and of a checked one in the plain style.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #8E97A3 in Modern Light, #7A828D in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.checkBox:P_colors_checkBox}, {colors.checkHover:P_colors_checkHover},
+{decoration.checkBoxes:P_decoration_checkBoxes}, {decoration.checkMark:P_decoration_checkMark},
+{Check boxes:G_Checkboxes}, {Contrast:Contrast}.
+
+.topic P_colors_checkHover=1044
+ Check box, hover - colors.checkHover
+ 
+The inside of such a box under the pointer.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #EEF2F7 in Modern Light, #2C3037 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.checkBox:P_colors_checkBox}, {colors.checkBorder:P_colors_checkBorder},
+{decoration.checkBoxes:P_decoration_checkBoxes}, {decoration.checkMark:P_decoration_checkMark},
+{Check boxes:G_Checkboxes}, {Contrast:Contrast}.
+
+.topic P_colors_list=1045
+ List - colors.list
+ 
+The surface of lists, outlines, popups, file details and help that keeps the theme's colors.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFFFF in Modern Light, #1B1E23 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.listText:P_colors_listText}, {colors.listBorder:P_colors_listBorder},
+{decoration.listFrame:P_decoration_listFrame}, {colors.link:P_colors_link},
+{colors.listSelected:P_colors_listSelected}, {colors.listSelectedText:P_colors_listSelectedText},
+{colors.listHover:P_colors_listHover}, {colors.separator:P_colors_separator},
+{colors.menuBorder:P_colors_menuBorder}, {Lists:G_Lists}, {Contrast:Contrast}.
+
+.topic P_colors_listBorder=1046
+ List border - colors.listBorder
+ 
+The edge of lists, popups, file details and themed help.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #C1C7D0 in Modern Light, #4A515B in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.list:P_colors_list}, {colors.listText:P_colors_listText},
+{decoration.listFrame:P_decoration_listFrame}, {colors.link:P_colors_link}, {Lists:G_Lists},
+{Contrast:Contrast}.
+
+.topic P_colors_listText=1047
+ List text - colors.listText
+ 
+The text of lists, outlines, file names in file details and themed help.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.list:P_colors_list}, {colors.listBorder:P_colors_listBorder},
+{decoration.listFrame:P_decoration_listFrame}, {colors.link:P_colors_link}, {Lists:G_Lists},
+{Contrast:Contrast}.
+
+.topic P_colors_listSelected=1048
+ Selected row - colors.listSelected
+ 
+The selected row of a list without the focus, and the selected link of unfocused help.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #E1E7F0 in Modern Light, #3A404A in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.listSelectedText:P_colors_listSelectedText}, {colors.listHover:P_colors_listHover},
+{colors.list:P_colors_list}, {Lists:G_Lists}, {Contrast:Contrast}.
+
+.topic P_colors_listSelectedText=1049
+ Selected row text - colors.listSelectedText
+ 
+The text of the selected row or link without the focus.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.listSelected:P_colors_listSelected}, {colors.listHover:P_colors_listHover},
+{colors.list:P_colors_list}, {Lists:G_Lists}, {Contrast:Contrast}.
+
+.topic P_colors_listHover=1050
+ Row, hover - colors.listHover
+ 
+A list row under the pointer.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #F0F3F7 in Modern Light, #262A31 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.listSelected:P_colors_listSelected}, {colors.listSelectedText:P_colors_listSelectedText},
+{colors.list:P_colors_list}, {Lists:G_Lists}, {Contrast:Contrast}.
+
+.topic P_colors_track=1051
+ Scroll track - colors.track
+ 
+The track of scroll bars and of rounded progress bars. A disabled thumb uses it too.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #EBEEF2 in Modern Light, #23272D in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.thumb:P_colors_thumb}, {colors.thumbHover:P_colors_thumbHover},
+{colors.arrow:P_colors_arrow}, {decoration.scrollBars:P_decoration_scrollBars}, {Scroll bars:G_Scrollbars},
+{Contrast:Contrast}.
+
+.topic P_colors_thumb=1052
+ Scroll thumb - colors.thumb
+ 
+The thumb of a scroll bar.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #A9B1BC in Modern Light, #5C6470 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.track:P_colors_track}, {colors.thumbHover:P_colors_thumbHover},
+{colors.arrow:P_colors_arrow}, {decoration.scrollBars:P_decoration_scrollBars}, {Scroll bars:G_Scrollbars},
+{Contrast:Contrast}.
+
+.topic P_colors_thumbHover=1053
+ Scroll thumb, hover - colors.thumbHover
+ 
+The thumb of a scroll bar under the pointer.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #87909C in Modern Light, #77808C in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.track:P_colors_track}, {colors.thumb:P_colors_thumb}, {colors.arrow:P_colors_arrow},
+{decoration.scrollBars:P_decoration_scrollBars}, {Scroll bars:G_Scrollbars}, {Contrast:Contrast}.
+
+.topic P_colors_arrow=1054
+ Scroll arrow - colors.arrow
+ 
+Scroll bar arrows and the marks of a field that is scrolled sideways.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #6B7480 in Modern Light, #9AA2AD in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.track:P_colors_track}, {colors.thumb:P_colors_thumb},
+{colors.thumbHover:P_colors_thumbHover}, {decoration.scrollBars:P_decoration_scrollBars},
+{Scroll bars:G_Scrollbars}, {Contrast:Contrast}.
+
+.topic P_colors_menuBar=1055
+ Menu bar - colors.menuBar
+ 
+The surface of the menu bar.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #ECEEF1 in Modern Light, #1D2026 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.statusBar:P_colors_statusBar}, {colors.barText:P_colors_barText},
+{colors.barBorder:P_colors_barBorder}, {colors.barHover:P_colors_barHover}, {colors.barOpen:P_colors_barOpen},
+{decoration.barHighlight:P_decoration_barHighlight}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_menu=1056
+ Menu - colors.menu
+ 
+The surface of menu boxes.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FBFBFC in Modern Light, #2E333A in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.menuBorder:P_colors_menuBorder}, {metrics.menuRadius:P_metrics_menuRadius},
+{decoration.menuAttachment:P_decoration_menuAttachment}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_menuBorder=1057
+ Menu border - colors.menuBorder
+ 
+The edge of menu boxes and the separators inside them.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #C9CED6 in Modern Light, #454B55 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.separator:P_colors_separator}, {colors.list:P_colors_list}, {colors.menu:P_colors_menu},
+{metrics.menuRadius:P_metrics_menuRadius}, {decoration.menuAttachment:P_decoration_menuAttachment},
+{Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_statusBar=1058
+ Status bar - colors.statusBar
+ 
+The surface of the status line.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #ECEEF1 in Modern Light, #1D2026 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.menuBar:P_colors_menuBar}, {colors.barText:P_colors_barText},
+{colors.barBorder:P_colors_barBorder}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_barText=1059
+ Bar text - colors.barText
+ 
+The text of the menu bar and the status line.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #1D2127 in Modern Light, #E8EAED in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.menuBar:P_colors_menuBar}, {colors.statusBar:P_colors_statusBar},
+{colors.barBorder:P_colors_barBorder}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_barHotkey=1060
+ Bar hotkey - colors.barHotkey
+ 
+Hotkey letters in the menu bar and the keys in the status line.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #B01C1C in Modern Light, #FFA8A8 in Modern Dark.
+ 
+Takes effect: only while {decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis} is color or
+colorAndUnderline.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.hotkey:P_colors_hotkey}, {colors.hotkeyOnAccent:P_colors_hotkeyOnAccent},
+{decoration.hotkeyEmphasis:P_decoration_hotkeyEmphasis}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_barHover=1061
+ Bar item, hover - colors.barHover
+ 
+A menu bar, menu or status line item under the pointer, and a round minimize or zoom button.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #E2E6EC in Modern Light, #2C3138 in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.barOpen:P_colors_barOpen}, {decoration.barHighlight:P_decoration_barHighlight},
+{colors.menuBar:P_colors_menuBar}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_barOpen=1062
+ Bar item, open - colors.barOpen
+ 
+The open title in the menu bar with the pill style, and a disabled current menu item.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #D5DCE6 in Modern Light, #3A404A in Modern Dark.
+ 
+Takes effect: on the bar only with {decoration.barHighlight:P_decoration_barHighlight} set to pill.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.barHover:P_colors_barHover}, {decoration.barHighlight:P_decoration_barHighlight},
+{colors.menuBar:P_colors_menuBar}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_barBorder=1063
+ Bar border - colors.barBorder
+ 
+The line of the menu bar and status line toward the desktop.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #D3D8DF in Modern Light, #30353C in Modern Dark.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.menuBar:P_colors_menuBar}, {colors.statusBar:P_colors_statusBar},
+{colors.barText:P_colors_barText}, {Menus, bars:G_Menusbars}, {Contrast:Contrast}.
+
+.topic P_colors_closeButton=1064
+ Close button - colors.closeButton
+ 
+Part of the format, but the current styled renderer does not draw with it. The close button is drawn with the
+button, icon and close button hover colors.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #00000000 in Modern Light, #00000000 in Modern Dark.
+ 
+Takes effect: not in this version of the renderer.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.closeButtonHover:P_colors_closeButtonHover}, {colors.icon:P_colors_icon},
+{colors.iconOnHover:P_colors_iconOnHover}, {decoration.windowButtons:P_decoration_windowButtons},
+{Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_closeButtonHover=1065
+ Close button, hover - colors.closeButtonHover
+ 
+The close button under the pointer with the round or square look.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #D9443C in Modern Light, #D9443C in Modern Dark.
+ 
+Takes effect: under the pointer, with {decoration.windowButtons:P_decoration_windowButtons} set to round or
+square.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.closeButton:P_colors_closeButton}, {colors.icon:P_colors_icon},
+{colors.iconOnHover:P_colors_iconOnHover}, {decoration.windowButtons:P_decoration_windowButtons},
+{Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_icon=1066
+ Window icon - colors.icon
+ 
+The symbols of window buttons.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #56606B in Modern Light, #A6AEB8 in Modern Dark.
+ 
+Takes effect: unless {decoration.windowButtons:P_decoration_windowButtons} is traffic.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.closeButton:P_colors_closeButton}, {colors.closeButtonHover:P_colors_closeButtonHover},
+{colors.iconOnHover:P_colors_iconOnHover}, {decoration.windowButtons:P_decoration_windowButtons},
+{Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_iconOnHover=1067
+ Window icon, hover - colors.iconOnHover
+ 
+The close symbol under the pointer with the round or square look.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FFFFFF in Modern Light, #FFFFFF in Modern Dark.
+ 
+Takes effect: under the pointer, with {decoration.windowButtons:P_decoration_windowButtons} set to round or
+square.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.closeButton:P_colors_closeButton}, {colors.closeButtonHover:P_colors_closeButtonHover},
+{colors.icon:P_colors_icon}, {decoration.windowButtons:P_decoration_windowButtons},
+{Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_trafficClose=1068
+ Close light - colors.trafficClose
+ 
+The close light of an active window.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FF5F57 in Modern Light, #FF5F57 in Modern Dark.
+ 
+Takes effect: only with {decoration.windowButtons:P_decoration_windowButtons} set to traffic.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.trafficMinimize:P_colors_trafficMinimize}, {colors.trafficZoom:P_colors_trafficZoom},
+{colors.trafficBorder:P_colors_trafficBorder}, {colors.trafficIcon:P_colors_trafficIcon},
+{colors.trafficInactive:P_colors_trafficInactive}, {Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_trafficMinimize=1069
+ Minimize light - colors.trafficMinimize
+ 
+The minimize light of an active window.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #FEBC2E in Modern Light, #FEBC2E in Modern Dark.
+ 
+Takes effect: only with {decoration.windowButtons:P_decoration_windowButtons} set to traffic, in a window that
+can be minimized.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.trafficClose:P_colors_trafficClose}, {colors.trafficZoom:P_colors_trafficZoom},
+{colors.trafficBorder:P_colors_trafficBorder}, {colors.trafficIcon:P_colors_trafficIcon},
+{colors.trafficInactive:P_colors_trafficInactive}, {Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_trafficZoom=1070
+ Zoom light - colors.trafficZoom
+ 
+The zoom light of an active window.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #28C840 in Modern Light, #28C840 in Modern Dark.
+ 
+Takes effect: only with {decoration.windowButtons:P_decoration_windowButtons} set to traffic.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.trafficClose:P_colors_trafficClose}, {colors.trafficMinimize:P_colors_trafficMinimize},
+{colors.trafficBorder:P_colors_trafficBorder}, {colors.trafficIcon:P_colors_trafficIcon},
+{colors.trafficInactive:P_colors_trafficInactive}, {Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_trafficBorder=1071
+ Light border - colors.trafficBorder
+ 
+The ring around each window light.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #0000002E in Modern Light, #0000002E in Modern Dark.
+ 
+Takes effect: only with {decoration.windowButtons:P_decoration_windowButtons} set to traffic.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.trafficClose:P_colors_trafficClose}, {colors.trafficMinimize:P_colors_trafficMinimize},
+{colors.trafficZoom:P_colors_trafficZoom}, {colors.trafficIcon:P_colors_trafficIcon},
+{colors.trafficInactive:P_colors_trafficInactive}, {Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_trafficIcon=1072
+ Light mark - colors.trafficIcon
+ 
+The marks inside the lights, shown while the pointer is over any of the window's lights.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #000000A0 in Modern Light, #000000A0 in Modern Dark.
+ 
+Takes effect: only with {decoration.windowButtons:P_decoration_windowButtons} set to traffic, under the
+pointer.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.trafficClose:P_colors_trafficClose}, {colors.trafficMinimize:P_colors_trafficMinimize},
+{colors.trafficZoom:P_colors_trafficZoom}, {colors.trafficBorder:P_colors_trafficBorder},
+{colors.trafficInactive:P_colors_trafficInactive}, {Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_colors_trafficInactive=1073
+ Inactive light - colors.trafficInactive
+ 
+The lights of inactive windows, which are only drawn and do not act.
+ 
+Valid values: #RRGGBB, or #RRGGBBAA with alpha. Enter opens the {color picker:ColorPicker}.
+ 
+Built-in values: #D1D1D6 in Modern Light, #D1D1D6 in Modern Dark.
+ 
+Takes effect: only with {decoration.windowButtons:P_decoration_windowButtons} set to traffic and
+{decoration.windowButtonPlacement:P_decoration_windowButtonPlacement} set to left.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.trafficClose:P_colors_trafficClose}, {colors.trafficMinimize:P_colors_trafficMinimize},
+{colors.trafficZoom:P_colors_trafficZoom}, {colors.trafficBorder:P_colors_trafficBorder},
+{colors.trafficIcon:P_colors_trafficIcon}, {Window controls:G_Windowcontrols}, {Contrast:Contrast}.
+
+.topic P_cellPalette_black=1074
+ Black - cellPalette.black
+ 
+Cell color 0, hexadecimal 0, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #1D2127 in Modern Light, #14171C in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   70  plain text on gray
+   07  terminal text
+   0F  terminal bold text
+   30  terminal selection, custom views; memo text
+   20  custom views on green
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.lightGray:P_cellPalette_lightGray}, {cellPalette.white:P_cellPalette_white},
+{cellPalette.cyan:P_cellPalette_cyan}, {cellPalette.green:P_cellPalette_green},
+{classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_blue=1075
+ Blue - cellPalette.blue
+ 
+Cell color 1, hexadecimal 1, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #2A54A6 in Modern Light, #2A4A80 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   1E  editor, hex, table (blue)
+   1F  table header, errors (blue)
+   17  table lines, muted rows
+   71  selection (blue window)
+   1A  table NULL, special values
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.yellow:P_cellPalette_yellow}, {cellPalette.white:P_cellPalette_white},
+{cellPalette.lightGray:P_cellPalette_lightGray}, {cellPalette.lightGreen:P_cellPalette_lightGreen},
+{classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_green=1076
+ Green - cellPalette.green
+ 
+Cell color 2, hexadecimal 2, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #2E7D32 in Modern Light, #2F7D4A in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   20  custom views on green
+   2F  custom views on green; memo selection
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.black:P_cellPalette_black}, {cellPalette.white:P_cellPalette_white},
+{classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_cyan=1077
+ Cyan - cellPalette.cyan
+ 
+Cell color 3, hexadecimal 3, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #00838F in Modern Light, #1F7A80 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   30  terminal selection, custom views; memo text
+   3E  editor, table (cyan window)
+   3F  table header (cyan window)
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.black:P_cellPalette_black}, {cellPalette.yellow:P_cellPalette_yellow},
+{cellPalette.white:P_cellPalette_white}, {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_red=1078
+ Red - cellPalette.red
+ 
+Cell color 4, hexadecimal 4, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #C62828 in Modern Light, #A63A3A in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   4F  custom views on red
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.white:P_cellPalette_white}, {classic cell attributes:CellAttributes},
+{Contrast:Contrast}.
+
+.topic P_cellPalette_magenta=1079
+ Magenta - cellPalette.magenta
+ 
+Cell color 5, hexadecimal 5, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #8E3A9E in Modern Light, #7E4A94 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+The contrast check has no pair with this index.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_brown=1080
+ Brown - cellPalette.brown
+ 
+Cell color 6, hexadecimal 6, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #9A6700 in Modern Light, #9A7430 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+The contrast check has no pair with this index.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_lightGray=1081
+ Light gray - cellPalette.lightGray
+ 
+Cell color 7, hexadecimal 7, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #D0D5DD in Modern Light, #B8BEC6 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   17  table lines, muted rows
+   71  selection (blue window)
+   70  plain text on gray
+   07  terminal text
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.blue:P_cellPalette_blue}, {cellPalette.black:P_cellPalette_black},
+{classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_darkGray=1082
+ Dark gray - cellPalette.darkGray
+ 
+Cell color 8, hexadecimal 8, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #6B7480 in Modern Light, #5C6470 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+The contrast check has no pair with this index.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_lightBlue=1083
+ Light blue - cellPalette.lightBlue
+ 
+Cell color 9, hexadecimal 9, of the {cell palette:CellPalette}. It is used for text and for backgrounds and is
+shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #4C8DF6 in Modern Light, #6A9EF2 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+The contrast check has no pair with this index.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_lightGreen=1084
+ Light green - cellPalette.lightGreen
+ 
+Cell color 10, hexadecimal A, of the {cell palette:CellPalette}. It is used for text and for backgrounds and
+is shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #9AE39E in Modern Light, #86DC95 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   1A  table NULL, special values
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.blue:P_cellPalette_blue}, {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_lightCyan=1085
+ Light cyan - cellPalette.lightCyan
+ 
+Cell color 11, hexadecimal B, of the {cell palette:CellPalette}. It is used for text and for backgrounds and
+is shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #26C6DA in Modern Light, #5FD3DD in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+The contrast check has no pair with this index.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_lightRed=1086
+ Light red - cellPalette.lightRed
+ 
+Cell color 12, hexadecimal C, of the {cell palette:CellPalette}. It is used for text and for backgrounds and
+is shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #EF5350 in Modern Light, #F27272 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+The contrast check has no pair with this index.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_lightMagenta=1087
+ Light magenta - cellPalette.lightMagenta
+ 
+Cell color 13, hexadecimal D, of the {cell palette:CellPalette}. It is used for text and for backgrounds and
+is shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #BA68C8 in Modern Light, #D08AE6 in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+The contrast check has no pair with this index.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_yellow=1088
+ Yellow - cellPalette.yellow
+ 
+Cell color 14, hexadecimal E, of the {cell palette:CellPalette}. It is used for text and for backgrounds and
+is shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #FFD75E in Modern Light, #F5D76E in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   1E  editor, hex, table (blue)
+   3E  editor, table (cyan window)
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.blue:P_cellPalette_blue}, {cellPalette.cyan:P_cellPalette_cyan},
+{classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_cellPalette_white=1089
+ White - cellPalette.white
+ 
+Cell color 15, hexadecimal F, of the {cell palette:CellPalette}. It is used for text and for backgrounds and
+is shared by every cell of that index: editors, tables, hex views and custom views.
+ 
+Valid values: opaque #RRGGBB. Enter opens the {color picker:ColorPicker} and F7 the
+{cell palette table:PaletteTable}.
+ 
+Built-in values: #FFFFFF in Modern Light, #E8EAED in Modern Dark.
+ 
+Takes effect: only in cells that keep their indexed colors. Exact RGB cells and the Classic look do not use
+it.
+ 
+ Checked pairs with this index:
+   1F  table header, errors (blue)
+   0F  terminal bold text
+   3F  table header (cyan window)
+   2F  custom views on green; memo selection
+   4F  custom views on red
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {cellPalette.blue:P_cellPalette_blue}, {cellPalette.black:P_cellPalette_black},
+{cellPalette.cyan:P_cellPalette_cyan}, {cellPalette.green:P_cellPalette_green},
+{cellPalette.red:P_cellPalette_red}, {classic cell attributes:CellAttributes}, {Contrast:Contrast}.
+
+.topic P_metrics_controlRadius=1090
+ Control corner radius - metrics.controlRadius
+ 
+Corner radius of buttons, fields, lists and highlighted rows, at most a quarter of the cell height. Not used
+with corners: square.
+ 
+Valid values: from 0 to 24 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 5.
+ 
+Takes effect: only with {decoration.corners:P_decoration_corners} set to rounded.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.corners:P_decoration_corners}, {metrics.windowRadius:P_metrics_windowRadius},
+{metrics.menuRadius:P_metrics_menuRadius}, {Metrics:Metrics}.
+
+.topic P_metrics_windowRadius=1091
+ Window corner radius - metrics.windowRadius
+ 
+Corner radius of windows and dialogs. Auto is the larger of 4 DIP and 3/4 of the cell width. Not used with
+corners: square. Over a parent's number there is no way back to Auto.
+ 
+Valid values: from 0 to 24 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: Auto (formula).
+ 
+Takes effect: only with {decoration.corners:P_decoration_corners} set to rounded.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.corners:P_decoration_corners}, {metrics.controlRadius:P_metrics_controlRadius},
+{metrics.menuRadius:P_metrics_menuRadius}, {Metrics:Metrics}.
+
+.topic P_metrics_menuRadius=1092
+ Menu corner radius - metrics.menuRadius
+ 
+Corner radius of menu boxes and drop-down lists. Auto is the larger of 4 DIP and half the cell width. Not used
+with corners: square. Over a parent's number there is no way back to Auto.
+ 
+Valid values: from 0 to 24 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: Auto (formula).
+ 
+Takes effect: only with {decoration.corners:P_decoration_corners} set to rounded.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.menu:P_colors_menu}, {colors.menuBorder:P_colors_menuBorder},
+{decoration.menuAttachment:P_decoration_menuAttachment}, {decoration.corners:P_decoration_corners},
+{metrics.controlRadius:P_metrics_controlRadius}, {metrics.windowRadius:P_metrics_windowRadius},
+{Metrics:Metrics}.
+
+.topic P_metrics_borderWidth=1093
+ Border width - metrics.borderWidth
+ 
+Width of window, menu, field, button and list borders. Sunken edges keep their own width, and a focused
+field's edge is at least 1.6 DIP.
+ 
+Valid values: from 0 to 4 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 1.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.panel:P_colors_panel}, {colors.panelBorder:P_colors_panelBorder},
+{colors.text:P_colors_text}, {decoration.windowFrame:P_decoration_windowFrame}, {Metrics:Metrics}.
+
+.topic P_metrics_focusRingWidth=1094
+ Focus ring width - metrics.focusRingWidth
+ 
+Thickness of the ring around a focused button or check item. Never 0, so focus stays visible. Not used with
+focus: dotted.
+ 
+Valid values: from 1 to 4 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 2.
+ 
+Takes effect: only with {decoration.focus:P_decoration_focus} set to ring.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.focusRing:P_colors_focusRing}, {decoration.focus:P_decoration_focus},
+{metrics.focusRingGap:P_metrics_focusRingGap}, {Metrics:Metrics}.
+
+.topic P_metrics_focusRingGap=1095
+ Focus ring gap - metrics.focusRingGap
+ 
+Distance from a focused button or check box to its ring. Not used with focus: dotted.
+ 
+Valid values: from 0 to 6 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 2.5.
+ 
+Takes effect: only with {decoration.focus:P_decoration_focus} set to ring.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.focusRing:P_colors_focusRing}, {decoration.focus:P_decoration_focus},
+{metrics.focusRingWidth:P_metrics_focusRingWidth}, {Metrics:Metrics}.
+
+.topic P_metrics_shadowOffset=1096
+ Shadow offset - metrics.shadowOffset
+ 
+How far window and menu shadows fall, the same right and down. Auto is 0.1 cell right and 0.3 row down (menus
+0.15). Not used with shadows: none. Over a parent's number there is no way back to Auto.
+ 
+Valid values: from 0 to 16 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: Auto (formula).
+ 
+Takes effect: only while {decoration.shadows:P_decoration_shadows} is soft or hard.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.windowShadow:P_colors_windowShadow}, {decoration.shadows:P_decoration_shadows},
+{Metrics:Metrics}.
+
+.topic P_metrics_verticalScrollBarThickness=1097
+ Vertical bar width - metrics.verticalScrollBarThickness
+ 
+Drawn width of vertical scroll bars, at most one cell wide. The clickable area stays the whole cell. Over a
+parent's number there is no way back to the whole cell.
+ 
+Valid values: from 2 to 64 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: Whole cell.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.scrollBars:P_decoration_scrollBars}, {decoration.arrows:P_decoration_arrows},
+{metrics.horizontalScrollBarThickness:P_metrics_horizontalScrollBarThickness}, {Metrics:Metrics}.
+
+.topic P_metrics_horizontalScrollBarThickness=1098
+ Horizontal bar height - metrics.horizontalScrollBarThickness
+ 
+Drawn height of horizontal scroll bars, at most one cell high. The clickable area stays the whole cell. Over a
+parent's number there is no way back to the whole cell.
+ 
+Valid values: from 2 to 64 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: Whole cell.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.scrollBars:P_decoration_scrollBars}, {decoration.arrows:P_decoration_arrows},
+{metrics.verticalScrollBarThickness:P_metrics_verticalScrollBarThickness}, {Metrics:Metrics}.
+
+.topic P_metrics_windowCloseInset=1099
+ Close button inset - metrics.windowCloseInset
+ 
+Distance from the frame's inner line to the close button, or to the first light. Used only with button
+placement: frame or left.
+ 
+Valid values: from 0 to 24 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 0.
+ 
+Takes effect: only with {decoration.windowButtonPlacement:P_decoration_windowButtonPlacement} set to frame or
+left.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.windowButtonPlacement:P_decoration_windowButtonPlacement},
+{metrics.windowZoomInset:P_metrics_windowZoomInset}, {Metrics:Metrics}.
+
+.topic P_metrics_windowZoomInset=1100
+ Zoom button inset - metrics.windowZoomInset
+ 
+Distance from the frame's inner line to the zoom button. Used only with button placement: frame.
+ 
+Valid values: from 0 to 24 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 0.
+ 
+Takes effect: only with {decoration.windowButtonPlacement:P_decoration_windowButtonPlacement} set to frame.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.windowButtonPlacement:P_decoration_windowButtonPlacement},
+{metrics.windowCloseInset:P_metrics_windowCloseInset}, {Metrics:Metrics}.
+
+.topic P_decoration_corners=1101
+ Corner shape - decoration.corners
+ 
+The corner shape of windows, menus and controls. Square ignores all three corner radii.
+ 
+ Valid values:
+   rounded
+     Round corners, sized by the radius metrics
+   square
+     Square corners; the radii are ignored
+ 
+Built-in value in Modern Light and Modern Dark: rounded.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {metrics.controlRadius:P_metrics_controlRadius}, {metrics.windowRadius:P_metrics_windowRadius},
+{metrics.menuRadius:P_metrics_menuRadius}, {Decoration:Decoration}.
+
+.topic P_decoration_buttons=1102
+ Button face - decoration.buttons
+ 
+The face of push buttons, also used by drop-down arrows and boxed scroll bars.
+ 
+ Valid values:
+   flat
+     Flat face with a soft lift shadow
+   bevel
+     Raised 3D edges, inverted when pressed
+   outline
+     Plain outlined face, filled when pressed
+ 
+Built-in value in Modern Light and Modern Dark: flat.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.buttonShadow:P_colors_buttonShadow}, {colors.button:P_colors_button},
+{colors.buttonText:P_colors_buttonText}, {colors.buttonBorder:P_colors_buttonBorder},
+{colors.bevelLight:P_colors_bevelLight}, {colors.bevelDark:P_colors_bevelDark},
+{decoration.fields:P_decoration_fields}, {Controls:Controls}.
+
+.topic P_decoration_shadows=1103
+ Shadow style - decoration.shadows
+ 
+The shadow under windows, dialogs and menus. Shadow offset moves it. The small lift under flat buttons is
+separate.
+ 
+ Valid values:
+   soft
+     Blurred drop shadow
+   hard
+     Solid shadow with a sharp edge
+   none
+     No window or menu shadow
+ 
+Built-in value in Modern Light and Modern Dark: soft.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.windowShadow:P_colors_windowShadow}, {metrics.shadowOffset:P_metrics_shadowOffset},
+{Decoration:Decoration}.
+
+.topic P_decoration_windowButtons=1104
+ Window button look - decoration.windowButtons
+ 
+How close, minimize and zoom are drawn in the title bar. Traffic uses the light colors and is made for button
+placement: left.
+ 
+ Valid values:
+   round
+     Bare icons, round highlight under pointer
+   square
+     Icons in outlined square boxes
+   bevel
+     Icons on raised 3D boxes
+   traffic
+     Colored circles, marks under pointer
+ 
+Built-in value in Modern Light and Modern Dark: round.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.closeButton:P_colors_closeButton}, {colors.closeButtonHover:P_colors_closeButtonHover},
+{colors.icon:P_colors_icon}, {colors.iconOnHover:P_colors_iconOnHover},
+{decoration.windowButtonPlacement:P_decoration_windowButtonPlacement},
+{decoration.closeIcon:P_decoration_closeIcon}, {decoration.zoomIcon:P_decoration_zoomIcon}, {Frames:Frames}.
+
+.topic P_decoration_checkMark=1105
+ Check mark - decoration.checkMark
+ 
+The mark of a checked check box. Radio buttons always show a dot.
+ 
+ Valid values:
+   check
+     A check mark
+   cross
+     A cross
+   fill
+     A filled inner square
+ 
+Built-in value in Modern Light and Modern Dark: check.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.checkBox:P_colors_checkBox}, {colors.checkBorder:P_colors_checkBorder},
+{colors.checkHover:P_colors_checkHover}, {decoration.checkBoxes:P_decoration_checkBoxes}, {Controls:Controls}.
+
+.topic P_decoration_titleAlignment=1106
+ Title alignment - decoration.titleAlignment
+ 
+Horizontal placement of the caption between the window buttons.
+ 
+ Valid values:
+   center
+     Centered on the window
+   left
+     After the close button's space
+ 
+Built-in value in Modern Light and Modern Dark: center.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {typography.titleWeight:P_typography_titleWeight},
+{typography.titleSizeScale:P_typography_titleSizeScale},
+{typography.titleCentering:P_typography_titleCentering}, {typography.titleOffset:P_typography_titleOffset},
+{Frames:Frames}.
+
+.topic P_decoration_titleBar=1107
+ Title band - decoration.titleBar
+ 
+Where the title band is painted inside its one row. It never grows past that row.
+ 
+ Valid values:
+   panel
+     Starts a fifth of a row down
+   fullRow
+     Fills the whole title row
+ 
+Built-in value in Modern Light and Modern Dark: fullRow.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.titleSeparator:P_colors_titleSeparator}, {decoration.titleFill:P_decoration_titleFill},
+{Frames:Frames}.
+
+.topic P_decoration_titleFill=1108
+ Title band fill - decoration.titleFill
+ 
+Fill of the active window's title band. Inactive titles are always solid.
+ 
+ Valid values:
+   solid
+     One color
+   lines
+     Stripes, with a plate behind the caption
+ 
+Built-in value in Modern Light and Modern Dark: solid.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.titleSeparator:P_colors_titleSeparator}, {decoration.titleBar:P_decoration_titleBar},
+{Frames:Frames}.
+
+.topic P_decoration_windowFrame=1109
+ Frame profile - decoration.windowFrame
+ 
+The profile of window edges. A sizing frame uses the panel and panel border colors.
+ 
+ Valid values:
+   hairline
+     One line of the border width
+   sizing
+     Two lines with a band between
+ 
+Built-in value in Modern Light and Modern Dark: hairline.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.panel:P_colors_panel}, {colors.panelBorder:P_colors_panelBorder},
+{colors.text:P_colors_text}, {metrics.borderWidth:P_metrics_borderWidth}, {Frames:Frames}.
+
+.topic P_decoration_closeIcon=1110
+ Close icon - decoration.closeIcon
+ 
+The symbol on the close button. Not used with window button look: traffic.
+ 
+ Valid values:
+   cross
+     A cross
+   bar
+     A short bar, as on a control-menu box
+ 
+Built-in value in Modern Light and Modern Dark: cross.
+ 
+Takes effect: unless {decoration.windowButtons:P_decoration_windowButtons} is traffic.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.windowButtons:P_decoration_windowButtons},
+{decoration.windowButtonPlacement:P_decoration_windowButtonPlacement},
+{decoration.zoomIcon:P_decoration_zoomIcon}, {Frames:Frames}.
+
+.topic P_decoration_zoomIcon=1111
+ Zoom icon - decoration.zoomIcon
+ 
+The symbol on the zoom button. The minimize symbol follows the same family. Not used with window button look:
+traffic.
+ 
+ Valid values:
+   square
+     An outlined square
+   triangle
+     A filled triangle
+   nested
+     A box inside a box
+ 
+Built-in value in Modern Light and Modern Dark: square.
+ 
+Takes effect: unless {decoration.windowButtons:P_decoration_windowButtons} is traffic.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.windowButtons:P_decoration_windowButtons},
+{decoration.windowButtonPlacement:P_decoration_windowButtonPlacement},
+{decoration.closeIcon:P_decoration_closeIcon}, {Frames:Frames}.
+
+.topic P_decoration_defaultButton=1112
+ Default button mark - decoration.defaultButton
+ 
+How the default button, the one Enter presses, is marked.
+ 
+ Valid values:
+   accent
+     Accent face and on-accent caption
+   border
+     Normal face with an extra outline
+ 
+Built-in value in Modern Light and Modern Dark: accent.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.accent:P_colors_accent}, {colors.onAccent:P_colors_onAccent},
+{colors.accentHover:P_colors_accentHover}, {colors.accentPressed:P_colors_accentPressed}, {Controls:Controls}.
+
+.topic P_decoration_fields=1113
+ Field edge - decoration.fields
+ 
+The edge of input fields, lists and progress bars. Sunken uses the two bevel colors.
+ 
+ Valid values:
+   flat
+     A line of the border width
+   sunken
+     A sunken 3D edge
+ 
+Built-in value in Modern Light and Modern Dark: flat.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.field:P_colors_field}, {colors.fieldText:P_colors_fieldText},
+{colors.fieldBorder:P_colors_fieldBorder}, {colors.fieldBorderHover:P_colors_fieldBorderHover},
+{colors.bevelLight:P_colors_bevelLight}, {colors.bevelDark:P_colors_bevelDark},
+{decoration.buttons:P_decoration_buttons}, {Controls:Controls}.
+
+.topic P_decoration_checkBoxes=1114
+ Checked box fill - decoration.checkBoxes
+ 
+How checked check boxes and radio buttons are filled.
+ 
+ Valid values:
+   accent
+     Accent box with an on-accent mark
+   plain
+     Normal box with a text-colored mark
+ 
+Built-in value in Modern Light and Modern Dark: accent.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.checkBox:P_colors_checkBox}, {colors.checkBorder:P_colors_checkBorder},
+{colors.checkHover:P_colors_checkHover}, {decoration.checkMark:P_decoration_checkMark}, {Controls:Controls}.
+
+.topic P_decoration_scrollBars=1115
+ Scroll bar style - decoration.scrollBars
+ 
+The construction of scroll bars. Boxed bars use the button face for arrows and thumb.
+ 
+ Valid values:
+   rounded
+     Thin rounded track and thumb
+   boxed
+     Full track, boxed arrows and thumb
+ 
+Built-in value in Modern Light and Modern Dark: rounded.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.track:P_colors_track}, {colors.thumb:P_colors_thumb},
+{colors.thumbHover:P_colors_thumbHover}, {colors.arrow:P_colors_arrow},
+{decoration.arrows:P_decoration_arrows},
+{metrics.verticalScrollBarThickness:P_metrics_verticalScrollBarThickness},
+{metrics.horizontalScrollBarThickness:P_metrics_horizontalScrollBarThickness}, {Controls:Controls}.
+
+.topic P_decoration_arrows=1116
+ Arrow glyphs - decoration.arrows
+ 
+Arrows of scroll bars, drop-downs, scrolled fields and submenus.
+ 
+ Valid values:
+   chevron
+     Thin open chevrons
+   triangle
+     Filled stepped triangles
+ 
+Built-in value in Modern Light and Modern Dark: chevron.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.scrollBars:P_decoration_scrollBars},
+{metrics.verticalScrollBarThickness:P_metrics_verticalScrollBarThickness},
+{metrics.horizontalScrollBarThickness:P_metrics_horizontalScrollBarThickness}, {Controls:Controls}.
+
+.topic P_decoration_focus=1117
+ Focus indicator - decoration.focus
+ 
+The focus mark of buttons and check items.
+ 
+ Valid values:
+   ring
+     A ring sized by the focus ring metrics
+   dotted
+     A dotted box in the focus ring color
+ 
+Built-in value in Modern Light and Modern Dark: ring.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.focusRing:P_colors_focusRing}, {metrics.focusRingWidth:P_metrics_focusRingWidth},
+{metrics.focusRingGap:P_metrics_focusRingGap}, {Controls:Controls}.
+
+.topic P_decoration_barHighlight=1118
+ Open menu title - decoration.barHighlight
+ 
+How the menu bar shows the title whose menu is open.
+ 
+ Valid values:
+   pill
+     A pill in the open bar item color
+   inverse
+     Accent cells with on-accent text
+ 
+Built-in value in Modern Light and Modern Dark: pill.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.barHover:P_colors_barHover}, {colors.barOpen:P_colors_barOpen},
+{colors.menuBar:P_colors_menuBar}, {Menus, bars and desktop:Menus}.
+
+.topic P_decoration_desktopPattern=1119
+ Desktop dither - decoration.desktopPattern
+ 
+A pattern over the desktop color, in the desktop pattern color. The Modern themes make the two colors equal,
+so also give Desktop pattern its own color.
+ 
+ Valid values:
+   none
+     Plain desktop color
+   checker
+     A fine checker of dots
+ 
+Built-in value in Modern Light and Modern Dark: none.
+ 
+Takes effect: visible only while {colors.desktopPattern:P_colors_desktopPattern} differs from
+{colors.desktop:P_colors_desktop}.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.desktop:P_colors_desktop}, {colors.desktopPattern:P_colors_desktopPattern},
+{Menus, bars and desktop:Menus}.
+
+.topic P_decoration_windowButtonPlacement=1120
+ Button placement - decoration.windowButtonPlacement
+ 
+Where close, minimize and zoom sit. With frame and left the drawn buttons are what reacts to the mouse.
+ 
+ Valid values:
+   center
+     Centered in their own cells
+   edge
+     At the frame side of their cells
+   frame
+     On the frame, moved by the inset metrics
+   left
+     All three at the left, close inset first
+ 
+Built-in value in Modern Light and Modern Dark: center.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.windowButtons:P_decoration_windowButtons}, {decoration.closeIcon:P_decoration_closeIcon},
+{decoration.zoomIcon:P_decoration_zoomIcon}, {metrics.windowCloseInset:P_metrics_windowCloseInset},
+{metrics.windowZoomInset:P_metrics_windowZoomInset}, {Frames:Frames}.
+
+.topic P_decoration_listFrame=1121
+ List frame - decoration.listFrame
+ 
+Where a list box draws its frame. Outset exists to reproduce old themes.
+ 
+ Valid values:
+   outset
+     Old look: only the side lines show
+   inset
+     Four edges inside the list
+ 
+Built-in value in Modern Light and Modern Dark: inset.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.list:P_colors_list}, {colors.listText:P_colors_listText},
+{colors.listBorder:P_colors_listBorder}, {colors.link:P_colors_link}, {Controls:Controls}.
+
+.topic P_decoration_hotkeyEmphasis=1122
+ Hotkey emphasis - decoration.hotkeyEmphasis
+ 
+How hotkey letters of menus, buttons, labels, check items and the status line are marked.
+ 
+ Valid values:
+   color
+     In the hotkey color
+   underline
+     Underlined, in the text color
+   colorAndUnderline
+     Colored and underlined
+ 
+Built-in value in Modern Light and Modern Dark: color.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.hotkey:P_colors_hotkey}, {colors.hotkeyOnAccent:P_colors_hotkeyOnAccent},
+{colors.barHotkey:P_colors_barHotkey}, {Menus, bars and desktop:Menus}.
+
+.topic P_decoration_menuAttachment=1123
+ Menu attachment - decoration.menuAttachment
+ 
+How a menu box sits against the bar or menu that opened it. Its clickable cells never change.
+ 
+ Valid values:
+   floating
+     Detached, with a small gap
+   attached
+     Touches what opened it
+   overlappingBorder
+     Shares the bar's bottom line
+ 
+Built-in value in Modern Light and Modern Dark: floating.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {colors.menu:P_colors_menu}, {colors.menuBorder:P_colors_menuBorder},
+{metrics.menuRadius:P_metrics_menuRadius}, {Menus, bars and desktop:Menus}.
+
+.topic P_typography_uiFont=1124
+ UI font - typography.uiFont
+ 
+cell is the built-in cell font, whatever Cell font says. Otherwise up to 8 references in order:
+system:file.ttf, or a file in the theme folder (Import into theme copies one there on Save). The first
+installed one is used, else the system UI font. Names differ per OS. Setting it resets the semibold face.
+ 
+Valid values: cell for the UI font, or 1 to 8 references to .ttf, .otf, .ttc and .tvf files. See
+{font list:FontList}, {TVF bitmap fonts:TvfFonts} and {importing a font:ImportFont}.
+ 
+Built-in value in Modern Light and Modern Dark: System UI font.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {typography.uiFontSemibold:P_typography_uiFontSemibold},
+{typography.sizeScale:P_typography_sizeScale}, {typography.rendering:P_typography_rendering},
+{typography.cellFont:P_typography_cellFont}, {Typography:Typography}.
+
+.topic P_typography_uiFontSemibold=1125
+ UI font, semibold - typography.uiFontSemibold
+ 
+The semibold face, with the same references as UI font. It needs this theme's own UI font and cannot accompany
+cell. Automatic means the system's semibold, or a bold made from the UI font. A .tvf is never emboldened: give
+it a bold .tvf here.
+ 
+Valid values: cell for the UI font, or 1 to 8 references to .ttf, .otf, .ttc and .tvf files. See
+{font list:FontList}, {TVF bitmap fonts:TvfFonts} and {importing a font:ImportFont}.
+ 
+Built-in value in Modern Light and Modern Dark: Automatic.
+ 
+Takes effect: only with this theme's own {typography.uiFont:P_typography_uiFont}, and never together with
+cell.
+ 
+Inheritance and reset: F4 removes this theme's face. An own UI font resets an inherited semibold face to
+Automatic. See {inheritance:Inheritance}.
+ 
+Related: {typography.uiFont:P_typography_uiFont}, {typography.sizeScale:P_typography_sizeScale},
+{typography.rendering:P_typography_rendering}, {Typography:Typography}.
+
+.topic P_typography_cellFont=1126
+ Cell font - typography.cellFont
+ 
+Input fields, memos, editors, lists, tables, help and other cell views. The grid keeps its size. References
+are as for UI font, and cell is the built-in cell font, which also applies when no theme sets this. Czech, box
+drawing and signs the font cannot show correctly come from the built-in font.
+ 
+Valid values: cell for the built-in cell font, or 1 to 8 references to .ttf, .otf, .ttc and .tvf files. See
+{font list:FontList}, {TVF bitmap fonts:TvfFonts} and {importing a font:ImportFont}.
+ 
+Built-in value in Modern Light and Modern Dark: Built-in font.
+ 
+Takes effect: only in the styled presentation. The Classic look keeps the built-in cell font.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {typography.uiFont:P_typography_uiFont}, {typography.rendering:P_typography_rendering},
+{Cell fonts:CellFonts}, {Typography:Typography}.
+
+.topic P_typography_sizeScale=1127
+ Text size - typography.sizeScale
+ 
+UI text size as a fraction of the size that fits a cell. Text never grows past the cell, and may be reduced
+further to fit.
+ 
+Valid values: from 0.7 to 1 scale. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 1.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {typography.uiFont:P_typography_uiFont}, {typography.uiFontSemibold:P_typography_uiFontSemibold},
+{typography.rendering:P_typography_rendering}, {Typography:Typography}.
+
+.topic P_typography_rendering=1128
+ Text rendering - typography.rendering
+ 
+How UI text and a theme's cell font are rasterized. A .tvf bitmap font always has hard pixels.
+ 
+ Valid values:
+   smooth
+     Anti-aliased
+   crisp
+     One-bit, like a bitmap font
+ 
+Built-in value in Modern Light and Modern Dark: smooth.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {typography.uiFont:P_typography_uiFont}, {typography.uiFontSemibold:P_typography_uiFontSemibold},
+{typography.sizeScale:P_typography_sizeScale}, {typography.cellFont:P_typography_cellFont},
+{Typography:Typography}.
+
+.topic P_typography_titleSizeScale=1129
+ Title size - typography.titleSizeScale
+ 
+Caption size as a fraction of the UI text size. Auto is the same size. Not used with title weight:
+activeSemibold.
+ 
+Valid values: from 0.6 to 1 scale. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: Auto (text).
+ 
+Takes effect: unless {typography.titleWeight:P_typography_titleWeight} is activeSemibold.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.titleAlignment:P_decoration_titleAlignment},
+{typography.titleWeight:P_typography_titleWeight}, {typography.titleCentering:P_typography_titleCentering},
+{typography.titleOffset:P_typography_titleOffset}, {Typography:Typography}.
+
+.topic P_typography_titleWeight=1130
+ Title weight - typography.titleWeight
+ 
+The weight of window captions.
+ 
+ Valid values:
+   regular
+     Regular, active and inactive
+   semibold
+     Semibold, active and inactive
+   activeSemibold
+     Semibold only when active; no title size
+ 
+Built-in value in Modern Light and Modern Dark: activeSemibold.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.titleAlignment:P_decoration_titleAlignment},
+{typography.titleSizeScale:P_typography_titleSizeScale},
+{typography.titleCentering:P_typography_titleCentering}, {typography.titleOffset:P_typography_titleOffset},
+{Typography:Typography}.
+
+.topic P_typography_titleCentering=1131
+ Title centering - typography.titleCentering
+ 
+What is centered vertically in the title band. The caption stays in its row, so this shows only when text size
+leaves room, for example at 0.8.
+ 
+ Valid values:
+   line
+     The line box of the text
+   ink
+     Capital letters; steady across fonts
+ 
+Built-in value in Modern Light and Modern Dark: ink.
+ 
+Takes effect: visible only when the caption has room in its row, for example with
+{typography.sizeScale:P_typography_sizeScale} at 0.8.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.titleAlignment:P_decoration_titleAlignment},
+{typography.titleWeight:P_typography_titleWeight}, {typography.titleSizeScale:P_typography_titleSizeScale},
+{typography.titleOffset:P_typography_titleOffset}, {Typography:Typography}.
+
+.topic P_typography_titleOffset=1132
+ Title vertical nudge - typography.titleOffset
+ 
+Moves the caption after centering: positive is down, negative up. The caption stays in its row, so this shows
+only when text size leaves room, for example at 0.8.
+ 
+Valid values: from -4 to 4 DIP. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: 0.
+ 
+Takes effect: visible only when the caption has room in its row, for example with
+{typography.sizeScale:P_typography_sizeScale} at 0.8.
+ 
+Inheritance and reset: without a value of its own the theme uses its parent's. F4 removes this theme's value.
+See {inheritance:Inheritance}.
+ 
+Related: {decoration.titleAlignment:P_decoration_titleAlignment},
+{typography.titleWeight:P_typography_titleWeight}, {typography.titleSizeScale:P_typography_titleSizeScale},
+{typography.titleCentering:P_typography_titleCentering}, {Typography:Typography}.
+
+.topic P_assets_logo_path=1133
+ Logo file - assets.logo.path
+ 
+A PNG in the theme's folder, drawn on the desktop: 8-bit, not interlaced, at most 1 MiB and 1024 x 1024.
+Import into theme copies one there on Save. An own logo replaces the parent's whole logo. Reset removes this
+theme's logo and its four options; a parent's logo cannot be switched off.
+ 
+Valid values: a relative path of a .png inside the theme's folder, up to 1 MiB and 1024 x 1024 pixels. See
+{importing a logo:ImportLogo}.
+ 
+Built-in value in Modern Light and Modern Dark: No logo.
+ 
+Inheritance and reset: a logo is inherited as a whole. F4 removes this theme's logo and its options, so the
+parent's whole logo applies. See {inheritance:Inheritance}.
+ 
+Related: {assets.logo.placement:P_assets_logo_placement},
+{assets.logo.maxWidthCells:P_assets_logo_maxWidthCells},
+{assets.logo.maxHeightCells:P_assets_logo_maxHeightCells}, {assets.logo.opacity:P_assets_logo_opacity},
+{Assets and logo:Assets}.
+
+.topic P_assets_logo_placement=1134
+ Logo placement - assets.logo.placement
+ 
+The desktop corner or the center, one cell from the edge. Needs this theme's own logo file; without a value of
+its own it is bottom-right, whatever the parent has.
+ 
+ Valid values:
+   bottom-right
+     Bottom right corner (the default)
+   bottom-left
+     Bottom left corner
+   top-right
+     Top right corner
+   top-left
+     Top left corner
+   center
+     Center of the desktop
+ 
+Built-in value in Modern Light and Modern Dark: No logo.
+ 
+Takes effect: only with this theme's own {assets.logo.path:P_assets_logo_path}.
+ 
+Inheritance and reset: with an own logo, F4 returns the format's default, never the parent's value. Without
+one the parent's whole logo applies. See {inheritance:Inheritance}.
+ 
+Related: {assets.logo.path:P_assets_logo_path}, {assets.logo.maxWidthCells:P_assets_logo_maxWidthCells},
+{assets.logo.maxHeightCells:P_assets_logo_maxHeightCells}, {assets.logo.opacity:P_assets_logo_opacity},
+{Assets and logo:Assets}.
+
+.topic P_assets_logo_maxWidthCells=1135
+ Logo width limit - assets.logo.maxWidthCells
+ 
+The logo keeps its proportions and is scaled down to fit this many cells, never up. Needs this theme's own
+logo file; the default is 24.
+ 
+Valid values: a whole number from 1 to 200 whole cells. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: No logo.
+ 
+Takes effect: only with this theme's own {assets.logo.path:P_assets_logo_path}.
+ 
+Inheritance and reset: with an own logo, F4 returns the format's default, never the parent's value. Without
+one the parent's whole logo applies. See {inheritance:Inheritance}.
+ 
+Related: {assets.logo.path:P_assets_logo_path}, {assets.logo.placement:P_assets_logo_placement},
+{assets.logo.maxHeightCells:P_assets_logo_maxHeightCells}, {assets.logo.opacity:P_assets_logo_opacity},
+{Assets and logo:Assets}.
+
+.topic P_assets_logo_maxHeightCells=1136
+ Logo height limit - assets.logo.maxHeightCells
+ 
+The logo keeps its proportions and is scaled down to fit this many rows, never up. Needs this theme's own logo
+file; the default is 8.
+ 
+Valid values: a whole number from 1 to 100 whole cells. The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: No logo.
+ 
+Takes effect: only with this theme's own {assets.logo.path:P_assets_logo_path}.
+ 
+Inheritance and reset: with an own logo, F4 returns the format's default, never the parent's value. Without
+one the parent's whole logo applies. See {inheritance:Inheritance}.
+ 
+Related: {assets.logo.path:P_assets_logo_path}, {assets.logo.placement:P_assets_logo_placement},
+{assets.logo.maxWidthCells:P_assets_logo_maxWidthCells}, {assets.logo.opacity:P_assets_logo_opacity},
+{Assets and logo:Assets}.
+
+.topic P_assets_logo_opacity=1137
+ Logo opacity - assets.logo.opacity
+ 
+Multiplies the image's own transparency: 1 is as the image, 0.05 nearly invisible. Needs this theme's own logo
+file; the default is 1.
+ 
+Valid values: from 0.05 to 1 (1 = solid). The decimal separator is a point.
+ 
+Built-in value in Modern Light and Modern Dark: No logo.
+ 
+Takes effect: only with this theme's own {assets.logo.path:P_assets_logo_path}.
+ 
+Inheritance and reset: with an own logo, F4 returns the format's default, never the parent's value. Without
+one the parent's whole logo applies. See {inheritance:Inheritance}.
+ 
+Related: {assets.logo.path:P_assets_logo_path}, {assets.logo.placement:P_assets_logo_placement},
+{assets.logo.maxWidthCells:P_assets_logo_maxWidthCells},
+{assets.logo.maxHeightCells:P_assets_logo_maxHeightCells}, {Assets and logo:Assets}.
+

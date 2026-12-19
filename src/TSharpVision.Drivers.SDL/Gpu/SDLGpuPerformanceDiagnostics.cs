@@ -209,7 +209,11 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
                 : $"composite.avg={compositeAvgMs:F3}ms composite.max={compositeMaxMs:F3}ms ") +
             $"acquireSwap.avg={acquireAvgMs:F3}ms acquireSwap.max={acquireMaxMs:F3}ms " +
             $"renderPass.avg={renderPassAvgMs:F3}ms renderPass.max={renderPassMaxMs:F3}ms " +
-            $"submit.avg={submitAvgMs:F3}ms submit.max={submitMaxMs:F3}ms");
+            $"submit.avg={submitAvgMs:F3}ms submit.max={submitMaxMs:F3}ms" +
+            // Only when styled frames were drawn in this window (classic output unchanged).
+            (_styledFrames > 0
+                ? $" styled.frames={_styledFrames} styledBuild.avg={Avg(_styledBuildTotalUs, _styledFrames):F3}ms styledBuild.max={_styledBuildMaxUs / 1000.0:F3}ms"
+                : ""));
 
         ResetWindow();
     }
@@ -233,7 +237,26 @@ internal sealed class SDLGpuPerformanceDiagnostics : IDisposable
         _compositeMaxUs        = 0;
         _wakeTotalUs           = 0;
         _wakeMaxUs             = 0;
+        _styledFrames          = 0;
+        _styledBuildTotalUs    = 0;
+        _styledBuildMaxUs      = 0;
     }
+
+    // Styled frames: CPU time of scene projection (when rebuilt), mask and instance staging.
+    private int  _styledFrames;
+    private long _styledBuildTotalUs;
+    private long _styledBuildMaxUs;
+
+    internal void RecordStyledBuild(TimeSpan elapsed)
+    {
+        if (!_enabled) return;
+        long us = ToUs(elapsed);
+        _styledFrames++;
+        _styledBuildTotalUs += us;
+        if (us > _styledBuildMaxUs) _styledBuildMaxUs = us;
+    }
+
+    internal int StyledFrames => _styledFrames;
 
     // Accessors for unit tests
     internal bool Enabled              => _enabled;

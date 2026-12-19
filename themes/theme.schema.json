@@ -1,0 +1,758 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tsharpvision.local/schemas/theme-v1.json",
+  "title": "TSharpVision styled theme (schema version 1, experimental)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "baseTheme"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "description": {
+      "description": "Shown in theme lists. Kept by the driver (not inherited).",
+      "type": "string",
+      "maxLength": 512
+    },
+    "baseTheme": {
+      "type": "string",
+      "minLength": 1
+    },
+    "appearance": {
+      "enum": [
+        "light",
+        "dark"
+      ]
+    },
+    "cellPalette": {
+      "description": "The colours of the 16 classic cell colour indices in styled frames (opaque #RRGGBB). Each entry is optional and inherited from baseTheme. Explicit RGB cell colours are never remapped.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "black": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "blue": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "green": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "cyan": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "red": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "magenta": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "brown": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "lightGray": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "darkGray": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "lightBlue": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "lightGreen": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "lightCyan": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "lightRed": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "lightMagenta": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "yellow": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "white": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        }
+      }
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "desktop": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "desktopPattern": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "panel": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "panelBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "titleActive": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "titleInactive": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "titleSeparator": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "windowShadow": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textSecondary": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "textDisabled": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "titleText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "titleTextInactive": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "accentHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "accentPressed": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "onAccent": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "focusRing": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "field": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "fieldBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "fieldBorderHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "fieldText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "selection": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "selectionText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "caret": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "button": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "buttonBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "buttonBorderHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "buttonHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "buttonPressed": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "buttonText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "buttonShadow": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "bevelLight": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "bevelDark": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "checkBox": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "checkBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "checkHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "list": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "listBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "listText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "listSelected": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "listSelectedText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "listHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "separator": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "track": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "thumb": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "thumbHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "arrow": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "menuBar": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "menu": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "menuBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "statusBar": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "barText": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "barHotkey": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "barHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "barOpen": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "barBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "closeButton": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "closeButtonHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "iconOnHover": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "trafficClose": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "trafficMinimize": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "trafficZoom": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "trafficBorder": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "trafficIcon": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "trafficInactive": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "hotkey": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "hotkeyOnAccent": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        "link": {
+          "type": "string",
+          "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "controlRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "windowRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "menuRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "focusRingWidth": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "focusRingGap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "shadowOffset": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "verticalScrollBarThickness": {
+          "description": "Visual width (DIP) of vertical scroll bars; drawn at most one cell wide. Absent = the whole cell.",
+          "type": "number",
+          "minimum": 2,
+          "maximum": 64
+        },
+        "horizontalScrollBarThickness": {
+          "description": "Visual height (DIP) of horizontal scroll bars; drawn at most one cell high. Absent = the whole cell.",
+          "type": "number",
+          "minimum": 2,
+          "maximum": 64
+        },
+        "windowCloseInset": {
+          "description": "With windowButtonPlacement frame, DIP from the frame's inner line to the close box.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "windowZoomInset": {
+          "description": "With windowButtonPlacement frame, DIP from the frame's inner line to the zoom box.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        }
+      }
+    },
+    "decoration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "corners": {
+          "enum": [
+            "rounded",
+            "square"
+          ]
+        },
+        "buttons": {
+          "enum": [
+            "flat",
+            "bevel",
+            "outline"
+          ]
+        },
+        "shadows": {
+          "enum": [
+            "soft",
+            "hard",
+            "none"
+          ]
+        },
+        "windowButtons": {
+          "enum": [
+            "round",
+            "square",
+            "bevel",
+            "traffic"
+          ]
+        },
+        "checkMark": {
+          "enum": [
+            "check",
+            "cross",
+            "fill"
+          ]
+        },
+        "titleAlignment": {
+          "enum": [
+            "center",
+            "left"
+          ]
+        },
+        "titleBar": {
+          "enum": [
+            "panel",
+            "fullRow"
+          ]
+        },
+        "titleFill": {
+          "enum": [
+            "solid",
+            "lines"
+          ]
+        },
+        "windowFrame": {
+          "enum": [
+            "hairline",
+            "sizing"
+          ]
+        },
+        "closeIcon": {
+          "enum": [
+            "cross",
+            "bar"
+          ]
+        },
+        "zoomIcon": {
+          "enum": [
+            "square",
+            "triangle",
+            "nested"
+          ]
+        },
+        "defaultButton": {
+          "enum": [
+            "accent",
+            "border"
+          ]
+        },
+        "fields": {
+          "enum": [
+            "flat",
+            "sunken"
+          ]
+        },
+        "checkBoxes": {
+          "enum": [
+            "accent",
+            "plain"
+          ]
+        },
+        "scrollBars": {
+          "enum": [
+            "rounded",
+            "boxed"
+          ]
+        },
+        "arrows": {
+          "enum": [
+            "chevron",
+            "triangle"
+          ]
+        },
+        "focus": {
+          "enum": [
+            "ring",
+            "dotted"
+          ]
+        },
+        "barHighlight": {
+          "enum": [
+            "pill",
+            "inverse"
+          ]
+        },
+        "desktopPattern": {
+          "enum": [
+            "none",
+            "checker"
+          ]
+        },
+        "windowButtonPlacement": {
+          "enum": [
+            "center",
+            "edge",
+            "frame",
+            "left"
+          ]
+        },
+        "listFrame": {
+          "enum": [
+            "outset",
+            "inset"
+          ]
+        },
+        "hotkeyEmphasis": {
+          "enum": [
+            "color",
+            "underline",
+            "colorAndUnderline"
+          ]
+        },
+        "menuAttachment": {
+          "enum": [
+            "floating",
+            "attached",
+            "overlappingBorder"
+          ]
+        }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uiFont": {
+          "description": "cell, one font reference (system:<file> or a path inside the theme folder), or an ordered fallback list of 1-8 references: the first that resolves is used.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(cell|system:[^/\\:]+\\.(ttf|otf|ttc)|[^:]+\\.(ttf|otf|ttc|tvf))$"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "pattern": "^(system:[^/\\:]+\\.(ttf|otf|ttc)|[^:]+\\.(ttf|otf|ttc|tvf))$"
+              }
+            }
+          ]
+        },
+        "uiFontSemibold": {
+          "description": "One font reference or an ordered fallback list of 1-8 references. Also a .tvf bitmap font in the theme folder, which is never emboldened.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(system:[^/\\:]+\\.(ttf|otf|ttc)|[^:]+\\.(ttf|otf|ttc|tvf))$"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "pattern": "^(system:[^/\\:]+\\.(ttf|otf|ttc)|[^:]+\\.(ttf|otf|ttc|tvf))$"
+              }
+            }
+          ]
+        },
+        "cellFont": {
+          "description": "The font of cell content (input lines, memos, editors, lists, tables, help). cell (the built-in cell font), one font reference or an ordered fallback list of 1-8 references. Absent: inherited, and the built-in cell font when no theme sets it. The grid never changes. Independent of uiFont. Also a .tvf bitmap font in the theme folder; only its Unicode map selects glyphs, and U+2500-259F stays built-in.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(cell|system:[^/\\:]+\\.(ttf|otf|ttc)|[^:]+\\.(ttf|otf|ttc|tvf))$"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "pattern": "^(system:[^/\\:]+\\.(ttf|otf|ttc)|[^:]+\\.(ttf|otf|ttc|tvf))$"
+              }
+            }
+          ]
+        },
+        "sizeScale": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1
+        },
+        "rendering": {
+          "enum": [
+            "smooth",
+            "crisp"
+          ]
+        },
+        "titleSizeScale": {
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 1
+        },
+        "titleWeight": {
+          "enum": [
+            "regular",
+            "semibold",
+            "activeSemibold"
+          ]
+        },
+        "titleCentering": {
+          "enum": [
+            "line",
+            "ink"
+          ]
+        },
+        "titleOffset": {
+          "type": "number",
+          "minimum": -4,
+          "maximum": 4
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "\\.[pP][nN][gG]$"
+            },
+            "placement": {
+              "enum": [
+                "bottom-right",
+                "bottom-left",
+                "top-right",
+                "top-left",
+                "center"
+              ]
+            },
+            "maxWidthCells": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "maxHeightCells": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -67,7 +67,7 @@ Both SDL drivers create high-pixel-density windows and render at the window's na
 
 `SDLGpuDriver` can also recolour its output with a physical palette (`Default`, the classic VGA mapping, or a green, amber or grayscale monitor) and apply one display effect (`Scanlines`, `Glow`, `Curvature` or `ShadowMask`), selected with `[graphics] palette=` and `effect=` or at run time; see [physical palettes and display effects](views/display-presets.md).
 
-Only `SDLGpuDriver` implements these display presets (the optional `IPhysicalPaletteDriver` and `IDisplayEffectDriver` interfaces). `SDLDriver` ignores `palette=` and `effect=` and always draws `Default`; the text drivers and `NullDriver` are unaffected. A physical palette recolours only the 16 text attribute colours, never pixel graphics.
+Only `SDLGpuDriver` implements these display presets (the optional `IPhysicalPaletteDriver` and `IDisplayEffectDriver` interfaces). `SDLDriver` ignores `palette=` and `effect=` and always draws `Default`; the text drivers and `NullDriver` are unaffected. `SDLGpuDriver` applies a physical palette once to the whole presented frame: text, pixel graphics and, under an experimental styled theme, the theme's surfaces and logos (see [scope](views/display-presets.md#scope-the-whole-frame)).
 
 Both SDL drivers implement the optional `IPixelGraphicsDriver` capability (new in 1.2.0): per-owner layers of lines, filled rectangles and decoded RGBA images, drawn over the cell grid and clipped to pixel rectangles. `SDLGpuDriver` draws them in an instanced GPU pass and `SDLDriver` with SDL's renderer. The Console, Terminal and Null drivers do not implement it, and a driver decorator hides it unless it forwards the interface. Applications normally use it through the optional `TSharpVision.Graphics` package, whose views show a text fallback on drivers without the capability; see [showing an image in a window](graphics/image-preview.md).
 
@@ -169,6 +169,41 @@ return TSharpVisionRuntime.Run(() => new TApplication(), "My application");
 `new TSharpVisionConfiguration()` gives the defaults: English, the title passed to `Run` or `Configure` (else the entry assembly name), automatic driver selection unless `UseDriver` names one, and default fonts. Driver sections such as `[sdl]` go in `RawSections`. Call `UseConfiguration` once at startup; it holds for the rest of the process, and a later call replaces the configuration applied by the next `Configure` or `Run`.
 
 This removes TSharpVision's own configuration files as an input; it does not isolate the process from its environment. A driver named with `UseDriver` ignores `TSHARPVISION_DRIVER`, `[driver] name` and the driver decorator. Under discovery `TSHARPVISION_DRIVER` still selects the driver, and drivers still read their documented diagnostic variables (see [Environment variables](environment-variables.md)).
+
+## Explicit RGB cell colours
+
+TSharpVision 2.0 gives every `TScreenChar` two optional exact colours next to its classic `Attr`:
+`ForegroundRgb` and `BackgroundRgb` (`TColorRGB?`). `null` — the default — means "the palette colour of `Attr`"; any
+24-bit value, black included, is an explicit colour. The cell is 16 bytes (two packed 4-byte channels, no flag bits).
+
+```csharp
+var b = new TDrawBuffer(cells);
+b.moveChar(0, ' ', GetColor(1), size.x);                          // palette colours (themed in Styled presentation)
+b.moveStr(1, "Fixed", 0x1F, new TColorRGB(0xF0F0E8), new TColorRGB(0x8B1E3F)); // fixed RGB, identical in every theme
+b.moveChar(10, '█', 0x1E, 4, new TColorRGB(0xFF8000), null);     // explicit FG over the palette BG
+b.moveChar(16, ' ', 0x1E, 4, null, new TColorRGB(0x204020));     // palette FG over an explicit BG
+b.putRgbColors(10, null, null, 10);                               // back to the palette for both channels
+```
+
+The `TColorAttr` you pass is the palette fallback that drivers without RGB output draw. Rules per writer:
+
+| Write | Explicit RGB of the written cells |
+|---|---|
+| `moveChar` / `moveStr` / `moveCStr` / `moveBuf` with a non-zero attribute, `putAttribute`, `moveChar(…, '\0', attr, …)` | reset (a new palette colour) |
+| the same with attribute 0, `putChar` (glyph-only) | kept |
+| the RGB overloads of `moveChar` / `moveStr`, `putRgbColors` | set to the given values (`null` = palette) |
+| copies of whole cells (`WriteLine`/`WriteBuf`, group buffers, scrolling, driver snapshots) | kept |
+| a classic shadow (`0x08`) | reset |
+| assigning the public `Attr` field directly | unchanged — assign a new cell or call `ResetRgbColors()` |
+
+A wide cluster written by an RGB overload gets the colours on its lead and trail cells alike; its glyph ink is the
+lead's foreground, each cell paints its own background.
+
+Driver support: the SDL GPU driver (Classic and Styled) and the SDL renderer draw explicit channels exactly. In Styled
+presentation they are not remapped by the theme (see [cell palette](styled-themes.md#cell-palette)); the
+physical palette (Amber, Green, Grayscale) still transforms the whole frame, explicit colours included. The ANSI
+terminal, the Windows console and `NullDriver` draw the cell's `Attr` (the documented fallback); `SupportsTrueColor`
+is unchanged.
 
 ## Headless
 

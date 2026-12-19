@@ -1,0 +1,769 @@
+.topic Contents=2
+ Font Designer Help - Contents
+ 
+ Start here
+   {Getting Started:GettingStarted}
+   {Create a font and draw A:TaskCreate}
+   {Import an outline font:TaskOutline}
+   {Import a raw bitmap:TaskRaw}
+   {Give a raw font its characters:TaskProfile}
+   {Compare and copy from another font:TaskCompare}
+   {Czech accent candidates:TaskAccents}
+   {Use the font in a theme:TaskTheme}
+ 
+ Files
+   {New, open, save and properties:Files}
+   {Import:Import}
+   {TrueType and OpenType:Outline}
+   {Compatibility profiles:Compatibility}
+ 
+ Editing
+   {Workspace:Workspace}
+   {Glyph grid:Grid}
+   {Pixels:Pixels}
+   {Unicode and legacy maps:Mappings}
+   {Unicode mapping profiles:Profiles}
+   {Mapping profile files:ProfileFiles}
+   {Previews:Preview}
+   {Reference fonts:Reference}
+   {Compare / Merge:Compare}
+   {Czech letters:Diacritics}
+ 
+ More
+   {Overview:Overview}
+   {Fonts in themes:Runtime}
+   {Rights to fonts:Rights}
+   {Keyboard shortcuts:Shortcuts}
+   {Troubleshooting:Troubleshooting}
+   {Using help:UsingHelp}
+   {Index:Index}
+
+.topic GettingStarted=40
+ Getting Started
+ 
+Font Designer has three ways to begin: New Font (Ctrl+N), Import Font (F9) and Open TVF (F3). They are on the
+Welcome screen and in the File menu. Each task below takes a few minutes.
+ 
+The whole path: New Font or Import Font, check the preview, give the glyphs characters with Shift+F8 (a raw font has
+none), edit pixels, copy from another font with Shift+F7 if you like, Save As a .tvf, then choose that file as Cell
+font or UI font in Theme Designer.
+ 
+   {1. Create a font and draw A:TaskCreate}
+   {2. Import an outline font:TaskOutline}
+   {3. Import a raw bitmap:TaskRaw}
+   {4. Give a raw font its characters:TaskProfile}
+   {5. Compare and copy from another font:TaskCompare}
+   {6. Czech accent candidates:TaskAccents}
+   {7. Use the font in a theme:TaskTheme}
+ 
+ Where things are
+   Import       File > Import Font, F9
+   Edit         Alt+G glyphs, Enter pixels, Space paints
+   Mappings     Ctrl+U Unicode, Ctrl+L legacy code
+   Profiles     Map > Apply Unicode Mapping Profile,
+                Shift+F8: many mappings at once
+   Preview      the two strips below, Alt+U and Alt+B
+   Reference    Tools > Open reference font, F7
+   Compare      Tools > Compare / Merge, Shift+F7
+   Save         File > Save, F2, or File > Save As
+   This guide   Help > Getting Started
+ 
+The line above the previews says the next useful step. F1 explains what has the focus. Undo is Ctrl+Z.
+
+.topic TaskCreate=30
+ 1. Create a font and draw A
+ 
+   1  Press Ctrl+N. Keep 8x8, baseline 7, 128 glyphs, No
+      mappings. Press Enter.
+   2  In Glyphs, move to a glyph with the arrows.
+   3  Press Enter for Pixels. Draw an A: arrows move, Space
+      paints, Del erases.
+   4  Press Ctrl+U, type U+0041 and press Enter.
+   5  Press Alt+U and type A. The preview shows your glyph.
+   6  Press F2, type a name that ends in .tvf, press Enter.
+   7  Press F3 and open that file. The A and its mapping are
+      there.
+ 
+A mistake is one Ctrl+Z. See {Pixels:Pixels}, {mappings:Mappings} and {files:Files}.
+ 
+Next: {import an outline font:TaskOutline}
+
+.topic TaskOutline=31
+ 2. Import an outline font
+ 
+   1  Press F9. Type or browse to a .ttf or .otf, then Next.
+   2  The first interpretation is TrueType or OpenType,
+      Certain. Press Next.
+   3  Set Width, Height and Baseline, for example 8, 16, 13.
+      Size 0 picks the largest size that fits; or type one.
+   4  Watch the atlas, the sample text and the count of
+      clipped glyphs. Change a value and it previews again.
+   5  Press Next, keep A new editable document, then Finish.
+   6  Check mappings and preview. File > Save As a .tvf.
+ 
+A wrong result costs nothing before Finish: Back keeps your values and Esc cancels. After Finish, import again.
+See {outline conversion:Outline}.
+ 
+Next: {import a raw bitmap:TaskRaw}
+
+.topic TaskRaw=32
+ 3. Import a raw bitmap
+ 
+Use a file that holds only glyph rows, already extracted.
+ 
+   1  Press F9, choose the file, then Next.
+   2  Move through the interpretations with Up and Down and
+      compare their previews. Possible means only that the
+      size fits. Choose one, or Raw bitmap, described by you.
+   3  Press Next. Enter width, height, baseline, count and
+      offset as the file's documentation states them.
+   4  Choose Layout: glyph by glyph, or row by row. Choose
+      which bit is at the left.
+   5  Select glyphs in the atlas. The line below it shows
+      their source bytes.
+   6  Press Next, then Finish. A profile maps a known
+      layout at once (Shift+F8); Ctrl+U maps one glyph.
+      Then Save As.
+ 
+A size does not prove a font, and a position is not a character. If the pictures look wrong, press Back and choose
+another interpretation. See {configure:ImportConfigure}.
+ 
+Next: {give the font its characters:TaskProfile}
+
+.topic TaskProfile=36
+ 4. Give a raw font its characters
+ 
+Example: 128 glyphs of 8x8 in screen-code order.
+ 
+   1  Import the raw 8x8 file with F9. Raw bytes look right
+      and Unicode text has no characters: that is normal.
+   2  Press Shift+F8. Choose the standard screen-code
+      profile, or the international one for that set. Next.
+   3  Check the sample 41 > 21 > glyph 33 (0x21) > U+0041:
+      A is at position 21, and that glyph must look like A.
+   4  Press Next. Review Hello 0123 and the rows that are
+      unresolved or need a look. Space changes a choice.
+   5  Press Next, then Finish. Text now shows the font.
+   6  Map what is left with Ctrl+U, then File > Save As.
+ 
+A wrong profile costs one Ctrl+Z. See {Unicode mapping profiles:Profiles}.
+ 
+Next: {compare and copy:TaskCompare}
+
+.topic TaskCompare=33
+ 5. Compare and copy from another font
+ 
+   1  Open your working font with F3.
+   2  Press F7 for a TVF reference. For another format use
+      Tools > Import reference font.
+   3  Press Shift+F7 and choose what makes two glyphs
+      counterparts:
+        Unicode      both fonts map the same character
+        Legacy code  the same byte of a chosen named map
+        Glyph ID     the same number, which proves nothing
+   4  Up and Down show both bitmaps. Space on an Only in
+      source row marks it. Press Alt+M, Copy Missing.
+   5  A row with ! is a conflict. In Resolution move to a
+      choice and press Enter. For All Alike repeats it for
+      the same kind.
+   6  Press Alt+A, Apply. An overwrite asks once more.
+ 
+Cancel changes nothing. An applied merge is one Ctrl+Z, also inside Compare / Merge, where Ctrl+Z reaches only the
+merges made since it opened. The reference never changes.
+See {Compare / Merge:Compare} and {conflicts:MergeReview}.
+ 
+Next: {Czech accent candidates:TaskAccents}
+
+.topic TaskAccents=34
+ 6. Czech accent candidates
+ 
+   1  Map the plain base letters with Ctrl+U. An outline
+      import has them already.
+   2  Press F8. Each candidate is beside its base letter.
+      Space accepts or rejects it, then press Enter.
+   3  Select each new glyph and correct its pixels.
+   4  Check its Mappings entry against the Unicode position
+      you mean. Remove and Ctrl+U correct it.
+   5  Type Czech text in Unicode text, then Save.
+ 
+A candidate is a drawing aid made from your base letter. It is no proof of a historical character or encoding, and
+Font Designer never identifies a letter by its look. See {Czech letters:Diacritics}.
+ 
+Next: {use the font in a theme:TaskTheme}
+
+.topic TaskTheme=35
+ 7. Use the font in a theme
+ 
+   1  Save the font as a .tvf with Unicode mappings.
+   2  In Theme Designer open a data theme. At Cell font or
+      UI font choose Import into theme and select the file.
+   3  Press F9 there to preview, then Save the theme.
+ 
+The keys in theme.json are typography.cellFont and typography.uiFont, with the file beside it:
+ 
+   "typography": {{ "cellFont": "my-font.tvf",
+                   "uiFont": "my-font.tvf" }
+ 
+A character without a Unicode mapping is drawn by a fallback font, so a font without mappings can look as if it had
+no effect. See {fonts in themes:Runtime}.
+
+.topic Overview=10
+ Overview
+ 
+Font Designer edits TSharpVision Font files (.tvf). A TVF is a bitmap font: every glyph has the same cell and one
+bit per pixel.
+ 
+A font keeps three kinds of number apart:
+ 
+   Glyph ID     the identity of one bitmap
+   Unicode      a character of text, for example U+010D
+   Legacy code  a byte of one named historical character set
+ 
+None follows from another. Glyph 65 is not the letter A until you map U+0041 to it. Code 21 of a legacy map is not
+the Unicode character with that number. See {Unicode and legacy maps:Mappings}.
+ 
+Mapping profiles add two words. The source encoding is the character set whose codes a profile lists. A transform
+is the declared step from those codes to glyph positions, for a font stored in a machine's screen-code order. One
+example, from the standard screen-code profile:
+ 
+   code 41      the letter A in the source encoding
+   transform    codes 20-5F move down by 20
+   position 21  glyph 0x21 (33) must look like A
+   U+0041       the character that text uses
+ 
+Neither the file name, the extension nor the glyph count proves the encoding. Choose the profile of the character
+set your font really is.
+ 
+A glyph without pixels is a real blank glyph. A character without a mapping is a different thing: it has no glyph in
+this font, and the preview shows a crossed red box.
+
+.topic Workspace=11
+ Workspace
+ 
+The editor has the {glyph grid:Grid} at the left, the selected glyph's {pixels:Pixels} and its
+{mappings:Mappings} at the right, and two {previews:Preview} at the bottom: Unicode text and bytes of a legacy map.
+ 
+Tab and Shift+Tab move between them, and Enter goes from the grid to the pixels. Alt+G, Alt+P, Alt+M, Alt+U and
+Alt+B go straight to glyphs, pixels, mappings, text and bytes.
+
+The line above the previews follows what you do and says the next useful step. After an operation it reports the
+result.
+ 
+The star in the title means unsaved changes. Every edit is one step of Undo (Ctrl+Z) and Redo (Ctrl+Y). Nothing is
+written until {Save:Files}.
+
+.topic Grid=12
+ Glyph grid
+ 
+The grid shows every glyph with its ID in hexadecimal.
+ 
+   .       blank glyph, with no pixels
+   -       empty slot of the legacy map
+   ~       inverse slot, derived from another code
+   amber   the glyph has no Unicode mapping
+ 
+The arrows, Page Up, Page Down, Home, End, the mouse and the wheel select or scroll. Enter moves to the pixels.
+ 
+F4 changes between all glyphs by ID and the 256 codes of the current map. Glyphs without a code are only in the view
+by ID. An inverse slot edits the glyph that it is derived from.
+ 
+Ctrl+C copies the bitmap as shown and Ctrl+V pastes it over the selected glyph. Ctrl+D makes a new glyph with the
+same pixels and no mappings. Edit also adds a blank glyph, and deletes one after asking about its mappings.
+
+.topic Pixels=13
+ Pixels
+ 
+Each pixel is two cells, in two shades so that the pixel borders show. The row of dots is the first one below the
+baseline. Nothing is smoothed.
+ 
+   Arrows     move the cursor
+   Space      toggle a pixel
+   Ins, Del   set or erase a pixel
+   Home, End  first or last column
+   PgUp, PgDn first or last row
+ 
+The left mouse button paints the opposite of the first pixel you press. The right button erases. A drag is one undo
+step.
+ 
+Edit > Clear glyph and Edit > Invert glyph change the whole cell.
+
+.topic Mappings=14
+ Unicode and legacy maps
+ 
+A Unicode mapping lets text use a glyph. Press Ctrl+U and enter a character or a code point such as U+010D. Several
+characters may use one glyph. A character that is already mapped asks before it changes.
+ 
+A legacy map turns bytes 00-FF into glyphs. It has a name, for example raw.
+The name fills in nothing. Press Ctrl+L to map a byte of the current map. Map > Select map changes the current map.
+ 
+To map a whole known layout at once use a {mapping profile:Profiles} (Shift+F8).
+ 
+Legacy codes and Unicode are different numberings. No importer creates a Unicode map for a raw font, because the
+file does not say what its pictures mean.
+ 
+Map > Inverse for codes 80-FF derives those codes from 00-7F with ink and paper exchanged. This belongs to that map
+alone. It never changes how Unicode text is drawn.
+
+.topic Profiles=18
+ Unicode mapping profiles
+ 
+Map > Apply Unicode Mapping Profile (Shift+F8) assigns many Unicode mappings in one action, from a file that says
+which position is which character.
+ 
+Why text can show boxes while raw bytes look right: bytes use a legacy map, text uses only the Unicode map. A raw
+import has positions and no characters, and a position is not a character. In one 128-glyph layout A is at position
+21, its character code is 41 and in Unicode it is U+0041.
+ 
+   {1. Choose a profile:MapProfile}
+   {2. Match the source:MapSource}
+   {3. Review:MapReview}
+   {4. Apply:MapApply}
+ 
+Only the Unicode map changes: no bitmap, glyph ID or legacy map. Nothing changes before Finish, and Finish is one
+Undo step. Compare / Merge is the place to combine two fonts; this wizard never does.
+ 
+See {profile files:ProfileFiles}.
+
+.topic ProfileFiles=19
+ Profile files
+ 
+A profile is a UTF-8 JSON file named id.tvmap.json. Those in the MappingProfiles folder beside the program are
+listed, and Browse opens one from anywhere. Edit or add one with a text editor: no program change is needed.
+ 
+   source      glyph IDs, or codes of named legacy maps
+   transform   a declared change from codes to positions
+   entries     a code or range and its Unicode character
+   aliases     more characters, only when chosen
+   status      unresolved, control, inverse or reserved,
+               each with a reason
+   extends     another profile's data
+   replaces    marks each change of inherited data
+ 
+A file that is not valid is refused with file, profile, entry and line. The full format is in
+docs/font-mapping-profiles.md of the repository.
+ 
+A profile holds no bitmaps.
+
+.topic MapProfile=47
+ Mapping, step 1: Choose a profile
+ 
+Up and Down show what each profile is, how complete it is and which positions it reads. The mark = means that the
+size and map of this font fit. It does not prove the character set: a standard and an international set can have
+the same layout, so choose the one your font is.
+ 
+A code-page profile expects a map of that code page. It is never assumed for a raw import.
+ 
+Alt+W browses for a profile file of your own. See {profile files:ProfileFiles}.
+ 
+Next step: {Match the source:MapSource}
+
+.topic MapSource=48
+ Mapping, step 2: Match the source
+ 
+Choose where the profile's positions are: a legacy map, such as raw, or the glyph IDs. The samples follow a code to
+its position, its glyph and its character. In a screen-code layout 41 goes to 21, and that glyph must look like A.
+ 
+A mismatch of cell, glyph count or map means that the profile may be wrong. Back chooses another one. Use despite a
+mismatch is for a layout that you checked yourself, and it is cleared when you change the source.
+ 
+Next step: {Review:MapReview}
+
+.topic MapReview=49
+ Mapping, step 3: Review
+ 
+Space chooses or skips a row. Only free keys start chosen.
+ 
+   conflict     the key shows another glyph and is kept
+   collision    several glyphs claim one key; choose one
+   check ink    blank where ink is expected, or reverse
+   unresolved   the profile does not know this position
+   not in font  the profile knows it; the font lacks it
+   not listed   the profile says nothing about it
+   add          a free key
+   optional     an alias, or a control code's picture
+   unchanged    already mapped as proposed
+   control      a control code, with no character
+   excluded     inverse video or reserved
+ 
+Many check ink rows usually mean a wrong profile or map: go Back. The line under the list names the profile's entry
+and the reason.
+ 
+Next step: {Apply:MapApply}
+
+.topic MapApply=50
+ Mapping, step 4: Apply
+ 
+Finish adds what was chosen as one Undo step. Repointing an existing key asks once more. Back keeps your choices;
+Cancel and Esc change nothing.
+ 
+A profile applied over another's result adds further characters to the same glyphs, and step 4 says how many.
+If the first profile was wrong, undo it (Ctrl+Z) before you apply the right one.
+ 
+Afterward map missing characters with Ctrl+U, look over accented letters in the preview, and save a .tvf.
+ 
+A theme's cells always draw box drawing and blocks (U+2500-259F) themselves, and take characters above U+FFFF from
+the built-in font, also where this font maps them.
+
+.topic Preview=15
+ Previews
+ 
+Unicode text uses only the Unicode map. A character that is not mapped is a crossed red box. Nothing is added to the
+font.
+ 
+Bytes (hex) uses only the current legacy map. Enter bytes such as 21 41 80, separated by blanks or commas. An empty
+slot is a crossed red box and an inverse code is shown inverse.
+ 
+A drawn font without any Unicode mapping shows a notice in place of the boxes: Shift+F8 assigns mappings from
+a {profile:Profiles}.
+ 
+Both fields can be edited. Their text is not saved in the font.
+
+.topic Files=16
+ New, open, save and properties
+ 
+File > New makes blank glyphs of a size you choose, up to 64 by 64 pixels and 65536 glyphs. Its setup maps no
+characters, printable ASCII to glyphs 0-94, or makes an empty map named raw. A mapped blank glyph draws as blank
+text, not as fallback.
+
+File > Close font returns to the Welcome screen.
+ 
+File > Open reads a .tvf. A damaged, truncated or newer file is refused with the reason and the font you were
+editing stays.
+ 
+Save writes the file whole or not at all. It refuses to replace a file that changed on disk after it was read. Save
+As asks before it replaces a file and only writes names that end in .tvf, so an imported file is never overwritten.
+ 
+File > Properties edits the family, description, source and attribution. File > Cell size adds room or removes empty
+room. It never scales pixels and it refuses a size that would crop ink. With the same width and height it only moves
+the baseline.
+
+.topic Import=17
+ Import
+ 
+File > Import Font (F9) has four steps. Nothing changes before Finish.
+ 
+   {1. Select source:ImportSource}
+   {2. Interpret:ImportInterpret}
+   {3. Configure and preview:ImportConfigure}
+   {4. Destination:ImportDestination}
+ 
+It reads TVF, {TrueType and OpenType:Outline}, and already extracted 1-bit bitmaps without a header. PSF, BDF, WOFF,
+PNG and fonts inside programs are not read. There is no TTF or OTF export: TVF is the result.
+ 
+A raw import keeps every pixel. Ink beyond the declared width is an error. The source file is only read.
+ 
+The command line converts with named {profiles:Compatibility}:
+ 
+   TSharpVision.FontDesigner --import outline in.ttf out.tvf
+   TSharpVision.FontDesigner --inspect out.tvf
+
+.topic ImportSource=41
+ Import, step 1: Select source
+ 
+Type a path, or press Alt+W to browse. Next reads the whole file into a snapshot, so a later change on disk does not
+change the import. The file is never written.
+ 
+The content decides what it is. A name is only a hint, and a mismatch is reported.
+ 
+Files up to 32 MiB are read; raw bitmaps and TVF up to 16 MiB.
+ 
+Also offer compatibility profiles adds specialized layouts for files made for them. See
+{compatibility profiles:Compatibility}.
+ 
+Next step: {Interpret:ImportInterpret}
+
+.topic ImportInterpret=42
+ Import, step 2: Interpret
+ 
+   Certain    a signature with a consistent structure
+   Likely     a signature, but the structure is in doubt
+   Possible   the size fits, which is no proof of a font
+   Manual     no claim: you describe the layout
+ 
+Up and Down show each interpretation's result, its reason and its warnings. Each is built by itself, so one that
+fails leaves the others usable.
+ 
+With a recognized signature no raw interpretation is guessed. The manual one stays for data you know.
+ 
+Next step: {Configure and preview:ImportConfigure}
+
+.topic ImportConfigure=43
+ Import, step 3: Configure and preview
+ 
+Every change previews again from the same snapshot. The bottom line says why Next is not possible.
+ 
+   Width, Height   1-64 pixels
+   Baseline        rows above the baseline
+   Glyphs          0 means as many as fit
+   Offset          first byte, decimal or 0x hexadecimal
+   Layout          glyph by glyph, or one row of all glyphs
+                   after the other (scanline interleaved)
+   Bit order       the leftmost pixel's bit
+ 
+Rows end on bytes. Glyph by glyph may leave a tail, which is counted. Row by row must end with the file, with lines
+padded to a byte or to 16 bits.
+ 
+The atlas marks blank glyphs with a period. The line of the selected glyph shows where its bytes are. In the sample
+text a crossed box is a missing mapping, which differs from a blank glyph.
+ 
+An outline font has size, rendering and ranges instead: see {TrueType and OpenType:Outline}.
+ 
+Next step: {Destination:ImportDestination}
+
+.topic ImportDestination=44
+ Import, step 4: Destination
+ 
+A new editable document becomes the font you edit. It is not saved yet. If the current font has changes you are
+asked to save them; Cancel there returns to this step.
+ 
+A reference font is a read-only second font. It never overwrites the working font and merges nothing by itself. It
+needs a working font.
+ 
+After Finish of a raw import Shift+F8 assigns {Unicode from a profile:Profiles}. Review {mappings:Mappings} and
+{previews:Preview}, then File > Save As a .tvf.
+
+.topic Outline=21
+ TrueType and OpenType
+ 
+This import is a conversion to bitmaps. The outlines are not stored in the TVF and cannot be exported again.
+ 
+In step 3 enter the cell, the size in pixels per em (0 chooses the largest that fits), and hexadecimal Unicode
+ranges such as 20-7E,10C,10D. At most 4096 characters are read.
+ 
+   Crisp       monochrome hinting
+   Threshold   normal hinting, half coverage is ink
+   Keep thin   no hinting, quarter coverage is ink
+ 
+The Unicode mappings come from the source font's own character map. Some retro fonts put pictures at the codes of
+text, so check them. Each glyph is centered in the fixed cell. The preview counts missing and clipped characters.
+
+.topic Compatibility=28
+ Compatibility profiles
+ 
+These are specialized layouts of earlier versions. The wizard lists them only after Also offer compatibility
+profiles in step 1. They assume more than the pixels, so use one only for a file made for it.
+ 
+   atari8    128 x 8x8, map atari-screen, 80-FF inverse
+   capek21   128 x 8x8, map raw, encoding unknown
+   tos6x6    256 x 6x6 rows, map atari-st
+   tos8x8    256 x 8x8 rows, map atari-st
+   tos8x16   256 x 8x16 rows, map atari-st
+   gemform   fixed-pitch scanline form, map atari-st
+ 
+atari-screen holds screen codes, which are not ATASCII. atari-st holds legacy codes, which are not Unicode. The
+encoding of capek21 fonts is not known. No profile creates a Unicode map or names a letter.
+ 
+The command line takes the IDs, and the generic profiles rows and outline:
+ 
+   TSharpVision.FontDesigner --import rows in.bin out.tvf
+     --shape 8x16x256 --baseline 13
+
+.topic Reference=22
+ Reference fonts
+ 
+F7 opens a .tvf to compare with and copy from. Tools > Import reference font converts another file. Up to eight can
+be open. All are read only. F6 goes through the windows.
+ 
+Copy bitmap adds the selected glyph to the edited font as a new glyph. Copy + Unicode also copies those of its
+characters that are still free. An existing glyph or mapping is never replaced.
+ 
+Compare / Merge (Shift+F7) works on whole scopes, with a review: see {Compare / Merge:Compare}.
+ 
+A glyph of another cell size moves on the baseline, centered across, and the status line says so. It is refused when
+ink would be cropped. The source family is noted in the font's Source property, so a mixed font says where its
+glyphs came from.
+
+.topic Compare=45
+ Compare / Merge
+ 
+The source is the reference and the target is the font you edit.
+ 
+   Unicode      only characters that both map explicitly
+   Legacy code  codes of two named maps; not Unicode
+   Glyph ID     raw positions; equal IDs are not characters
+ 
+Each row is Same, Different, Only in source, Only in target, Unmapped or Ambiguous. Same also holds when the ink is
+equal after lossless padding on the baseline; the note then says that the cells differ.
+ 
+Aligned shows both on one baseline without cropping: white is both, green the source, red the target, amber ink
+outside the target's cell.
+ 
+   Copy Missing      the marked missing rows, or all
+   Replace Selected  marked Different rows, or this one
+   Merge Mappings    Unicode or one map; only free entries
+                     with one identical counterpart go
+                     through by themselves
+   Copy Glyph        this source bitmap, without mappings
+   Show              lists one state
+   Choose Maps       both maps of Legacy code
+ 
+Space marks a row. Changing the mode clears the marks, because a mark is a key of one mode. Every operation opens a
+{review:MergeReview} first. Ctrl+Z and Ctrl+Y work here.
+
+.topic MergeReview=46
+ Review changes
+ 
+Nothing changes until Apply. A + goes through as shown and can still be skipped. A ! is a conflict and waits for
+your decision:
+ 
+   mapping collision      the key shows another glyph
+   ambiguous alias        several glyphs could be meant
+   cell size              copy only with lossless padding
+   crop                   cannot copy; skip or add room
+   occupied ID            replace, or use a new ID
+   shared glyph           others show the same glyph
+   map definition         another name or inverse rule
+   derived code           change its base code instead
+ 
+Enter or Space on a resolution chooses it and goes to the next open conflict. Result previews the highlighted one.
+For All Alike repeats the choice for the same kind of conflict; a choice between several glyphs stays yours.
+ 
+Apply is one Undo step. Overwriting asks once more. Cancel and Esc change nothing.
+
+.topic Diacritics=23
+ Czech letters
+ 
+F8 proposes Czech letters from the base letters that you have mapped. It is an authoring command and does nothing
+until you use it. Text rendering never generates letters.
+ 
+Acute, caron and ring use the font's own small mark glyph when one is mapped, and simple pixel marks otherwise. A
+lowercase d and t get a stroke at the right. The i loses its dot.
+ 
+The list shows each candidate beside its original. Space accepts or rejects it. A candidate marked check had to cut
+or touch its letter and starts rejected. Small cells such as 6x6 and 8x8 often have no free row for a mark, so edit
+such a candidate after you accept it.
+ 
+Accepted letters are new glyphs. The originals and all existing mappings stay. One Undo removes them all.
+
+.topic Runtime=24
+ Fonts in themes
+ 
+A theme for the SDL GPU driver can name a .tvf in typography.cellFont, typography.uiFont and
+typography.uiFontSemibold. Theme Designer imports the file into the theme.
+ 
+Text uses only the Unicode map. A legacy map is never applied to text: an @ shows a special picture only if you map
+U+0040 to that glyph. A character without a mapping is drawn by the fallback fonts.
+ 
+The screen grid does not change. The bitmap is scaled into the built-in cell with sharp pixels. Box drawing and
+blocks in cells stay generated, so that borders join.
+
+.topic Rights=26
+ Rights to fonts
+ 
+Extracting a font from a ROM or a program gives no right to distribute it. Keep such fonts on your machine unless
+their license allows more, and record the origin in the Source and Attribution properties.
+ 
+The sample font in the Samples folder is original TSharpVision art under the project's MIT license.
+
+.topic Shortcuts=25
+ Keyboard shortcuts
+ 
+   F1          help
+   F2          save
+   F3          open
+   F4          glyphs by ID or by code
+   F6          next window: editor, references
+   F7          open a reference font
+   Shift+F7    Compare / Merge
+   F8          generate Czech letters
+   Shift+F8    apply a Unicode mapping profile
+   F9          import a font
+   F10         menu
+   Ctrl+N      new font
+   Ctrl+Z      undo
+   Ctrl+Y      redo, also Ctrl+Shift+Z
+   Ctrl+C      copy glyph, in grid and pixels
+   Ctrl+V      paste over glyph, in grid and pixels
+   Ctrl+D      duplicate as a new glyph
+   Ctrl+U      add a Unicode mapping
+   Ctrl+L      add a legacy code
+   Alt+X       exit
+ 
+ In dialogs
+   Tab         next control
+   Alt+letter  the control with that highlighted letter
+   Space       mark, or choose
+   Esc         cancel, with no change
+
+.topic Troubleshooting=51
+ Troubleshooting
+ 
+Text shows boxes while Bytes look right: the font has no Unicode map yet. Shift+F8 applies a {profile:Profiles};
+Ctrl+U maps one glyph.
+ 
+The pictures look wrong after a raw import: a size or an extension proves nothing about a layout. Import again and
+choose another interpretation or bit order. Nothing changed before Finish.
+ 
+A raw import says the glyphs need more bytes: the count was guessed for the earlier width and height. Enter 0
+glyphs to take all that fit.
+ 
+A wrong profile was applied: press Ctrl+Z once, then apply the right one.
+ 
+Ctrl+Z inside Compare / Merge says there is no merge to undo: it undoes only merges made there. Close Compare,
+then Ctrl+Z undoes earlier edits.
+ 
+A profile file is refused: the message names the file, the entry and the line. Correct the JSON and open it again
+with Browse (Alt+W).
+ 
+Save fails: the font you edit stays open and unchanged. Save As another folder.
+ 
+Help does not open: Help/font-designer.hlp must be next to the program. Profiles come from the MappingProfiles
+folder next to it, whatever the current folder is.
+ 
+A help topic says that no help is available: that topic of the help file is damaged. Copy the Help folder again from
+the build.
+
+.topic UsingHelp=27
+ Using help
+ 
+   Tab          next link
+   Enter        follow the link
+   Backspace    back
+   Alt+I        index
+   Alt+S        search
+   Esc          close
+
+.topic Index=1
+ Index
+ 
+ Type the first letters of an entry to jump to it.
+ 
+   {Accents:TaskAccents}
+   {Aliases:MergeReview}
+   {Baseline:Files}
+   {Bit order:ImportConfigure}
+   {Blank glyph:Overview}
+   {Boxes in Unicode text:Profiles}
+   {Cell size:Files}
+   {Command line:Import}
+   {Compare fonts:Compare}
+   {Compatibility profiles:Compatibility}
+   {Conflicts:MergeReview}
+   {Copy from another font:Reference}
+   {Create a font:TaskCreate}
+   {Czech letters:Diacritics}
+   {Editing pixels:Pixels}
+   {Encoding:Overview}
+   {Fallback:Runtime}
+   {Getting Started:GettingStarted}
+   {Glyph grid:Grid}
+   {Glyph ID:Overview}
+   {Import:Import}
+   {Inverse video:Mappings}
+   {Keyboard:Shortcuts}
+   {Legacy maps:Mappings}
+   {Mapping profiles:Profiles}
+   {Merge:Compare}
+   {Offset:ImportConfigure}
+   {Preview:Preview}
+   {Profile files:ProfileFiles}
+   {Raw bitmaps:TaskRaw}
+   {Rights:Rights}
+   {Save:Files}
+   {Screen codes:TaskProfile}
+   {Themes:TaskTheme}
+   {Transform:Overview}
+   {Troubleshooting:Troubleshooting}
+   {TrueType:Outline}
+   {Undo:Workspace}
+   {Unicode:Mappings}

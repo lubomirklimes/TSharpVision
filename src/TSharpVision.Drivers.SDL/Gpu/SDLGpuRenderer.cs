@@ -79,8 +79,10 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     private volatile GpuDisplayEffect   _displayEffect   = GpuDisplayEffect.Default;
 
     /// <summary>
-    /// Physical palette (16-entry output colour table) used by the shader vertex build and the CPU
-    /// fallback. Takes effect on the next frame; the render thread reads it once per frame.
+    /// Physical palette. A non-Default palette is applied once to the whole composed frame (shader: the
+    /// final-frame pass of <see cref="TerminalGpuPipeline"/>; CPU fallback: <see cref="GpuPhysicalPalette.TransformRgba"/>
+    /// after graphics, before Scanlines); the source layers always use the VGA table. Default is the identity and is
+    /// never run. Takes effect on the next frame; the render thread reads it once per frame.
     /// </summary>
     internal GpuPhysicalPalette PhysicalPalette
     {
@@ -106,6 +108,13 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     // iteration). The capture served in that iteration rerenders with the same value, so a capture
     // shows what was presented even if DisplayEffect changes concurrently.
     private GpuDisplayEffect _frameEffect = GpuDisplayEffect.Default;
+
+    // The palette pinned for the frame being presented, like _frameEffect (the capture uses the same value).
+    private GpuPhysicalPalette _framePalette = GpuPhysicalPalette.Default;
+
+    /// <summary>Which stage applied the physical palette to the last presented frame. Diagnostics and tests.</summary>
+    internal GpuPaletteStageKind PresentedPaletteStage => _presentedPaletteStage;
+    private volatile GpuPaletteStageKind _presentedPaletteStage = GpuPaletteStageKind.None;
 
     // Pixel graphics layers (IPixelGraphicsDriver). The UI thread publishes an immutable frame; SubmitFrame pins it
     // with the cell snapshot under _snapLock, so text and graphics of one presented frame always belong together.
@@ -451,6 +460,8 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     /// <summary>Closes the fonts and rasteriser opened by <see cref="LoadFont"/>; SDL_ttf stays initialised.</summary>
     private void UnloadFont()
     {
+        DisposeUiText();
+        ReleaseCellFace();
         _clusters?.Dispose();
         _clusters = null;
         _cellGlyphs?.Dispose();
@@ -499,6 +510,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         if (requested == _activeDensity || _device == IntPtr.Zero) return;
 
         SDL3.SDL.WaitForGPUIdle(_device);
+        ReleaseEmbedded();
         _termPipeline?.Dispose();
         _termPipeline = null;
         _glyphCache.Clear();
@@ -630,6 +642,8 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
                 for (uint col = 0; col < cols; col++)
                     _snap.SetChar(col, row, screenBuffer.GetChar(col, row));
             _snapGraphics = GraphicsFrame;
+            _snapEmbedded = EmbeddedFrames;
+            _snapScene = PinScene(cols, rows);
             _snapFrame++;
             PinCaptureFrame(cols, rows);
         }
@@ -671,8 +685,13 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
                     for (uint col = 0; col < cols; col++)
                         _privateBuf.SetChar(col, row, _snap!.GetChar(col, row));
                 _frameGraphics = _snapGraphics;
+                _frameEmbedded = _snapEmbedded;
+                _frameScene = _snapScene;
+                _frameTheme = _snapTheme;
             }
+            FrameConsumedForTesting?.Invoke(_privateBuf!, _frameScene);
             _frameEffect = _displayEffect;
+            _framePalette = _physicalPalette;
             RenderSync(_privateBuf!, 0, 0, cols, rows);
             ServeCaptureRequest();
         }
@@ -703,6 +722,9 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         {
             // Grow vertex buffers before acquiring a command buffer (requires WaitForGPUIdle).
             _termPipeline.EnsureCapacity(regionWidth, regionHeight);
+            EnsureEmbedded(_frameEmbedded);
+            // Classic, also while no swapchain image can be had. A frame that merely lacks its scene keeps the font.
+            if (_frameScene == null && !_styledEnabled) ReleaseCellFace();
 
             // GPU pipeline path: no CPU compositing, vertex data built on GPU.
             IntPtr cmdBuf = SDL3.SDL.AcquireGPUCommandBuffer(_device);
@@ -732,15 +754,22 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
             LogGridScalingIfChanged(shaderLayout, regionWidth, regionHeight, "shader");
 
             _termPipeline.SetGraphics(_frameGraphics, GraphicsScale);
+            if (_frameScene != null) PrepareStyledTheme(_frameTheme);
+            _termPipeline.SetStyled(_frameScene, _frameTheme);
+            (int hoverX, int hoverY) = StyledHover;
+            _termPipeline.SetStyledHover(hoverX, hoverY);
+            _termPipeline.SetEmbedded(RecordEmbedded(cmdBuf, _frameEmbedded));
             var (vertexBuild, gpuRecord) = _termPipeline.RenderFrame(
                 cmdBuf, swapTex, swapW, swapH,
                 screenBuffer, regionWidth, regionHeight,
-                _cursorX, _cursorY, _cursorType, _physicalPalette, _frameEffect, _metrics.Density);
+                _cursorX, _cursorY, _cursorType, _framePalette, _frameEffect, _metrics.Density);
             _presentedEffect = _termPipeline.LastDrawnEffect;
+            _presentedPaletteStage = _termPipeline.LastPaletteStage;
             if (_options.DiagnosticsEnabled)
             {
                 _diag.RecordVertexBuild(vertexBuild);
                 _diag.RecordRenderPass(gpuRecord);
+                if (_termPipeline.LastFrameStyled) _diag.RecordStyledBuild(_termPipeline.LastStyledBuild);
             }
 
             var submitSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
@@ -765,6 +794,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         var compositeSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
         CompositeScreen(screenBuffer, regionX, regionY, regionWidth, regionHeight, screenW);
         RasterizeGraphics(_frameGraphics, screenW, screenH);
+        ApplyCpuPhysicalPalette(_framePalette, screenW, screenH);
         ApplyDisplayEffect(_frameEffect, screenW, screenH);
         compositeSw?.Stop();
         if (compositeSw != null) _diag.RecordComposite(compositeSw.Elapsed);
@@ -797,6 +827,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         var passSw2 = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
         RecordFallbackFrame(cmdBuf2, swapTex2, swapW2, swapH2, regionWidth, regionHeight, screenW, screenH);
         _presentedEffect = CpuFallbackEffect(_frameEffect);
+        _presentedPaletteStage = _framePalette.IsIdentity ? GpuPaletteStageKind.None : GpuPaletteStageKind.FinalFrame;
         passSw2?.Stop();
         if (passSw2 != null) _diag.RecordRenderPass(passSw2.Elapsed);
 
@@ -898,8 +929,20 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         _cpuPixels = new byte[screenW * rows * (uint)_cellHeight * 4];
         CompositeScreen(buf, 0, 0, cols, rows, screenW);
         RasterizeGraphics(graphics, screenW, rows * (uint)_cellHeight);
+        ApplyCpuPhysicalPalette(_physicalPalette, screenW, rows * (uint)_cellHeight);
         ApplyDisplayEffect(_displayEffect, screenW, rows * (uint)_cellHeight);
         return _cpuPixels;
+    }
+
+    /// <summary>
+    /// CPU-fallback physical palette: the same final-frame transform as the shader pass, once, on the
+    /// composed <c>_cpuPixels</c> (cells drawn with the VGA table, then graphics), before the display effect.
+    /// Default does nothing.
+    /// </summary>
+    private void ApplyCpuPhysicalPalette(GpuPhysicalPalette palette, uint width, uint height)
+    {
+        if (palette.IsIdentity) return;
+        palette.TransformRgba(_cpuPixels.AsSpan(0, (int)(width * height * 4)));
     }
 
     // CPU-composite fallback: graphics go into the composed frame before the display effect, as in the shader path.
@@ -942,16 +985,16 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         uint regionX, uint regionY, uint regionWidth, uint regionHeight,
         uint screenW, int cursorX, int cursorY, ushort cursorType)
     {
-        // One read per composited frame: a concurrent palette change applies to the next frame
-        // instead of tearing this one.
-        ReadOnlySpan<uint> palette = _physicalPalette.ArgbSpan;
+        // Cells are composed with the VGA table; the selected physical palette is applied afterwards to the
+        // whole composed frame (ApplyCpuPhysicalPalette), exactly once.
+        ReadOnlySpan<uint> palette = GpuPhysicalPalette.Default.ArgbSpan;
         for (uint row = regionY; row < regionY + regionHeight; row++)
         {
             for (uint col = regionX; col < regionX + regionWidth; col++)
             {
                 TScreenChar cell = buf.GetChar(col, row);
-                byte attr = (byte)(cell.Attr & 0xFF);
-                var (fgArgb, bgArgb) = DecodeAttr(palette, attr);
+                // Explicit RGB channels are drawn exactly (the final-frame physical palette still applies).
+                var (fgArgb, bgArgb) = TScreenCellColors.Resolve(cell, palette);
 
                 bool isCursor = cursorType != 0 && (int)col == cursorX && (int)row == cursorY;
                 if (isCursor) (fgArgb, bgArgb) = (bgArgb, fgArgb);
@@ -961,7 +1004,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
                 if (isCursor && cursorType < 100)
                 {
-                    var (origFg, origBg) = DecodeAttr(palette, attr);
+                    var (origFg, origBg) = TScreenCellColors.Resolve(cell, palette);
                     FillCellRect(col, row, origBg, screenW);
                     FillUnderlineBar(col, row, origFg, screenW);
                     fgArgb = origFg;
@@ -1002,9 +1045,8 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
                 span++;
             SdlClusterGlyph? glyph = GetCluster(cell.GetText(scratch), width);
             if (glyph == null) continue;
-            byte attr = (byte)(cell.Attr & 0xFF);
             bool block = cursorType >= 100 && (int)col == cursorX && (int)row == cursorY;
-            var (fg, bg) = DecodeAttr(palette, attr);
+            var (fg, bg) = TScreenCellColors.Resolve(cell, palette);
             BlendCluster(col, row, span, glyph, block ? bg : fg, screenW);
         }
     }
@@ -1441,6 +1483,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
         _glyphCache.Clear();
 
+        ReleaseEmbedded();
         _termPipeline?.Dispose();
         _termPipeline = null;
 

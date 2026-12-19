@@ -3,6 +3,7 @@
 // drawn through the real view tree; mouse checks go through TFrame.HandleEvent with global coordinates.
 using TSharpVision;
 using TSharpVision.Constants;
+using TSharpVision.Semantics;
 using TSharpVision.Tests.Infrastructure;
 using Xunit;
 using static TSharpVision.Tests.Dialogs.ComboInput;
@@ -362,5 +363,43 @@ public sealed class FrameMinimizeGadgetTests : IDisposable
         inner.flags |= Views.wfMinimize;
         legacy.Insert(inner);
         Assert.Equal(-1, inner.frame!.MinimizeZoneX());
+    }
+
+    // ── semantic snapshot ──────────────────────────────────────────────────
+
+    [Fact]
+    public void Snapshot_has_a_minimize_part_exactly_on_the_drawn_gadget()
+    {
+        NarrowWindow w = Open(40, "Window", 1);
+        SemanticSnapshot snap = SemanticCapture.Capture(_app);
+        SemanticNode frameNode = FrameNode(snap, w);
+        SemanticPart part = Assert.Single(snap.PartsOf(frameNode).ToArray(), p => p.Role == SemanticRole.MinimizeButton);
+        TPoint g = w.frame!.MakeGlobal(new TPoint(32, 0));
+        Assert.Equal(new CellRect(g.x, g.y, 3, 1), part.Bounds);
+        Assert.Equal(Views.cmMinimize, part.Command);
+
+        w.Refuse = true;
+        snap = SemanticCapture.Capture(_app);
+        Assert.DoesNotContain(snap.PartsOf(FrameNode(snap, w)).ToArray(), p => p.Role == SemanticRole.MinimizeButton);
+    }
+
+    [Fact]
+    public void Snapshot_has_no_minimize_part_for_legacy_or_inactive_windows()
+    {
+        NarrowWindow legacy = Open(40, "Legacy", 1, minimizable: false);
+        SemanticSnapshot snap = SemanticCapture.Capture(_app);
+        Assert.DoesNotContain(snap.PartsOf(FrameNode(snap, legacy)).ToArray(), p => p.Role == SemanticRole.MinimizeButton);
+        NarrowWindow back = Open(40, "Back", 2);
+        Open(40, "Front", 3).MoveTo(60, 10);
+        snap = SemanticCapture.Capture(_app);
+        Assert.DoesNotContain(snap.PartsOf(FrameNode(snap, back)).ToArray(), p => p.Role == SemanticRole.MinimizeButton);
+    }
+
+    private static SemanticNode FrameNode(SemanticSnapshot snap, TWindow w)
+    {
+        TPoint g = w.MakeGlobal(new TPoint(0, 0));
+        foreach (SemanticNode n in snap.Nodes)
+            if (n.Role == SemanticRole.Frame && n.Bounds.X == g.x && n.Bounds.Y == g.y && n.Bounds.Width == w.size.x) return n;
+        throw new InvalidOperationException("frame node not found");
     }
 }

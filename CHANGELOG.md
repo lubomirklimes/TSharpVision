@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.0 (in development)
+
+Not released. The 2.0 line adds an optional styled presentation for the SDL GPU driver on top of 1.5.0. Classic
+rendering stays the default and is unchanged; the experimental APIs below may change before 2.0.0.
+
+### Added
+
+- Explicit RGB cell colours: `TColorRGB`, `TScreenChar.ForegroundRgb` and `BackgroundRgb`, and `TDrawBuffer` overloads that write them. A null channel keeps the palette colour of the cell's attribute; text drivers draw the attribute. See [Drivers](docs/drivers.md#explicit-rgb-cell-colours).
+- Styled presentation on `SDLGpuDriver`: besides `classic`, the built-in `modern-light` and `modern-dark` themes draw windows, dialogs, menus and the stock controls with shapes, shadows and fonts from a semantic description of the view tree, while the text stays on the cell grid. Data themes in `themes/` (`windows-31`, `atari-st-gem`, `atari-8`, `macos-light`, `macos-dark`) are loaded from folders beside the application. Views with their own drawing keep their cells. See [Styled GPU themes](docs/styled-themes.md).
+- `IPresentationThemeService` and `TDisplay.PresentationThemes` list, select and reload themes without naming a driver type.
+- Theme cell fonts, including TVF bitmap fonts ([format](docs/tvf-format.md)).
+- Experimental `StyledThemeDocument` and `StyledThemePreviewView` (diagnostic `TSVTHEME001`) for editing and previewing themes; experimental `THelpColors` (`TSVHELP001`) for help pages with their own colours.
+- Experimental UI automation (`TSharpVision.Automation`, diagnostic `TSVAUTO001`): snapshots of the view tree and validated actions, with providers for the built-in controls and `TTableView`. See [UI automation](docs/architecture/automation.md).
+- Tools (not packaged): the Theme Designer (`tools/TSharpVision.ThemeDesigner`) and the Font Designer (`tools/TSharpVision.FontDesigner`). TVDemo: **Options > Theme**.
+
+### Compatibility
+
+- Public API changes are additive and listed in `PublicAPI.Unshipped.txt`. Package validation compares the nine library packages with released 1.5.0.
+- `TScreenChar` grows from 8 to 16 bytes to carry the RGB channels.
+
 ## 1.5.0
 
 Resource design release: TSharpVision DialogDesigner, a visual text-mode designer for `.trc` resource scripts, ships as the .NET tool `svdlgdsn`, and the resource compiler learns the remaining standard controls. The framework libraries, their public API and the 1.4.0 file formats are unchanged.

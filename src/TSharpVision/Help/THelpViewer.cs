@@ -1,4 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using TSharpVision.Constants;
+
+#pragma warning disable TSVHELP001 // the viewer implements the experimental page colors
 
 namespace TSharpVision;
 
@@ -33,6 +36,7 @@ public class THelpViewer : TScroller
     private readonly System.Collections.Generic.Stack<(THelpFile File, int Context, int Selected, int Top)> _backStack = new();
     private readonly char[] _lineBuf = new char[256];
     private HelpIndexNavigation? _index;
+    private THelpColors? _colors;
 
     // Set when the viewer shows a help collection: topics may come from any of its files, and files removed from it
     // are no longer read. Without it the viewer searches hFile alone through a private collection.
@@ -85,6 +89,24 @@ public class THelpViewer : TScroller
         SetLimit(limit.x, topic.NumLines());
     }
 
+    /// <summary>
+    /// Exact colors of this viewer's page, or null for the palette's (and a styled theme's). Setting it repaints.
+    /// </summary>
+    /// <remarks>Experimental: it can change until it is declared stable.</remarks>
+    [Experimental(THelpColors.DiagnosticId)]
+    public THelpColors? Colors
+    {
+        get => _colors;
+        set
+        {
+            _colors = value;
+            DrawView();
+        }
+    }
+
+    // For the semantic adapter: such a page is its cells, and a theme does not repaint them.
+    internal bool HasOwnColors => _colors != null;
+
     /// <inheritdoc />
     public override TPalette GetPalette() => _palette;
 
@@ -94,6 +116,7 @@ public class THelpViewer : TScroller
         Span<TScreenChar> row = stackalloc TScreenChar[size.x > 0 ? size.x : 1];
         var b = new TDrawBuffer(row);
         char[] lineBuf = _lineBuf;
+        THelpColors? colors = _colors;
 
         ushort normal = GetColor(1);
         ushort keyword = GetColor(2);
@@ -125,6 +148,7 @@ public class THelpViewer : TScroller
             int start = CellText.SkipColumns(line, delta.x, out int pad);
             if (start < len && pad < size.x)
                 b.moveBuf(pad, line.Slice(start), normal, size.x - pad);
+            if (colors != null) b.putRgbColors(0, colors.Text, colors.Background, size.x);
 
             while (i + delta.y == keyPoint.y)
             {
@@ -133,6 +157,14 @@ public class THelpViewer : TScroller
                 ushort c = (keyCount == selected) ? selKeyword : keyword;
                 for (int col = from; col < to; col++)
                     b.putAttribute(col - delta.x, c);
+                int shown = Math.Min(to, delta.x + size.x) - from;
+                if (colors != null && shown > 0)
+                {
+                    // After the attribute, which clears a cell's explicit colors.
+                    bool current = keyCount == selected;
+                    b.putRgbColors(from - delta.x, current ? colors.SelectedText : colors.Link,
+                        current ? colors.SelectedBackground : colors.Background, shown);
+                }
                 if (keyCount < topic.GetNumCrossRefs())
                 {
                     topic.GetCrossRef(keyCount, ref keyPoint, out keyLength, out keyRef);

@@ -3,8 +3,8 @@ namespace TSharpVision.Drivers;
 /// <summary>Optional physical (output-stage) palette capability for screen drivers.</summary>
 /// <remarks>Absent on drivers that do not support it; discover it with
 /// <c>TDisplay.driver is IPhysicalPaletteDriver</c>. A driver decorator hides the capability
-/// unless it forwards it. The physical palette recolours only the 16 output colours the driver
-/// presents; it never changes logical attributes (<see cref="TColorAttr"/>, the Color, BlackWhite
+/// unless it forwards it. The physical palette recolours what the driver presents (defined by its 16 output colours;
+/// the SDL GPU driver applies it to the whole presented frame); it never changes logical attributes (<see cref="TColorAttr"/>, the Color, BlackWhite
 /// and Monochrome application palettes, blink or intensity). Ids are driver-defined; the common ones
 /// are in <see cref="DisplayPresetNames"/>. <c>[graphics] palette</c> selects the initial palette.</remarks>
 public interface IPhysicalPaletteDriver

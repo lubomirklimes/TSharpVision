@@ -9,9 +9,9 @@ namespace TSharpVision.Drivers;
 /// <para><b>Layers.</b> Each owner (normally one view) has at most one layer: a clip region, a primitive list and the
 /// images its <see cref="GraphicsPrimitiveKind.Image"/> primitives refer to, replaced as a whole. Primitives are drawn
 /// in order over the composed text frame and only inside the clip region; an empty clip region draws nothing. Layers
-/// never change the screen buffer, logical attributes or application palettes. Physical palettes recolour only the
-/// 16 text colours, not layer colours or images; display effects that post-process the presented frame apply to
-/// layers too.</para>
+/// never change the screen buffer, logical attributes or application palettes. A physical palette that a driver applies
+/// to its presented frame (the SDL GPU driver) recolours layers together with the text; display effects
+/// that post-process the presented frame apply to layers too.</para>
 /// <para><b>Images.</b> The driver keeps references to the (immutable) <see cref="PixelImage"/>s of a layer, uploads
 /// each image once and releases its resources when no layer refers to it any more.</para>
 /// <para><b>Thread.</b> Call from the UI thread. The driver copies the clip and primitive spans before returning.</para></remarks>

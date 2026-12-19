@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The standalone Font Designer for TVF bitmap fonts. Not packed, like the Theme Designer. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TSharpVision.FontDesigner</AssemblyName>
+    <RootNamespace>TSharpVision.FontDesigner</RootNamespace>
+    <Description>Standalone TSharpVision editor for TVF bitmap fonts.</Description>
+    <!-- TSVHELP001: the help window's page colors (THelpColors). -->
+    <NoWarn>$(NoWarn);TSVHELP001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TSharpVision.FontDesigner.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.SDL\TSharpVision.Drivers.SDL.csproj" />
+  </ItemGroup>
+
+  <!-- The clipping of pixel layers, shared with TSharpVision.Graphics as a source. Its GView itself is for animation:
+       it wakes the application 60 times a second, which still bitmap panes must not (see Views\BitmapView.cs). -->
+  <ItemGroup>
+    <Compile Include="..\..\src\TSharpVision.Graphics\VisibleRegion.cs" Link="Graphics\VisibleRegion.cs" />
+  </ItemGroup>
+
+  <!-- The format's one implementation. It is internal to the driver, so it is linked: the tool gets no access to the
+       driver's internals, and the driver gets no public API. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\TSharpVision.Drivers.SDL\Tvf\*.cs" Link="Tvf\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="TSharpVision.FontDesigner.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Samples\tsharpvision-sample.tvf" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Samples\illustrative.tvmap.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The mapping profiles, as files beside the program that a user can read and add to. -->
+  <ItemGroup>
+    <None Update="MappingProfiles\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <Import Project="Help\FontDesignerHelp.targets" />
+
+</Project>

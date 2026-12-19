@@ -1,8 +1,10 @@
-// Help integration: links at line starts, index navigation, back position, modal cancel, allocation-free drawing.
+// Help integration: links at line starts, index navigation, back position, modal cancel, page colors, allocation-free drawing.
+#pragma warning disable TSVHELP001
 using System.IO;
 using System.Text;
 using TSharpVision;
 using TSharpVision.Constants;
+using TSharpVision.Semantics;
 using TSharpVision.Tests.Infrastructure;
 using Xunit;
 
@@ -220,10 +222,45 @@ public sealed class HelpIntegrationE8d2Tests : IDisposable
     }
 
     [Fact]
+    public void Page_colors_are_explicit_cells_and_the_adapter_keeps_them()
+    {
+        using var app = new Owned(Window());
+        THelpViewer viewer = app.Viewer;
+        TScreenChar Cell(int x, int y)
+        {
+            TPoint at = viewer.MakeGlobal(new TPoint(x, y));
+            return TScreen.ScreenBuffer!.GetChar((uint)at.x, (uint)at.y);
+        }
+
+        Assert.Null(Cell(0, 1).BackgroundRgb);
+        Assert.Equal(CellTreatment.GlyphOnly, Node(app.Program).Treatment);
+
+        THelpColors page = THelpColors.LightYellow;
+        viewer.Colors = page;
+        Assert.Equal(page.SelectedBackground, Cell(0, 0).BackgroundRgb); // the selected first link
+        Assert.Equal(page.SelectedText, Cell(0, 0).ForegroundRgb);
+        Assert.Equal(page.Link, Cell(0, 1).ForegroundRgb);
+        Assert.Equal(page.Background, Cell(0, 1).BackgroundRgb);
+        Assert.Equal(page.Text, Cell(20, 1).ForegroundRgb);
+        Assert.Equal(CellTreatment.Keep, Node(app.Program).Treatment);
+
+        viewer.Colors = null;
+        Assert.Null(Cell(0, 1).BackgroundRgb);
+        Assert.Equal(CellTreatment.GlyphOnly, Node(app.Program).Treatment);
+    }
+
+    private static SemanticNode Node(TProgram program)
+    {
+        SemanticSnapshot snapshot = SemanticCapture.BuilderFor(program).Capture(program, TSharpVision.Drivers.ScreenGeneration.Current);
+        return snapshot.Nodes.ToArray().Single(node => node.Role == SemanticRole.HelpText);
+    }
+
+    [Fact]
     public void Drawing_a_static_topic_allocates_nothing()
     {
         using var app = new Owned(Window());
         THelpViewer viewer = app.Viewer;
+        viewer.Colors = THelpColors.LightYellow;
         for (int i = 0; i < 200; i++) viewer.Draw();
         long best = long.MaxValue;
         for (int round = 0; round < 5 && best != 0; round++)

@@ -207,7 +207,7 @@ public sealed class PuzzleDialog : TDialog
     // Classic blue look in the Color family only (frame 0x17, surface 0x1E, odd tiles 0x71 via the button role);
     // BlackWhite and Monochrome resolve every role through the standard dialog palette.
     public override byte MapColor(int index) =>
-        !ShowcasePalette.IsClassic(this) ? base.MapColor(index)
+        !ShowcasePalette.ClassicLook(this) ? base.MapColor(index)
         : index <= 5 ? (byte)0x17 : index == 10 ? (byte)0x71 : (byte)0x1E;
     // Padding leaves enough room for the full title.
     public const int DlgW = 22; // Full title plus the close icon's frame allowance.

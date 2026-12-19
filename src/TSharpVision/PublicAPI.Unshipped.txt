@@ -1,1 +1,240 @@
 #nullable enable
+static TSharpVision.TDisplay.PresentationThemes.get -> TSharpVision.Drivers.IPresentationThemeService?
+TSharpVision.Drivers.IPresentationThemeService
+TSharpVision.Drivers.IPresentationThemeService.ActiveThemeId.get -> string!
+TSharpVision.Drivers.IPresentationThemeService.Apply(string! themeId) -> TSharpVision.Drivers.PresentationThemeResult
+TSharpVision.Drivers.IPresentationThemeService.CanReloadActive.get -> bool
+TSharpVision.Drivers.IPresentationThemeService.ReloadActive() -> TSharpVision.Drivers.PresentationThemeResult
+TSharpVision.Drivers.IPresentationThemeService.Rescan() -> TSharpVision.Drivers.PresentationThemeResult
+TSharpVision.Drivers.IPresentationThemeService.Status.get -> string!
+TSharpVision.Drivers.IPresentationThemeService.Themes.get -> System.Collections.Generic.IReadOnlyList<TSharpVision.Drivers.PresentationThemeInfo!>!
+TSharpVision.Drivers.IPresentationThemeService.ThemesDirectory.get -> string?
+TSharpVision.Drivers.PresentationMode
+TSharpVision.Drivers.PresentationMode.Classic = 0 -> TSharpVision.Drivers.PresentationMode
+TSharpVision.Drivers.PresentationMode.Styled = 1 -> TSharpVision.Drivers.PresentationMode
+TSharpVision.Drivers.PresentationThemeInfo
+TSharpVision.Drivers.PresentationThemeInfo.BaseThemeId.get -> string?
+TSharpVision.Drivers.PresentationThemeInfo.Description.get -> string!
+TSharpVision.Drivers.PresentationThemeInfo.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+TSharpVision.Drivers.PresentationThemeInfo.FolderName.get -> string?
+TSharpVision.Drivers.PresentationThemeInfo.Id.get -> string!
+TSharpVision.Drivers.PresentationThemeInfo.IsValid.get -> bool
+TSharpVision.Drivers.PresentationThemeInfo.Name.get -> string!
+TSharpVision.Drivers.PresentationThemeInfo.Presentation.get -> TSharpVision.Drivers.PresentationMode
+TSharpVision.Drivers.PresentationThemeInfo.PresentationThemeInfo(string! id, string! name, TSharpVision.Drivers.PresentationMode presentation, TSharpVision.Drivers.PresentationThemeSource source, bool isValid, string? description = null, string? baseThemeId = null, string? folderName = null, System.Collections.Generic.IReadOnlyList<string!>? errors = null, System.Collections.Generic.IReadOnlyList<string!>? warnings = null) -> void
+TSharpVision.Drivers.PresentationThemeInfo.Source.get -> TSharpVision.Drivers.PresentationThemeSource
+TSharpVision.Drivers.PresentationThemeInfo.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+TSharpVision.Drivers.PresentationThemeResult
+TSharpVision.Drivers.PresentationThemeResult.Message.get -> string!
+TSharpVision.Drivers.PresentationThemeResult.PresentationThemeResult() -> void
+TSharpVision.Drivers.PresentationThemeResult.PresentationThemeResult(bool success, string! message) -> void
+TSharpVision.Drivers.PresentationThemeResult.Success.get -> bool
+TSharpVision.Drivers.PresentationThemeSource
+TSharpVision.Drivers.PresentationThemeSource.BuiltIn = 0 -> TSharpVision.Drivers.PresentationThemeSource
+TSharpVision.Drivers.PresentationThemeSource.External = 1 -> TSharpVision.Drivers.PresentationThemeSource
+TSharpVision.TColorRGB
+TSharpVision.TColorRGB.B.get -> byte
+TSharpVision.TColorRGB.Equals(TSharpVision.TColorRGB other) -> bool
+TSharpVision.TColorRGB.G.get -> byte
+TSharpVision.TColorRGB.R.get -> byte
+TSharpVision.TColorRGB.Rgb.get -> uint
+TSharpVision.TColorRGB.TColorRGB() -> void
+TSharpVision.TColorRGB.TColorRGB(byte red, byte green, byte blue) -> void
+TSharpVision.TColorRGB.TColorRGB(uint rgb) -> void
+override TSharpVision.TColorRGB.Equals(object? obj) -> bool
+override TSharpVision.TColorRGB.GetHashCode() -> int
+override TSharpVision.TColorRGB.ToString() -> string!
+static TSharpVision.TColorRGB.operator !=(TSharpVision.TColorRGB a, TSharpVision.TColorRGB b) -> bool
+static TSharpVision.TColorRGB.operator ==(TSharpVision.TColorRGB a, TSharpVision.TColorRGB b) -> bool
+TSharpVision.TScreenChar.BackgroundRgb.get -> TSharpVision.TColorRGB?
+TSharpVision.TScreenChar.BackgroundRgb.set -> void
+TSharpVision.TScreenChar.ForegroundRgb.get -> TSharpVision.TColorRGB?
+TSharpVision.TScreenChar.ForegroundRgb.set -> void
+TSharpVision.TScreenChar.HasRgbColors.get -> bool
+TSharpVision.TScreenChar.ResetRgbColors() -> void
+TSharpVision.TScreenChar.SetRgbColors(TSharpVision.TColorRGB? foreground, TSharpVision.TColorRGB? background) -> void
+TSharpVision.TScreenChar.TScreenChar(char character, TSharpVision.TColorAttr attr, TSharpVision.TColorRGB? foreground, TSharpVision.TColorRGB? background) -> void
+TSharpVision.TDrawBuffer.moveChar(int indent, char c, ushort attr, int count, TSharpVision.TColorRGB? foreground, TSharpVision.TColorRGB? background) -> void
+TSharpVision.TDrawBuffer.moveStr(int indent, string! str, ushort attr, TSharpVision.TColorRGB? foreground, TSharpVision.TColorRGB? background) -> void
+TSharpVision.TDrawBuffer.putRgbColors(int indent, TSharpVision.TColorRGB? foreground, TSharpVision.TColorRGB? background, int count = 1) -> void
+[TSVHELP001]const TSharpVision.THelpColors.DiagnosticId = "TSVHELP001" -> string!
+[TSVHELP001]static TSharpVision.THelpColors.LightYellow.get -> TSharpVision.THelpColors!
+[TSVHELP001]TSharpVision.THelpColors
+[TSVHELP001]TSharpVision.THelpColors.Background.get -> TSharpVision.TColorRGB
+[TSVHELP001]TSharpVision.THelpColors.Link.get -> TSharpVision.TColorRGB
+[TSVHELP001]TSharpVision.THelpColors.SelectedBackground.get -> TSharpVision.TColorRGB
+[TSVHELP001]TSharpVision.THelpColors.SelectedText.get -> TSharpVision.TColorRGB
+[TSVHELP001]TSharpVision.THelpColors.Text.get -> TSharpVision.TColorRGB
+[TSVHELP001]TSharpVision.THelpColors.THelpColors(TSharpVision.TColorRGB background, TSharpVision.TColorRGB text, TSharpVision.TColorRGB link, TSharpVision.TColorRGB selectedText, TSharpVision.TColorRGB selectedBackground) -> void
+[TSVHELP001]TSharpVision.THelpViewer.Colors.get -> TSharpVision.THelpColors?
+[TSVHELP001]TSharpVision.THelpViewer.Colors.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.Collapse = 64 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.Expand = 32 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.Focus = 2 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.Invoke = 1 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.None = 0 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.Select = 4 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.SetText = 16 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationActions.Toggle = 8 -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationId
+[TSVAUTO001]TSharpVision.Automation.AutomationId.AutomationId() -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationId.AutomationId(long View, string? Item = null) -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationId.Deconstruct(out long View, out string? Item) -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationId.Equals(TSharpVision.Automation.AutomationId other) -> bool
+[TSVAUTO001]TSharpVision.Automation.AutomationId.Item.get -> string?
+[TSVAUTO001]TSharpVision.Automation.AutomationId.Item.init -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationId.Owner.get -> TSharpVision.Automation.AutomationId
+[TSVAUTO001]TSharpVision.Automation.AutomationId.View.get -> long
+[TSVAUTO001]TSharpVision.Automation.AutomationId.View.init -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNode
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Actions.get -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Bounds.get -> TSharpVision.TRect?
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Children.get -> System.Collections.Generic.IReadOnlyList<TSharpVision.Automation.AutomationNode!>!
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.DescendantsAndSelf() -> System.Collections.Generic.IEnumerable<TSharpVision.Automation.AutomationNode!>!
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Find(TSharpVision.Automation.AutomationRole role, string? name = null) -> TSharpVision.Automation.AutomationNode?
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.FindAll(TSharpVision.Automation.AutomationRole role, string? name = null) -> System.Collections.Generic.IReadOnlyList<TSharpVision.Automation.AutomationNode!>!
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Has(TSharpVision.Automation.AutomationStates states) -> bool
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.HelpContext.get -> ushort
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Id.get -> TSharpVision.Automation.AutomationId
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.ItemCount.get -> long?
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Name.get -> string?
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Parent.get -> TSharpVision.Automation.AutomationNode?
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Role.get -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.States.get -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.TypeName.get -> string!
+[TSVAUTO001]TSharpVision.Automation.AutomationNode.Value.get -> string?
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Actions.get -> TSharpVision.Automation.AutomationActions
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Actions.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.AddItem(string! key, TSharpVision.Automation.AutomationRole role, string? name) -> TSharpVision.Automation.AutomationNodeBuilder?
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Bounds.get -> TSharpVision.TRect?
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Bounds.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.HelpContext.get -> ushort
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.HelpContext.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.IncludeSubviews.get -> bool
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.IncludeSubviews.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.ItemCount.get -> long?
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.ItemCount.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.ItemKey.get -> string?
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.MaxItems.get -> int
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Name.get -> string?
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Name.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Role.get -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Role.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.States.get -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.States.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Value.get -> string?
+[TSVAUTO001]TSharpVision.Automation.AutomationNodeBuilder.Value.set -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationProvider
+[TSVAUTO001]TSharpVision.Automation.AutomationProvider.AutomationProvider() -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationResult
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.AutomationResult() -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.AutomationResult(TSharpVision.Automation.AutomationStatus Status, string? Message = null) -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.Deconstruct(out TSharpVision.Automation.AutomationStatus Status, out string? Message) -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.Equals(TSharpVision.Automation.AutomationResult other) -> bool
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.Message.get -> string?
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.Message.init -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.Status.get -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.Status.init -> void
+[TSVAUTO001]TSharpVision.Automation.AutomationResult.Succeeded.get -> bool
+[TSVAUTO001]TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Application = 1 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Button = 11 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.CheckBox = 16 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.CheckBoxGroup = 15 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.ComboBox = 28 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Custom = 27 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Desktop = 2 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Dialog = 4 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Editor = 23 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Group = 5 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.InputLine = 14 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Label = 12 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.ListBox = 19 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.ListItem = 20 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Menu = 7 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.MenuBar = 6 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.MenuItem = 8 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.ProgressBar = 22 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.RadioButton = 18 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.RadioGroup = 17 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.ScrollBar = 21 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.StatusItem = 10 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.StatusLine = 9 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Table = 24 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.TableColumn = 25 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.TableRow = 26 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Text = 13 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Tree = 29 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.TreeItem = 30 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Unknown = 0 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationRole.Window = 3 -> TSharpVision.Automation.AutomationRole
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot.Count.get -> int
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot.Find(TSharpVision.Automation.AutomationId id) -> TSharpVision.Automation.AutomationNode?
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot.Find(TSharpVision.Automation.AutomationRole role, string? name = null) -> TSharpVision.Automation.AutomationNode?
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot.FindAll(TSharpVision.Automation.AutomationRole role, string? name = null) -> System.Collections.Generic.IReadOnlyList<TSharpVision.Automation.AutomationNode!>!
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot.Focused.get -> TSharpVision.Automation.AutomationNode?
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot.IsTruncated.get -> bool
+[TSVAUTO001]TSharpVision.Automation.AutomationSnapshot.Root.get -> TSharpVision.Automation.AutomationNode!
+[TSVAUTO001]TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Active = 64 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Checked = 16 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Collapsed = 8192 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Default = 128 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Enabled = 2 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Expanded = 4096 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Focused = 4 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.HasSubmenu = 512 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Indeterminate = 1024 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Modal = 32 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.None = 0 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Password = 256 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Selected = 8 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Truncated = 2048 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStates.Visible = 1 -> TSharpVision.Automation.AutomationStates
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.Blocked = 6 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.Disabled = 4 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.Hidden = 5 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.InvalidArgument = 8 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.NotFound = 1 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.Refused = 7 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.Stale = 2 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.Success = 0 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.AutomationStatus.Unsupported = 3 -> TSharpVision.Automation.AutomationStatus
+[TSVAUTO001]TSharpVision.Automation.TAutomation
+[TSVAUTO001]TSharpVision.Automation.TAutomation.Capture(TSharpVision.TView? root = null) -> TSharpVision.Automation.AutomationSnapshot!
+[TSVAUTO001]TSharpVision.Automation.TAutomation.CaptureAsync(TSharpVision.TView? root = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TSharpVision.Automation.AutomationSnapshot!>!
+[TSVAUTO001]TSharpVision.Automation.TAutomation.IncludeHidden.get -> bool
+[TSVAUTO001]TSharpVision.Automation.TAutomation.IncludeHidden.set -> void
+[TSVAUTO001]TSharpVision.Automation.TAutomation.MaxDepth.get -> int
+[TSVAUTO001]TSharpVision.Automation.TAutomation.MaxDepth.set -> void
+[TSVAUTO001]TSharpVision.Automation.TAutomation.MaxItemsPerCollection.get -> int
+[TSVAUTO001]TSharpVision.Automation.TAutomation.MaxItemsPerCollection.set -> void
+[TSVAUTO001]TSharpVision.Automation.TAutomation.MaxNodes.get -> int
+[TSVAUTO001]TSharpVision.Automation.TAutomation.MaxNodes.set -> void
+[TSVAUTO001]TSharpVision.Automation.TAutomation.Perform(TSharpVision.Automation.AutomationId target, TSharpVision.Automation.AutomationActions action, string? text = null) -> TSharpVision.Automation.AutomationResult
+[TSVAUTO001]TSharpVision.Automation.TAutomation.PerformAsync(TSharpVision.Automation.AutomationId target, TSharpVision.Automation.AutomationActions action, string? text = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TSharpVision.Automation.AutomationResult>!
+[TSVAUTO001]TSharpVision.Automation.TAutomation.Program.get -> TSharpVision.TProgram!
+[TSVAUTO001]TSharpVision.Automation.TAutomation.Register(System.Type! viewType, TSharpVision.Automation.AutomationProvider! provider) -> void
+[TSVAUTO001]TSharpVision.Automation.TAutomation.Register<TViewType>(TSharpVision.Automation.AutomationProvider! provider) -> void
+[TSVAUTO001]TSharpVision.Automation.TAutomation.TAutomation(TSharpVision.TProgram! program) -> void
+[TSVAUTO001]TSharpVision.Automation.TAutomation.Unregister(System.Type! viewType) -> bool
+[TSVAUTO001]abstract TSharpVision.Automation.AutomationProvider.Describe(TSharpVision.TView! view, TSharpVision.Automation.AutomationNodeBuilder! node) -> void
+[TSVAUTO001]const TSharpVision.Automation.TAutomation.DiagnosticId = "TSVAUTO001" -> string!
+[TSVAUTO001]override TSharpVision.Automation.AutomationId.GetHashCode() -> int
+[TSVAUTO001]override TSharpVision.Automation.AutomationId.ToString() -> string!
+[TSVAUTO001]override TSharpVision.Automation.AutomationNode.ToString() -> string!
+[TSVAUTO001]override TSharpVision.Automation.AutomationResult.GetHashCode() -> int
+[TSVAUTO001]static TSharpVision.Automation.AutomationId.operator !=(TSharpVision.Automation.AutomationId left, TSharpVision.Automation.AutomationId right) -> bool
+[TSVAUTO001]static TSharpVision.Automation.AutomationId.operator ==(TSharpVision.Automation.AutomationId left, TSharpVision.Automation.AutomationId right) -> bool
+[TSVAUTO001]static TSharpVision.Automation.AutomationResult.Success.get -> TSharpVision.Automation.AutomationResult
+[TSVAUTO001]static TSharpVision.Automation.AutomationResult.Unsupported(string? message = null) -> TSharpVision.Automation.AutomationResult
+[TSVAUTO001]static TSharpVision.Automation.AutomationResult.operator !=(TSharpVision.Automation.AutomationResult left, TSharpVision.Automation.AutomationResult right) -> bool
+[TSVAUTO001]static TSharpVision.Automation.AutomationResult.operator ==(TSharpVision.Automation.AutomationResult left, TSharpVision.Automation.AutomationResult right) -> bool
+[TSVAUTO001]virtual TSharpVision.Automation.AutomationProvider.Perform(TSharpVision.TView! view, string? item, TSharpVision.Automation.AutomationActions action, string? text) -> TSharpVision.Automation.AutomationResult
+~[TSVAUTO001]override TSharpVision.Automation.AutomationId.Equals(object obj) -> bool
+~[TSVAUTO001]override TSharpVision.Automation.AutomationResult.Equals(object obj) -> bool
+~[TSVAUTO001]override TSharpVision.Automation.AutomationResult.ToString() -> string

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The standalone Theme Designer. Not packed: the release inventory is nine libraries and three tools
+       (Directory.Build.props allowlist, scripts/release-prep), and themes are deployed as plain folders. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TSharpVision.ThemeDesigner</AssemblyName>
+    <RootNamespace>TSharpVision.ThemeDesigner</RootNamespace>
+    <Description>Standalone TSharpVision editor for schema-v1 styled theme files (theme.json).</Description>
+    <!-- The designer is the consumer the experimental StyledThemeDocument API exists for. -->
+    <!-- TSVHELP001: the help window's page colors (THelpColors). -->
+    <NoWarn>$(NoWarn);TSVTHEME001;TSVHELP001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TSharpVision.ThemeDesigner.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.SDL\TSharpVision.Drivers.SDL.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="TSharpVision.ThemeDesigner.cfg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="Help\ThemeDesignerHelp.targets" />
+
+  <!-- The optional production themes, as possible parents. The examples and engine fixtures are not offered. -->
+  <ItemGroup>
+    <None Include="..\..\themes\windows-31\**\*" Link="themes\windows-31\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\themes\atari-st-gem\**\*" Link="themes\atari-st-gem\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\themes\atari-8\**\*" Link="themes\atari-8\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\themes\macos-light\**\*" Link="themes\macos-light\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\themes\macos-dark\**\*" Link="themes\macos-dark\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

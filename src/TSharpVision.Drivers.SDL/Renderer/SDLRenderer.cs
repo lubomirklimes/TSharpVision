@@ -591,7 +591,7 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
             while (span < width && x + span < maxX && screenBuffer.GetChar(x + (uint)span, y).Kind == TScreenCellKind.Trail)
                 span++;
 
-            var (fgArgb, bgArgb) = SdlPalette.DecodeAttr((byte)(cell.Attr & 0xFF));
+            var (fgArgb, bgArgb) = TScreenCellColors.Resolve(cell, SdlPalette.Vga16);
             if (_cursorType >= 100 && (int)x == _cursorX && (int)y == _cursorY) fgArgb = bgArgb;
 
             var dst = new SDL3.SDL.FRect { X = (int)(x * _cellWidth), Y = (int)(y * _cellHeight), W = span * _cellWidth, H = _cellHeight };
@@ -697,8 +697,8 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
             for (uint x = regionX; x < maxX; x++)
             {
                 TScreenChar cell     = screenBuffer.GetChar(x, y);
-                byte        attrByte = (byte)(cell.Attr & 0xFF);
-                var (fgArgb, bgArgb) = SdlPalette.DecodeAttr(attrByte);
+                // Palette channels from the VGA table, explicit RGB channels exactly.
+                var (fgArgb, bgArgb) = TScreenCellColors.Resolve(cell, SdlPalette.Vga16);
 
                 bool isCursorCell =
                     _cursorType != 0 && (int)x == _cursorX && (int)y == _cursorY;
@@ -720,7 +720,7 @@ internal sealed class SDLRenderer : IDisposable, ISDLRenderer
                 // Underline cursor: restore original colours and draw a 2-logical-px bar.
                 if (isCursorCell && _cursorType < 100)
                 {
-                    var (origFg, origBg) = SdlPalette.DecodeAttr(attrByte);
+                    var (origFg, origBg) = TScreenCellColors.Resolve(cell, SdlPalette.Vga16);
                     DrawCellBackground(cellRect, origBg);
 
                     var underline = new SDL3.SDL.FRect

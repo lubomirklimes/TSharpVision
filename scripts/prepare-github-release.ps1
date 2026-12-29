@@ -7,6 +7,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+. (Join-Path $PSScriptRoot 'distribution-guard.ps1')
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 Push-Location $root
 try {
@@ -17,6 +18,8 @@ try {
         throw "Tag '$Tag' must be v followed by a valid semantic version."
     }
     $version = $Matches[1]
+    Assert-PublishableVersion -Version $version
+    Assert-RepositoryContent
     [xml] $solution = Get-Content TSharpVision.slnx -Raw
     $packages = @(foreach ($project in $solution.SelectNodes('//Project')) {
         $json = dotnet msbuild $project.Path -nologo -getProperty:IsPackable,PackageId,PackageVersion
@@ -44,6 +47,7 @@ try {
     $commit = (git rev-parse HEAD).Trim()
     $prerelease = ($version.Split('+')[0].Contains('-')).ToString().ToLowerInvariant()
     $packageList = ($packages | Sort-Object | ForEach-Object { "- [$_](https://www.nuget.org/packages/$_/$version)" }) -join "`n"
+    $previewNote = if ($prerelease -eq 'true') { ' This is a preview: without `--version`, NuGet installs the latest stable version.' } else { '' }
     $notes = @"
 # TSharpVision $version
 
@@ -55,9 +59,14 @@ Packages are available from NuGet.org, the canonical package distribution locati
 
 $packageList
 
+An application needs a driver, which brings the matching core:
+
 ``````shell
-dotnet add package TSharpVision --version $version
+dotnet add package TSharpVision.Drivers.SDL --version $version
 ``````
+
+For a text console use TSharpVision.Drivers.Console (Windows) or TSharpVision.Drivers.Terminal (Linux, macOS) instead.
+Use the same version for all TSharpVision packages.$previewNote
 
 ## Demo downloads
 

@@ -69,7 +69,7 @@ public class TLabel : TStaticText
             bool altMatch = altCode != Keys.kbNoKey && altCode == @event.keyDown.keyCode;
             bool asciiMatch = c != '\0'
                 && owner != null && owner.phase == TView.phaseType.phPostProcess
-                && char.ToUpperInvariant((char)@event.keyDown.charScan.charCode) == c;
+                && char.ToUpperInvariant(KeyText.MnemonicCharacter(@event.keyDown)) == c;
             // A hidden label, or one in a hidden group, leaves its mnemonic to the other views.
             if ((altMatch || asciiMatch) && IsShownAndEnabled())
             {

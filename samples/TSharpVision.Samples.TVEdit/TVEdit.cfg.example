@@ -5,12 +5,8 @@
 # Only the settings you specify are applied; missing settings preserve defaults.
 #
 # Supported keys:
-#   [driver]  name      - Driver to use: sdl | console
-#   [graphics]     fontName  - Font family name for the SDL driver
+#   [driver]  name      - Driver to use: console (Windows) | terminal (Linux, macOS)
 
 [driver]
-name=sdl
-
-[graphics]
-fontName=Cascadia Mono
+name=console
 

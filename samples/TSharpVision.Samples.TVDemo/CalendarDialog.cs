@@ -226,7 +226,7 @@ public sealed class CalendarDialog : TDialog
     // Classic cyan look in the Color family only (active frame 0x3F, surface 0x3E, today 0x21 via role 28);
     // BlackWhite and Monochrome resolve every role through the standard dialog palette.
     public override byte MapColor(int index) =>
-        !ShowcasePalette.IsClassic(this) ? base.MapColor(index)
+        !ShowcasePalette.ClassicLook(this) ? base.MapColor(index)
         : index is 2 or 3 or 4 ? (byte)0x3F : index == 28 ? (byte)0x21 : (byte)0x3E;
     // Include room for the complete title and the 21-column calendar.
     public const int DlgW = 26; // Full title plus the frame's 16-column allowance.

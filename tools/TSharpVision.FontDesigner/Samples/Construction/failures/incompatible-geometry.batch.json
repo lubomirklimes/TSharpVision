@@ -1,0 +1,9 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "steps": [
+    { "op": "open", "name": "font", "input": "../construction-oversized.tvf" },
+    { "op": "recipes", "font": "font", "recipes": "../construction.recipes.json" },
+    { "op": "save", "font": "font", "output": "out/never-written.tvf" }
+  ]
+}

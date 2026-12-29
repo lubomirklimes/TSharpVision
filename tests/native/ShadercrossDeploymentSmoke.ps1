@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 if ($Rid -notin @('win-x64', 'win-arm64')) { throw 'Use a matching win-x64 or win-arm64 host.' }
 if ($Rid -ne [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier) { throw 'The requested RID must match this host.' }
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$work = Join-Path $repo 'obj/phase1-native-smoke'
+$work = Join-Path $repo 'obj/native-smoke'
 New-Item -ItemType Directory -Force $work | Out-Null
 $driver = [System.Security.SecurityElement]::Escape((Join-Path $repo 'src/TSharpVision.Drivers.SDL/TSharpVision.Drivers.SDL.csproj'))
 @"

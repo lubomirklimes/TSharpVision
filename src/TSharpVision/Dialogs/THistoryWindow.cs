@@ -10,6 +10,26 @@ public class THistoryWindow : TWindow
     /// <summary>Owned history-list view, or null when no viewer was created.</summary>
     public THistoryViewer? Viewer;
 
+    private THistory? _opener;
+    private TInputLine? _line;
+
+    /// <summary>The button that opened this list, for automation.</summary>
+    internal THistory? Opener
+    {
+        get => _opener;
+        set
+        {
+            _opener = value;
+            _line = value?.Link;
+        }
+    }
+
+    /// <summary>
+    /// Whether the line this list was opened for hides its text, or did so once. The button may have lost that line or got another
+    /// one meanwhile; the entries are still those of the first.
+    /// </summary>
+    internal bool ListsSecret => _line is { HoldsSecret: true } || _opener?.Link is { HoldsSecret: true };
+
     private static readonly TPalette _palette = new TPalette(
         "\x13\x13\x15\x18\x17\x13\x14", 7);
     /// <inheritdoc />

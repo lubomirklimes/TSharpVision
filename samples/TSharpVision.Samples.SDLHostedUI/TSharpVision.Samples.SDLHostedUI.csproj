@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A proof of concept: an SDL GPU application of its own that shows a TSharpVision interface inside its window.
+       It uses internal, experimental hooks of the SDL driver (Gpu/Hosting) and is no template for applications. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>TSharpVision.Samples.SDLHostedUI</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.SDL\TSharpVision.Drivers.SDL.csproj" />
+  </ItemGroup>
+
+  <!-- Compiled on Windows with the driver's DXC (see CompileHlslShaders there):
+       dxc -spirv -T vs_6_0 (ps_6_0 for *Frag) -E main Shaders\Name.hlsl -Fo Shaders\Name.spv -->
+  <ItemGroup>
+    <EmbeddedResource Include="Shaders\*.spv" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

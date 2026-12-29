@@ -1,0 +1,10 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "steps": [
+    { "op": "open", "name": "accents", "input": "accents.tvf" },
+    { "op": "open", "name": "tall", "input": "tall.tvf" },
+    { "op": "merge", "into": "accents", "from": ["tall"] },
+    { "op": "save", "font": "accents", "output": "out/never.tvf" }
+  ]
+}

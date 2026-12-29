@@ -8,7 +8,9 @@
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- The scripts set it to net11.0 to check a .NET 11 application. -->
+    <TSharpVisionTestFramework Condition="'$(TSharpVisionTestFramework)' == ''">net10.0</TSharpVisionTestFramework>
+    <TargetFramework>$(TSharpVisionTestFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>PortableApp</AssemblyName>

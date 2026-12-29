@@ -359,9 +359,12 @@ public sealed class GpuPostProcessTests
         Assert.Equal(typeof((TimeSpan, TimeSpan)), m.ReturnType);
         PropertyInfo drawn = typeof(TerminalGpuPipeline).GetProperty("LastDrawnEffect", BindingFlags.Instance | BindingFlags.NonPublic)!;
         Assert.Equal(typeof(GpuDisplayEffect), drawn.PropertyType);
-        // Presented effect is published to other threads.
-        FieldInfo presented = typeof(SDLGpuRenderer).GetField("_presentedEffect", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        Assert.Contains(typeof(System.Runtime.CompilerServices.IsVolatile), presented.GetRequiredCustomModifiers());
+        // TV20-R3b: the presented effect was volatile because a worker wrote it. Now nothing in the renderer runs elsewhere:
+        // it owns no thread and nothing to wake or lock one with.
+        Assert.NotNull(typeof(SDLGpuRenderer).GetField("_presentedEffect", BindingFlags.Instance | BindingFlags.NonPublic));
+        Assert.DoesNotContain(typeof(SDLGpuRenderer).GetFields(BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public),
+            f => typeof(Thread).IsAssignableFrom(f.FieldType) || typeof(SemaphoreSlim).IsAssignableFrom(f.FieldType) ||
+                 typeof(WaitHandle).IsAssignableFrom(f.FieldType) || typeof(CancellationTokenSource).IsAssignableFrom(f.FieldType));
     }
 }
 

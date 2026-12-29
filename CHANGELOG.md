@@ -1,5 +1,97 @@
 # Changelog
 
+## 2.0.0-preview.1
+
+The first preview of 2.0. A preview is installed only when its version is named; see [Migrating from 1.5 to 2.0](docs/migration-1.5-to-2.0.md).
+
+2.0 adds an optional styled presentation for the SDL GPU driver on top of 1.5.0. Classic
+rendering stays the default and is unchanged; what is called a preview API below may still change before the final 2.0.
+
+### Added
+
+- Explicit RGB cell colours: `TColorRGB`, `TScreenChar.ForegroundRgb` and `BackgroundRgb`, and `TDrawBuffer` overloads that write them. A null channel keeps the palette colour of the cell's attribute; text drivers draw the attribute. See [Drivers](docs/drivers.md#explicit-rgb-cell-colours).
+- Styled presentation on `SDLGpuDriver`: besides `classic`, the built-in `modern-light` and `modern-dark` themes draw windows, dialogs, menus and the stock controls with shapes, shadows and fonts from a semantic description of the view tree, while the text stays on the cell grid. Other themes are external data that an application deploys in folders beside it; the packages and the TVDemo archives have only the three built-in ones. See [Theme deployment](docs/theme-deployment.md). Views with their own drawing keep their cells. See [Styled GPU themes](docs/styled-themes.md).
+- `IPresentationThemeService` and `TDisplay.PresentationThemes` list, select and reload themes without naming a driver type.
+- TVF bitmap fonts ([format](docs/tvf-format.md)), as the [base font](docs/drivers.md#bitmap-tvf-base-fonts) of both SDL drivers and as cell and UI fonts of themes. Theme cell fonts can also be TrueType.
+- `TSharpVision.Graphics` has a .NET API that reads, inspects, creates, checks and saves TVF fonts. It needs neither SDL nor a window. `TvfFont.Save(path)` replaces a file as a whole, so an interrupted save leaves the old one. See [TVF format](docs/tvf-format.md).
+- `SdlDriverConfiguration` in `TSharpVisionConfiguration.DriverSections` gives the `[sdl]` settings in code, `Style`, `ThemesDirectory`, `FontScale` and `GraphicGlyphs` among them. See [SDL settings in code](docs/drivers.md#sdl-settings-in-code).
+- `DriverStartupFallbackException`: an own driver can ask for the fallback of `TSharpVisionRuntime.UseDriver(factory, fallback)`, as `SDLGpuDriver` does. See [Drivers](docs/drivers.md#sdl).
+- The format of a theme (`theme.json`) may still change before the final 2.0. Choosing a theme is stable.
+- Preview APIs `StyledThemeDocument` and `StyledThemePreviewView` (diagnostic `TSVTHEME001`) for editing and previewing themes, and `THelpColors` (`TSVHELP001`) for help pages with their own colours.
+- UI automation (`TSharpVision.Automation`, a preview API with the diagnostic `TSVAUTO001`): snapshots of the view tree and validated actions, with providers for the built-in controls, `TTableView` and `THexView`. `PerformVerified` acts on the captured item or not at all; `ItemIdentity` and `DataKey` say how well an item is known, and `GetDataKey` or a row-key function of the table provider gives items stable keys. `SetAutomationName` names a view independently of its label and language, `AutomationSnapshot.Resolve` finds the one node an `AutomationSelector` means or says that there is none, that several match or that the snapshot is incomplete, and `WaitForSettledAsync` waits until the event loop has handled everything it had been given. `RegisterSharedAutomationProvider` on the program offers a provider to every `TAutomation` of that program; `Register` stays private to one. A verified action answers `Stale` when a proven identity is no longer valid and `Unsupported` for an item that was captured without one. See [UI automation](docs/architecture/automation.md).
+- Styled drawing for `TEditor`, `TFileEditor`, `TTableView`, `THexView` and `TCodeEditor`, and a styled window around `TTerminal`. See [Styled themes](docs/styled-themes.md#cell-palette).
+- Key bindings: `TProgram.KeyBindings` gives keys, also with Command, Windows or Super, to commands. On macOS Command+C, X, V, A, Z and Shift+Command+Z work in editors, input lines and terminal views from the start. See [Key bindings](docs/architecture/event-model.md#key-bindings).
+- Shift with Left, Right, Home and End selects in an input line.
+- Two new .NET tool packages, desktop programs that contain the SDL3 libraries of every platform: `TSharpVision.ThemeDesigner` (`svtd`) edits themes with a live preview, and `TSharpVision.FontDesigner` (`svfd`) edits TVF bitmap fonts and has a command line that needs no window. Install them with `dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.1`, and the other likewise. A release now has fifteen packages: nine libraries and six tools. See [Command-line tools](docs/tools.md). TVDemo: **Options > Theme**.
+
+### Changed
+
+- `TSharpVisionRuntime.Run` works again after it has returned: the next run starts a driver of its own, with the factory registered at that time, and gets none of the events and commands of the run before. Before, it used the driver that was already shut down. A driver that the application assigned to `TDisplay.driver` itself stays there. See [Lifecycle](docs/architecture/lifecycle-and-ownership.md#one-run-after-another).
+- Stream types can be registered and looked up on several threads at once. Before, two threads that created the first view of different types could damage the registry.
+- `TSharpVisionConfiguration.RawSections` finds a section and a key in any case, whatever dictionary it was given, as a `.cfg` file does.
+- A `TFileDialog` whose wildcard names a directory gives the chosen file in that directory, and its pane shows it. Before, the dialog listed the directory but put the file name behind the working directory, and the pane showed both paths in one.
+- In an application with a clipboard editor (`TEditor.clipboard`), text with a NUL character is kept whole there and pasted from there. Before, the system clipboard got the part before the NUL, and paste took that.
+- Repeated resizes of the screen no longer distort layouts: views that a smaller desktop squeezed return to their places when it grows again, and a window is not left out of reach beyond the right or bottom edge. A single resize is calculated as before, except that a window is now moved back when the smaller desktop would leave it out of reach.
+- Restoring a zoomed window after the desktop changed keeps the window inside the desktop.
+- A `GView` runs its 60 Hz timer only while an object in it overrides `GObject.GraphProd`; a static view no longer wakes the application. An object whose drawing depends on time must override `GraphProd`.
+- The caret of insert mode is a line at the bottom of the cell and the caret of overwrite mode is a block, on `SDLDriver`, `SDLGpuDriver` and the Windows console. All three used to draw a block in both modes. In styled fields and editors the insert caret is a thin bar at the left of the cell. For `IDriver.SetCursorType`, 100 to 255 is the block and every other value except 0 a line. Behind the end of a text longer than its input line the caret is styled, too. A mode change no longer turns the caret shown at that moment into the insert caret.
+- A forced GPU backend that cannot start and a missing monospace font are reported with what was asked for and what to do.
+- The tools `svrc`, `svhc`, `svres` and `svdlgdsn` also start on a computer that has only a newer .NET than 10 (`RollForward=Major`).
+- SDL drivers say what is missing when one of their native libraries does not load (glibc 2.38 on Linux, the Visual C++ Redistributable on Windows) and that a text driver can be chosen. Before, only the loader's text was shown.
+- SDL drivers on Windows: Ctrl + left Alt, and right Ctrl + AltGr, are treated as AltGr, as Windows does. Where the layout has a character for it, only the character arrives and no Alt shortcut. Where it has none, the shortcut of a letter or digit arrives when the key is released or repeats, and Ctrl + left Alt with punctuation types nothing. An AltGr dead accent on a letter or digit key is no Alt shortcut either.
+- SDL drivers tell the system where the caret is, so an input method can show its composition and candidates there.
+- SDL drivers on Windows no longer run the event loop at full speed while the renderer has work that is asked for every millisecond, such as a frame capture. SDL does not wait when it is asked for a single millisecond.
+- SDL drivers on Linux find fonts in subfolders, in `/usr/local/share/fonts`, in the XDG data folders and in `~/.fonts`, whatever the case of the file name, and prefer a regular face when a font is chosen by name (also on macOS).
+- SDL drivers no longer leave emoji empty, in cells and in styled text, when the emoji font is one that SDL_ttf opens but cannot draw, such as Noto Color Emoji with the bundled Linux library. The next font or the missing-glyph box is used.
+- SDL drivers no longer end the application while it is idle because SDL left an unrelated error text.
+- The Terminal driver restores the terminal when SIGTERM or SIGHUP ends the process, also when both arrive together or a handler of the application works for a long time, and when the terminal does not control the process (`setsid`). .NET 10 no longer raises `ProcessExit` for them.
+- The Terminal driver also restores the terminal when such a signal arrives while the application starts or ends, and restores at least its settings when nobody reads the terminal. If the driver is held up while it takes the terminal, it no longer sets raw mode right after the signal has given the settings back. After a stop (`kill -STOP` or `kill -TSTP`) and `fg` it takes the terminal again and redraws the screen. One `kill` now also ends a stopped job; before, .NET's own handling of SIGCONT mostly stopped it again.
+- SDL drivers on macOS: the window no longer stays black after its edge was dragged slowly. One more frame follows shortly after the last size change.
+- SDL drivers on macOS: the first window is centred at its final size and no longer reaches out of a laptop's display.
+- SDL drivers on macOS: the left Option key is Alt. Its shortcuts no longer type the character of the keyboard layout as well, for example `ą` with Option+A. The right Option key keeps typing. An application or the environment can choose otherwise; see [Option keys on macOS](docs/drivers.md#option-keys-on-macos).
+- SDL drivers on macOS: a held letter repeats. SDL's default opened the accents menu of macOS instead. An application or the environment can choose the menu; see [Held keys on macOS](docs/drivers.md#held-keys-on-macos).
+- SDL drivers on macOS say so when they fail to start because the application is not on the main thread. Before, only SDL's "No available video device" was reported.
+- `SDLDriver` refuses to pump messages, wait, resize the grid or shut down on another thread than the one that initialized it, as `SDLGpuDriver` does, instead of failing inside SDL.
+
+- Editors copy, cut and paste through the host clipboard also in an application that has no clipboard editor (`TEditor.clipboard`). Before, copy and cut did nothing there and the menu entry for paste stayed disabled. An application with a clipboard editor works as before. A clipboard service that throws no longer ends the application when an editor pastes.
+- Backspace in an input line deletes the selected text, as Delete does. Before, it deleted one character and dropped the selection. A line that has just got the focus has its whole text selected, so Backspace empties it. Without a selection nothing changes. Selected text with a NUL character is not copied or cut from an input line, as in an editor that uses the host clipboard, because a system clipboard would lose the rest of it.
+- Ctrl with a digit, a punctuation key or Space, and a letter with Command, Windows or Super, no longer type their character, and do not choose an item, label or button of a dialog by its letter either; Ctrl+Space still presses the focused one. AltGr, dead keys and input methods type as before, and a terminal view still receives Ctrl+2, Ctrl+] and Ctrl+`\`. `KeyText.PrintableText` returns empty text for such a chord.
+- The Terminal driver no longer puts an invisible byte order mark (U+FEFF) before text that it copies with `wl-copy`, `xclip`, `xsel` or `pbcopy`.
+- SDL drivers on macOS report a letter, digit or punctuation key with Command as that key with the Meta modifier and without text. Before, such a chord was not reported at all.
+- Trees with many entries at one level are searched, updated and described without restarting at the first entry for each row, so the time no longer grows with the square of their number.
+- ANSI driver with the Kitty protocol: Ctrl, Alt and Super with a letter use the letter of the active Latin layout. Before, Ctrl+Z on a German or Czech keyboard arrived as Ctrl+Y.
+- ANSI driver on Linux: copying no longer waits for the process that `xclip` or `wl-copy` leaves to serve the clipboard.
+- **Security:** the input trace (`TSHARPVISION_TRACE_INPUT=1`) no longer tells what is typed. A key that can type is written with its modifiers only, also by `InputTrace.FormatEvent`. `TSHARPVISION_TRACE_INPUT_TEXT=1` brings the old trace back for diagnosing a keyboard; it contains passwords and says so. See [environment variables](docs/environment-variables.md#tsharpvision_trace_input_text).
+- **Security:** an input line that is or once was masked (`TInputLine.PasswordChar`) is written to a stream without its text and positions. The format is the same and old streams are read as before, with the text they hold. An application that kept such a text by writing its dialog to a stream has to store it itself.
+- **Security:** a `THistory` beside an input line that hides its text (`TInputLine.PasswordChar`) no longer records that text, and its button is drawn disabled and does not open the list. Before, the text was stored in the shared history list as it was typed and could be shown by every history with the same ID. A line that was masked once stays a secret when a "show password" toggle takes the mask off. Entries that are already in a list are not removed; `THistoryList` lives in memory only, so an application that saved its entries itself should discard those of such a field. A disabled editable `TComboBox` whose field was masked now draws the mask instead of the text.
+- Posted work (`TView.Post`, `InvokeAsync`, `RunAsync`) waits while an event put with `PutEvent` has not been read yet. Before, a command put by posted work could replace a command that a handler had forwarded, and one of them was lost. Commands that posted work puts while a view waits in `KeyEvent` or `MouseEvent`, for example during a drag, are handled after the wait instead of being dropped. A wait ends when posted work closes the waiting view; it used to hang. See [asynchronous work](docs/architecture/async-ui.md#ordering-modal-loops-and-shutdown).
+- UI automation refuses `Invoke` while an earlier command waits, instead of replacing it, and asks the target again after a button has recorded the history. An open dropdown that was committed or canceled refuses further actions. A tree that changed without `Update` refuses an action on a row it does not know yet, instead of taking its last one. When a tree shows one node object twice, an action takes the row it was asked for and not the first of them.
+- A UI automation action that is performed while a command waits no longer lets the application replace that command: what a handler puts during the action is handled right after it.
+- UI automation describes group boxes (title as name), input history buttons and their open list (`Expand`, `Collapse`), help pages (heading and links), the file pane and the editor's indicator. Menus are listed at every level, the current item of a list, combo box or table is always among those listed, an empty group at the depth limit is not `Truncated`, and a table row without data says whether it is loading, failed or was not supplied.
+- Closing a dialog while the history list of one of its input lines is open no longer fails when the list closes.
+- Memory used by many simultaneous `WaitForSettledAsync` callers is given back also when they were canceled.
+- A `TTableView` without columns, or whose source has just lost its current row, can be captured by UI automation. Before, the capture failed or listed a row that no longer exists.
+- UI automation tells the item under the cursor by the new state `Current`. `Selected` no longer stands for it in check box and radio groups, menus and tables, and `Focused` is set for the current row and column of a focused table.
+- A UI automation provider that captures while it is asked to describe a view gets an exception instead of endless recursion.
+- **Security:** UI automation does not tell the entries of a masked input line's open history list when an application nests the list in groups of its own window, runs the window itself or captures a part of it alone, nor the choices of a masked combo box nested in its dropdown. Results of actions do not quote the title of such a window.
+- `Invoke` on an entry of an open history list takes the entry also when the application's own window nests the list. Before, it reported success and did nothing.
+- UI automation tells nothing about a masked input line but its role, label, states and actions, whatever a registered provider reports, and `TMonoSelector` is a radio group with `Select` instead of a check box group with `Toggle`.
+- UI automation actions check their target again after the focus has moved, so a list, tree, table, combo box or check box that changes meanwhile is never acted on in the wrong place. `Invoke` on a button activates the button's window first and refuses a disabled command. `SetText` refuses control characters, line breaks and halves of surrogate pairs. Names keep a `~` where the control draws it, for example in file names.
+
+### Removed
+
+- The environment variable `TSHARPVISION_SDLGPU_CONTINUOUS`, which had no effect: the driver always renders on demand. The configuration key `continuous` is still accepted and ignored.
+
+### Compatibility
+
+- The packages stay `net10.0` and work in `net11.0` applications too, including Native AOT and single-file deployment on Windows. .NET 11 on Linux and macOS is a preview. See [Platform support](docs/platform-support.md#net-versions).
+- The drivers, CodeEditor, HexView, TableView and Terminal require exactly the version of `TSharpVision` they were built with. Update all packages together. `TSharpVision.Graphics` keeps a minimum version of the core.
+- `TSharpVision.Drivers.SDL` now depends on `TSharpVision.Graphics`, also in exactly its own version, and brings it in.
+- Public API changes are additive and listed in `PublicAPI.Unshipped.txt`. Package validation compares the nine library packages with released 1.5.0.
+- `TScreenChar` grows from 8 to 16 bytes to carry the RGB channels.
+- TVF version 1 is frozen for 2.x. See its [version policy](docs/tvf-format.md#version-policy).
+- See [Migrating from 1.5 to 2.0](docs/migration-1.5-to-2.0.md).
+
 ## 1.5.0
 
 Resource design release: TSharpVision DialogDesigner, a visual text-mode designer for `.trc` resource scripts, ships as the .NET tool `svdlgdsn`, and the resource compiler learns the remaining standard controls. The framework libraries, their public API and the 1.4.0 file formats are unchanged.

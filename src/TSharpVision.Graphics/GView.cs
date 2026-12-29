@@ -17,11 +17,16 @@ namespace TSharpVision.Graphics;
 /// tree. Applications need not call anything. Synchronization is scoped to the presenting program: views of another
 /// program (coexisting <see cref="TProgram"/>s in one process) are not refreshed, do not submit, pause their timer and
 /// withdraw any layer they hold in the presenting driver, until their own program presents again.</para>
-/// <para><b>Animation.</b> While the view owns a layer a timer posts one coalesced tick to the
-/// view at <see cref="TickHz"/>. The post is delivered on the UI thread, also while a menu or modal dialog runs its
-/// own loop; the view then calls <see cref="GObject.GraphProd"/> on every object and resubmits its layer. The timer
-/// pauses while nothing of the view is visible (fully covered, zero size, hidden, unexposed, text driver) and resumes
-/// when the synchronizer finds it visible again. All display-list access is UI-thread only.</para>
+/// <para><b>Animation.</b> While the view owns a layer and at least one object of its display list overrides
+/// <see cref="GObject.GraphProd"/>, a timer posts one coalesced tick to the view at <see cref="TickHz"/>. The post is
+/// delivered on the UI thread, also while a menu or modal dialog runs its own loop; the view then calls
+/// <see cref="GObject.GraphProd"/> on every object and resubmits its layer. The timer pauses while nothing of the view
+/// is visible (fully covered, zero size, hidden, unexposed, text driver) and resumes when the synchronizer finds it
+/// visible again. All display-list access is UI-thread only.</para>
+/// <para><b>Static content.</b> A view without animated objects has no timer and never wakes the application. Its
+/// synchronizer pass calls <see cref="GObject.GraphDraw"/> on every object and resubmits the layer only when the result
+/// differs, so a change made without <see cref="TView.DrawView"/> shows when the event loop next runs, not before.
+/// <see cref="TProgram.Idle"/> runs after that pass: a change made there needs <see cref="TView.DrawView"/>.</para>
 /// <para><b>Lifetime.</b> Hiding, unexposing, <see cref="ShutDown"/> (window close) and disposal remove the layer;
 /// shutdown and disposal also release the timer, so no graphics or ticks outlive the view.</para>
 /// </summary>
@@ -45,7 +50,9 @@ public class GView : TView
     // not kept alive. Unknown (no target) until the first present; then views of other programs do not submit.
     private static readonly WeakReference<TProgram?> s_presenting = new(null);
 
-    private readonly GraphicsCanvas _canvas = new();
+    // _canvas holds the primitives of the last submission; _candidate is what a synchronizer pass compares with it.
+    private GraphicsCanvas _canvas = new();
+    private GraphicsCanvas _candidate = new();
     private readonly List<TRect> _cells = new();
     private readonly List<TRect> _scratch = new();
     private readonly List<PixelRect> _clip = new();
@@ -54,19 +61,21 @@ public class GView : TView
     private IPixelGraphicsDriver? _layerDriver;
     private int _submittedX = int.MinValue, _submittedY, _submittedW, _submittedH, _submittedCellW, _submittedCellH;
 
-    // The timer is created on first use and paused (not released) while the view has no layer. _timerLock makes a
-    // pause or release final: once it returns, the timer thread posts nothing more.
+    // The timer is created on first use and paused (not released) while the view has no layer or nothing to animate.
+    // _timerLock makes a pause or release final: once it returns, the timer thread posts nothing more.
     private readonly object _timerLock = new();
     private Timer? _timer;
     private bool _timerRunning;
     private int _tickPending;
+    // Whether objects of a type override GraphProd. Per view, so no application type outlives its view here.
+    private readonly Dictionary<Type, bool> _animatedTypes = new();
     private bool _exposedMember;
     private bool _shutDown;
 
     /// <summary>
     /// Objects drawn by the view, in drawing order. UI thread only. <see cref="Insert(GObject)"/> and
     /// <see cref="Delete(GObject)"/> redraw; after changing the list or an object directly, call
-    /// <see cref="TView.DrawView"/>.
+    /// <see cref="TView.DrawView"/>. Without that call the change shows when the event loop next runs.
     /// </summary>
     public List<GObject> DisplayList { get; } = new();
 
@@ -102,7 +111,7 @@ public class GView : TView
     /// </summary>
     public bool HasGraphicsLayer => _layerDriver != null;
 
-    // Diagnostics and tests: the animation timer runs (the view owns a layer and is not shut down).
+    // Diagnostics and tests: the animation timer runs (the view owns a layer, has an animated object and is not shut down).
     internal bool IsAnimating => _timerRunning;
 
     // Diagnostics and tests: the shared synchronizer and the number of views it revisits.
@@ -160,8 +169,9 @@ public class GView : TView
     }
 
     /// <summary>
-    /// Recomputes the on-screen region and resubmits the layer when the region or the view's screen position
-    /// changed; removes the layer when nothing is visible. Does not call the driver when nothing changed.
+    /// Recomputes the on-screen region and resubmits the layer when the region, the view's screen position or, in a
+    /// view without animated objects, the drawn content changed; removes the layer when nothing is visible. Does not
+    /// call the driver when nothing changed.
     /// </summary>
     public void Refresh()
     {
@@ -211,8 +221,9 @@ public class GView : TView
         !s_presenting.TryGetTarget(out TProgram? program) || program == null || program.DeskTop == null
         || ReferenceEquals(Root(), program);
 
-    // Draws the display list (when asked, or when the pixel geometry changed) and hands the visible part to the
-    // driver. Skips the driver call when neither the primitives nor the clip region changed.
+    // Draws the display list (when asked, when the pixel geometry changed, or to compare it with the last submission)
+    // and hands the visible part to the driver. Skips the driver call when neither the primitives nor the clip region
+    // changed. Every pass over a visible view also decides whether the timer runs.
     private void Submit(IPixelGraphicsDriver graphics, bool redraw)
     {
         if (_shutDown) { RemoveLayer(); return; }
@@ -230,19 +241,32 @@ public class GView : TView
         bool geometryChanged = !ReferenceEquals(graphics, _layerDriver)
             || px != _submittedX || py != _submittedY || pw != _submittedW || ph != _submittedH
             || cw != _submittedCellW || ch != _submittedCellH;
-        if (redraw || geometryChanged)
+        bool animated = HasAnimatedObject();
+        bool changed = redraw || geometryChanged;
+        if (changed)
         {
-            _canvas.Clear();
-            for (int i = 0; i < DisplayList.Count; i++)
-                DisplayList[i].GraphDraw(_canvas, px, py, pw, ph);
+            Record(_canvas, px, py, pw, ph);
+        }
+        else if (!animated)
+        {
+            // No tick will show a change made without DrawView, so look for one here.
+            Record(_candidate, px, py, pw, ph);
+            if (!_candidate.ContentEquals(_canvas))
+            {
+                (_canvas, _candidate) = (_candidate, _canvas);
+                changed = true;
+            }
+            _candidate.Clear(); // keeps no replaced image alive
         }
 
         _clip.Clear();
         foreach (TRect r in _cells)
             _clip.Add(new PixelRect(r.a.x * cw, r.a.y * ch, (r.b.x - r.a.x) * cw, (r.b.y - r.a.y) * ch));
-        if (!redraw && !geometryChanged
-            && CollectionsMarshal.AsSpan(_clip).SequenceEqual(CollectionsMarshal.AsSpan(_submittedClip)))
+        if (!changed && CollectionsMarshal.AsSpan(_clip).SequenceEqual(CollectionsMarshal.AsSpan(_submittedClip)))
+        {
+            SetTimerRunning(animated);
             return;
+        }
 
         if (_layerDriver != null && !ReferenceEquals(_layerDriver, graphics)) RemoveLayer();
         graphics.SetGraphicsLayer(this, CollectionsMarshal.AsSpan(_clip), _canvas.Primitives, _canvas.Images);
@@ -250,7 +274,29 @@ public class GView : TView
         _submittedClip.Clear();
         _submittedClip.AddRange(_clip);
         (_submittedX, _submittedY, _submittedW, _submittedH, _submittedCellW, _submittedCellH) = (px, py, pw, ph, cw, ch);
-        SetTimerRunning(true);
+        SetTimerRunning(animated);
+    }
+
+    private void Record(GraphicsCanvas canvas, int px, int py, int pw, int ph)
+    {
+        canvas.Clear();
+        for (int i = 0; i < DisplayList.Count; i++) DisplayList[i].GraphDraw(canvas, px, py, pw, ph);
+    }
+
+    private bool HasAnimatedObject()
+    {
+        for (int i = 0; i < DisplayList.Count; i++)
+        {
+            GObject obj = DisplayList[i];
+            if (!_animatedTypes.TryGetValue(obj.GetType(), out bool animated))
+            {
+                // The method a virtual call reaches, without a lookup by name: safe under trimming and Native AOT.
+                animated = ((Action)obj.GraphProd).Method.DeclaringType != typeof(GObject);
+                _animatedTypes.Add(obj.GetType(), animated);
+            }
+            if (animated) return true;
+        }
+        return false;
     }
 
     private void RemoveLayer()
@@ -278,7 +324,8 @@ public class GView : TView
 
     /// <summary>
     /// One animation step: <see cref="GObject.GraphProd"/> on every object, then a resubmission. The view's own timer
-    /// calls it at <see cref="TickHz"/>; applications may call it to step an animation manually (UI thread).
+    /// calls it at <see cref="TickHz"/> while an object overrides <see cref="GObject.GraphProd"/>; applications may
+    /// call it to step an animation manually (UI thread).
     /// </summary>
     public void Tick()
     {

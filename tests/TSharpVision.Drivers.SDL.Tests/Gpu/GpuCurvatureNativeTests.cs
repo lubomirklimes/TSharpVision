@@ -57,7 +57,6 @@ public sealed class GpuCurvatureNativeTests
             s.Renderer.Initialize();
             Assert.True(s.Renderer.ShaderPipelineActive);
             s.Renderer.SetCursor(-1, -1, 0);
-            s.Renderer.StartRenderThread();
             return s;
         }
 
@@ -71,7 +70,7 @@ public sealed class GpuCurvatureNativeTests
             Renderer.DisplayEffect = effect;
             var pending = Renderer.RequestCaptureForTesting(target.W, target.H, TimeSpan.FromSeconds(10));
             Renderer.Render(screen, 0, 0, screen.Width, screen.Height);
-            Assert.True(pending.Wait(TimeSpan.FromSeconds(20)), "capture timed out");
+            Assert.True(Renderer.Completes(pending), "capture timed out");
             LastFramePresented = Renderer.FramesPresented > presented;
             return pending.Result;
         }
@@ -277,7 +276,7 @@ public sealed class GpuCurvatureNativeTests
         using var session = Session.Open();
         ScreenBuffer screen = CellScreen();
         var target = session.Target();
-        session.Capture(screen, GpuDisplayEffect.Curvature, target);   // warm through the render thread
+        session.Capture(screen, GpuDisplayEffect.Curvature, target);   // warm by presenting once
 
         TerminalGpuPipeline pipeline = session.Renderer.PipelineForTesting!;
         IntPtr device = session.Renderer.DeviceForTesting;
@@ -297,10 +296,8 @@ public sealed class GpuCurvatureNativeTests
             for (int warm = 0; warm < 2; warm++)
                 pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
                     GpuPhysicalPalette.Default, GpuDisplayEffect.Curvature, session.Renderer.Metrics.Density);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
-                GpuPhysicalPalette.Default, GpuDisplayEffect.Curvature, session.Renderer.Metrics.Density);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = AllocationMeter.Measure(() => pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
+                GpuPhysicalPalette.Default, GpuDisplayEffect.Curvature, session.Renderer.Metrics.Density));
             Assert.Equal(GpuDisplayEffect.Curvature, pipeline.LastDrawnEffect);
             SDL3.SDL.SubmitGPUCommandBuffer(cmd);
             SDL3.SDL.WaitForGPUIdle(device);

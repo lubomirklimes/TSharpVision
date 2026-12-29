@@ -11,30 +11,30 @@ namespace TSharpVision.Drivers.SDL.Gpu;
 /// <summary>
 /// SDL_GPU renderer for TSharpVision.
 ///
-/// Rendering strategy per frame:
-///   1. Composite entire screen buffer into a CPU-side RGBA8 pixel buffer
-///      (background fill + SDL_ttf glyph alpha-blend).
-///   2. Upload that buffer to a persistent GPU "screen texture" via a
-///      transfer buffer + copy pass.
-///   3. Acquire the swapchain texture (<c>WaitAndAcquireGPUSwapchainTexture</c>
-///      — the key latency measurement point for macOS investigation).
-///   4. Blit the screen texture to the swapchain with <c>BlitGPUTexture</c>
-///      (format-converting blit; no custom shaders required).
-///   5. Submit the command buffer.
+/// Everything runs on the thread that created the window (see SDLGpuRenderer.Presentation.cs, which owns the frame
+/// lifecycle). A frame is drawn by the shader pipeline (<see cref="TerminalGpuPipeline"/>); without one the cells are
+/// composed into a CPU-side RGBA8 buffer, uploaded to a screen texture and copied 1:1 into the swapchain image.
 /// </summary>
 internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyphSource, IGpuClusterSource
 {
     private const int DefaultFontPtSize   = 20;
-    private const int MaxGlyphCacheSize   = 4096;
 
     private readonly IntPtr  _window;
     private readonly SDLGpuOptions _options;
     private readonly SDLGpuPerformanceDiagnostics _diag;
 
     // Font params (passed in from SDLGpuDriver / ScreenDriverFactory)
-    private readonly string? _fontName;
+    private readonly SdlBaseFontOptions _baseOptions;
     private readonly int?    _fontSize;
     private readonly FontFitMode _fontFit;
+
+    // The base font, resolved once by the first LoadFont: a bitmap (.tvf) font and the cell it owns, or TrueType.
+    // With a bitmap base the TrueType face (_font, _fontPath) is the outline fallback, opened at a size that fits the
+    // bitmap cell, and may be absent (_fontPath empty). _baseCells draws the bitmap font's characters into the cell.
+    private SdlBaseFont _baseFont = SdlBaseFont.TrueType;
+    private bool _baseResolved;
+    private SdlTvfCellMasks? _baseCells;
+    private int _outlineCellWidth, _outlineCellHeight;   // the outline face's own cell at the configured size (1x)
 
     // Font / cell metrics (populated in Initialize)
     private IntPtr _font       = IntPtr.Zero;
@@ -46,14 +46,14 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
     // Grapheme clusters (lead cells): one primary font per cluster, shared with SDLRenderer.
     private SdlClusterRasterizer? _clusters;
-    private volatile bool _colorGlyphs;
+    private bool _colorGlyphs;
 
     /// <summary>The cluster rasteriser (font chain, fitted sizes, counters) for qualification.</summary>
     internal SdlClusterRasterizer? ClustersForTesting => _clusters;
 
     /// <summary>
     /// True when the last font load found a colour emoji font whose reference glyph rasterised in colour. Written when
-    /// the font loads (initialisation or a density change), readable from any thread.
+    /// the font loads (initialisation or a cell change).
     /// </summary>
     internal bool ColorGlyphsAvailable => _colorGlyphs;
     private string _fontPath = string.Empty;
@@ -63,24 +63,25 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     private int    _ascent;
 
     // Cell size at 1× (measured once from the configured font size) and at the active pixel
-    // density. _cellWidth/_cellHeight are the drawable-pixel cell the render thread draws with.
+    // density. _cellWidth/_cellHeight are the drawable-pixel cell that is drawn with.
     private int            _logicalCellWidth;
     private int            _logicalCellHeight;
     private SdlCellMetrics _metrics;
 
-    // Pixel density: requested by the driver (main thread), applied by the render thread before
-    // its next frame, which re-rasterises the font and rebuilds the atlas at the new size.
-    private volatile float _requestedDensity = 1f;
+    // Pixel density: requested by the driver, pinned with each submitted frame and applied before the first frame pinned
+    // with it is drawn (ApplyFrameCell re-rasterises the font and rebuilds the atlas at the new size).
+    private float _requestedDensity = 1f;
     private float          _activeDensity    = 1f;
 
-    // Physical palette and display effect: written by the driver (any thread), read once per frame
-    // by the render thread. A reference/enum-sized write is atomic; volatile publishes it.
-    private volatile GpuPhysicalPalette _physicalPalette = GpuPhysicalPalette.Default;
-    private volatile GpuDisplayEffect   _displayEffect   = GpuDisplayEffect.Default;
+    // Physical palette and display effect: set by the driver, pinned with each submitted frame.
+    private GpuPhysicalPalette _physicalPalette = GpuPhysicalPalette.Default;
+    private GpuDisplayEffect   _displayEffect   = GpuDisplayEffect.Default;
 
     /// <summary>
-    /// Physical palette (16-entry output colour table) used by the shader vertex build and the CPU
-    /// fallback. Takes effect on the next frame; the render thread reads it once per frame.
+    /// Physical palette. A non-Default palette is applied once to the whole composed frame (shader: the
+    /// final-frame pass of <see cref="TerminalGpuPipeline"/>; CPU fallback: <see cref="GpuPhysicalPalette.TransformRgba"/>
+    /// after graphics, before Scanlines); the source layers always use the VGA table. Default is the identity and is
+    /// never run. Takes effect on the next submitted frame, which pins it.
     /// </summary>
     internal GpuPhysicalPalette PhysicalPalette
     {
@@ -93,7 +94,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     /// by the shader pipeline as a third, lazily created blended pass, and by the CPU fallback on the
     /// composited pixels. Post-process effects (<see cref="GpuPostEffectCatalog"/>): by the shader
     /// pipeline through an offscreen texture; the CPU fallback renders them as Default (see
-    /// <see cref="PresentedEffect"/>). Takes effect on the next frame; the render thread reads it once per frame.
+    /// <see cref="PresentedEffect"/>). Takes effect on the next submitted frame, which pins it.
     /// Changing it rebuilds no font or atlas.
     /// </summary>
     internal GpuDisplayEffect DisplayEffect
@@ -102,26 +103,23 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         set => _displayEffect = value;
     }
 
-    // The effect the render thread read for the frame it is presenting (once per RenderLoop
-    // iteration). The capture served in that iteration rerenders with the same value, so a capture
-    // shows what was presented even if DisplayEffect changes concurrently.
-    private GpuDisplayEffect _frameEffect = GpuDisplayEffect.Default;
+    /// <summary>Which stage applied the physical palette to the last presented frame. Diagnostics and tests.</summary>
+    internal GpuPaletteStageKind PresentedPaletteStage => _presentedPaletteStage;
+    private GpuPaletteStageKind _presentedPaletteStage = GpuPaletteStageKind.None;
 
-    // Pixel graphics layers (IPixelGraphicsDriver). The UI thread publishes an immutable frame; SubmitFrame pins it
-    // with the cell snapshot under _snapLock, so text and graphics of one presented frame always belong together.
+    // Pixel graphics layers (IPixelGraphicsDriver). The driver publishes an immutable frame; SubmitFrame pins it
+    // with the cells, so text and graphics of one presented frame always belong together.
     private PixelGraphicsFrame _graphicsFrame = PixelGraphicsFrame.Empty;
-    private PixelGraphicsFrame _snapGraphics  = PixelGraphicsFrame.Empty;
-    private PixelGraphicsFrame _frameGraphics = PixelGraphicsFrame.Empty;
     private readonly List<DeviceRect> _graphicsRects = new();
 
-    /// <summary>The layers the next submitted frame shows. Set on the UI thread by the driver.</summary>
+    /// <summary>The layers the next submitted frame shows. Set by the driver.</summary>
     internal PixelGraphicsFrame GraphicsFrame
     {
-        get => Volatile.Read(ref _graphicsFrame);
-        set => Volatile.Write(ref _graphicsFrame, value ?? PixelGraphicsFrame.Empty);
+        get => _graphicsFrame;
+        set => _graphicsFrame = value ?? PixelGraphicsFrame.Empty;
     }
 
-    // Logical layer coordinates to drawable pixels at the density the render thread draws with.
+    // Logical layer coordinates to drawable pixels at the density that is drawn with.
     private PixelScale GraphicsScale =>
         new(_metrics.LogicalWidth > 0 ? _metrics.LogicalWidth : _cellWidth,
             _metrics.LogicalHeight > 0 ? _metrics.LogicalHeight : _cellHeight,
@@ -146,8 +144,8 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     /// </summary>
     internal string? PostProcessUnavailableReason => _termPipeline?.PostProcessUnavailableReason;
 
-    // Written by the render thread after each presented frame; read by the driver (any thread).
-    private volatile GpuDisplayEffect _presentedEffect = GpuDisplayEffect.Default;
+    // What the last presented frame drew.
+    private GpuDisplayEffect _presentedEffect = GpuDisplayEffect.Default;
 
     /// <summary>
     /// The display effect the last presented frame actually drew: <see cref="DisplayEffect"/>, or
@@ -177,7 +175,36 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     // GPU device
     private IntPtr _device      = IntPtr.Zero;
     private bool   _windowClaimed;
+    private SDL3.SDL.GPUTextureFormat _targetFormat; // of everything a frame is drawn into: the window's images and captures
     private bool   _disposed;
+    private bool   _shaderCrossReady; // this renderer counts among s_shaderCrossUsers
+
+    // SDL_shadercross is process-wide and does not count its users: the last renderer that closes ends it.
+    private static readonly Lock s_shaderCrossGate = new();
+    private static int s_shaderCrossUsers;
+
+    private void StartShaderCross()
+    {
+        if (_shaderCrossReady || Host is { ProvidesShaderCross: true }) return;
+        lock (s_shaderCrossGate)
+        {
+            if (s_shaderCrossUsers == 0 && !SDL3.ShaderCross.Init())
+                throw new InvalidOperationException($"[SDLGpu] SDL_ShaderCross_Init failed: {SDL3.SDL.GetError()}");
+            s_shaderCrossUsers++;
+            _shaderCrossReady = true;
+        }
+    }
+
+    private void EndShaderCross()
+    {
+        if (!_shaderCrossReady) return;
+        lock (s_shaderCrossGate)
+        {
+            if (--s_shaderCrossUsers == 0) SDL3.ShaderCross.Quit();
+            _shaderCrossReady = false;
+        }
+    }
+
     private string _backend     = "(unknown)";
 
     public string Backend => _backend;
@@ -233,11 +260,33 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     {
         _window   = window;
         _options  = options;
-        _fontName = fontName;
+        _baseOptions = new SdlBaseFontOptions(fontName, fontSize);
         _fontSize = fontSize;
         _fontFit  = fontFit;
         _diag     = diag;
     }
+
+    /// <summary>
+    /// The driver's constructor: the base font settings (<c>[graphics] fontName/fontSize</c>, <c>[sdl] fontScale</c>,
+    /// <c>[sdl] graphicGlyphs</c> and their environment overrides) and the fit mode.
+    /// </summary>
+    internal SDLGpuRenderer(IntPtr window, SDLGpuOptions options, SdlBaseFontOptions baseFont, FontFitMode fontFit)
+        : this(window, options, baseFont.FontName, baseFont.FontSize, fontFit, new SDLGpuPerformanceDiagnostics(options))
+    {
+        _baseOptions = baseFont;
+    }
+
+    /// <summary>The resolved base font (TrueType, or a bitmap font and its grid). Valid after the first font load.</summary>
+    internal SdlBaseFont BaseFont => _baseFont;
+
+    /// <summary>The bitmap base font's cell masks at the current cell, or null for a TrueType base. Tests.</summary>
+    internal SdlTvfCellMasks? BaseCellsForTesting => _baseCells;
+
+    /// <summary>
+    /// Test seam: the outline (TrueType) face used beside a bitmap base font. Null: the default system monospace
+    /// probe. An empty string: no outline face at all (as on a system without a monospace TrueType font).
+    /// </summary>
+    internal string? OutlineFontPathForTesting { get; init; }
 
     /// <summary>How text is fitted into the cell (<c>[graphics] fontFit</c>).</summary>
     internal FontFitMode FontFit => _fontFit;
@@ -251,18 +300,19 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     // Font path lookup lives in SdlFontLocator and cell metrics in SdlFontMetrics, shared with
     // SDLRenderer and the glyph-diagnostic tool.
 
-    private void TryAddSymbolFallback(float ptSize)
+    private void TryAddSymbolFallback(SdlGpuFontSet set, float ptSize, string prefix)
     {
         string? symbolPath = SdlFontLocator.ProbeSymbolFontPath();
         if (symbolPath == null) return;
 
-        _symbolFont = SDL3.TTF.OpenFont(symbolPath, ptSize);
-        if (_symbolFont == IntPtr.Zero) return;
+        SdlNativeCalls.Record("TTF_OpenFont");
+        set.SymbolFont = SDL3.TTF.OpenFont(symbolPath, ptSize);
+        if (set.SymbolFont == IntPtr.Zero) return;
 
-        SDL3.TTF.AddFallbackFont(_font, _symbolFont);
-        _symbolFontPath = symbolPath;
+        SDL3.TTF.AddFallbackFont(set.Font, set.SymbolFont);
+        set.SymbolFontPath = symbolPath;
         if (_options.DiagnosticsEnabled)
-            Console.Error.WriteLine($"[SDLGpu] symbolFallback='{symbolPath}'");
+            Console.Error.WriteLine($"{prefix}symbolFallback='{symbolPath}'");
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -279,6 +329,19 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
     public void Initialize()
     {
+        try { InitializeDevice(); }
+        catch (Exception ex) when (GpuDeviceLoss.In(ex))
+        {
+            _deviceLost ??= ex.Message; // Dispose leaves the device alone
+            throw;
+        }
+    }
+
+    private void InitializeDevice()
+    {
+        _ownerThread = Environment.CurrentManagedThreadId; // the driver creates the window on this thread just before
+        if (Host != null) { BorrowDevice(Host); return; }
+
         // GPU device
         string? backendName = _options.Backend switch
         {
@@ -307,9 +370,12 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
         if (StartupFaultForTesting == SdlGpuStartupFault.ClaimWindow)
             throw GpuUnavailable(backendName, "[SDLGpu] SDL_ClaimWindowForGPUDevice failed: simulated for testing");
+        SdlNativeCalls.Record("SDL_ClaimWindowForGPUDevice");
         if (!SDL3.SDL.ClaimWindowForGPUDevice(_device, _window))
             throw GpuUnavailable(backendName, $"[SDLGpu] SDL_ClaimWindowForGPUDevice failed: {SDL3.SDL.GetError()}");
         _windowClaimed = true;
+        // Fixed from here on: every mode that is set later keeps the SDR composition, and with it the format.
+        _targetFormat = SDL3.SDL.GetGPUSwapchainTextureFormat(_device, _window);
 
         if (_options.PresentMode is SDL3.SDL.GPUPresentMode presentMode)
             ApplyPresentMode(presentMode);
@@ -329,27 +395,54 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
     // No device or swapchain: a reason to fall back to the SDL renderer, unless the user forced a GPU backend.
     private static InvalidOperationException GpuUnavailable(string? forcedBackend, string message) =>
-        forcedBackend is null ? new SdlGpuUnavailableException(message) : new InvalidOperationException(message);
+        forcedBackend is null ? new SdlGpuUnavailableException(message) : new InvalidOperationException(
+            $"{message} (backend '{forcedBackend}' was requested by TSHARPVISION_SDLGPU_BACKEND or [sdl] backend; " +
+            "SDL knows vulkan, direct3d12 and metal, as far as the system provides them)");
 
     private void TryCreateGpuPipeline()
     {
-        if (_font == IntPtr.Zero) return;
+        // A bitmap base font draws without an outline face; a TrueType base needs its face.
+        if (_font == IntPtr.Zero && _baseCells == null) return;
         try
         {
-            if (SimulatePipelineFailureForTesting)
-                throw new InvalidOperationException("shader pipeline disabled by native-pixel qualification");
-            _termPipeline = new TerminalGpuPipeline(
-                _device, _window, _cellWidth, _cellHeight,
-                glyphSource: this, underlineHeight: _underlineHeight);
+            _termPipeline = CreateGpuPipeline();
             if (_options.DiagnosticsEnabled)
                 Console.Error.WriteLine("[SDLGpu] GPU pipeline active (shader-based rendering).");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!GpuDeviceLoss.In(ex))
         {
             Console.Error.WriteLine(
                 $"[SDLGpu] GPU pipeline unavailable ({ex.Message}); using CPU compositing.");
             _termPipeline = null;
         }
+    }
+
+    // For the screen's cell as the fields name it now.
+    private TerminalGpuPipeline CreateGpuPipeline()
+    {
+        if (SimulatePipelineFailureForTesting)
+            throw new InvalidOperationException("shader pipeline disabled by native-pixel qualification");
+        StartShaderCross();
+        return new TerminalGpuPipeline(
+            _device, _targetFormat, _cellWidth, _cellHeight,
+            glyphSource: this, underlineHeight: _underlineHeight);
+    }
+
+    // Set when a command buffer with recorded uploads (atlases, preview pictures) was not executed: SDL cancelled it, or
+    // its submission failed. What the pipelines believe to be on the GPU may not be there, so they are built again.
+    private bool _uploadsLost;
+
+    // The same cell and fonts, new GPU resources.
+    private void RebuildPipeline()
+    {
+        SDL3.SDL.WaitForGPUIdle(_device);
+        ReleaseEmbedded();
+        ReleaseCellFace();
+        TerminalGpuPipeline? old = _termPipeline;
+        _termPipeline = null;
+        _uploadsLost = false;
+        old?.Dispose();
+        if (old != null) TryCreateGpuPipeline(); // the CPU fallback stays what it is
     }
 
     /// <summary>
@@ -358,12 +451,66 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     /// <c>pointSize × density</c> into the drawable-pixel cell, so text keeps its visual size and is
     /// rendered natively instead of being magnified by the compositor.
     /// </summary>
-    private void LoadFont(float density)
+    private void LoadFont(float density) => LoadFont(density, _activeGrid);
+
+    /// <summary>
+    /// As <see cref="LoadFont(float)"/> for the cell of <paramref name="themeGrid"/> (a theme font that owns the grid),
+    /// else the base font's cell. A TrueType base without a theme grid takes exactly the legacy path: the cell from the
+    /// face at its configured size, glyphs at <c>pointSize x density</c>. Every other cell is a bitmap grid
+    /// (<see cref="SdlBitmapGrid"/>) and the outline face is opened at a size that fits it.
+    /// </summary>
+    private void LoadFont(float density, SdlBitmapGrid? themeGrid)
     {
+        AdoptFontSet(BuildFontSet(density, themeGrid, preview: false));
+    }
+
+    // The set becomes the screen's; the caller has released or keeps the one before.
+    private void AdoptFontSet(SdlGpuFontSet set)
+    {
+        // TV20-R2c: the screen's fields are its font set's; a preview surface may build a set of its own the same way.
+        _fontSet         = set;
+        _metrics         = set.Metrics;
+        _cellWidth       = set.CellWidth;
+        _cellHeight      = set.CellHeight;
+        _underlineHeight = set.UnderlineHeight;
+        _activeGrid      = set.ThemeGrid;
+        _gridBaseline    = set.GridBaseline;
+        _font            = set.Font;
+        _symbolFont      = set.SymbolFont;
+        _symbolFontPath  = set.SymbolFontPath;
+        _ascent          = set.Ascent;
+        _cellGlyphs      = set.CellGlyphs;
+        _generatedGlyphs = set.Generated;
+        _baseCells       = set.BaseCells;
+        _clusters        = set.Clusters;
+        if (set.Clusters != null) _colorGlyphs = set.Clusters.ColorGlyphsAvailable;
+    }
+
+    // The screen's font set (null before the first load and after unloading).
+    private SdlGpuFontSet? _fontSet;
+
+    /// <summary>The screen's font set. Tests.</summary>
+    internal SdlGpuFontSet? FontSetForTesting => _fontSet;
+
+    /// <summary>Font sets built so far, the screen's and previews' (never per frame). Tests.</summary>
+    internal int FontSetBuilds { get; private set; }
+
+    /// <summary>
+    /// The base glyphs for the cell of <paramref name="themeGrid"/> (null: the base font's cell) at
+    /// <paramref name="density"/>, exactly as the screen builds them, without touching any field of the screen: the
+    /// outline face at the size that fits the cell, the cell rasteriser, the generated graphics, the bitmap base masks and
+    /// the cluster rasteriser. The caller owns the result. Window thread (SDL_ttf). A preview set's diagnostics lines
+    /// are marked <c>surface=preview</c>; the screen's are unchanged.
+    /// </summary>
+    internal SdlGpuFontSet BuildFontSet(float density, SdlBitmapGrid? themeGrid, bool preview)
+    {
+        string prefix = preview ? "[SDLGpu] surface=preview " : "[SDLGpu] ";
+        SdlGpuFontSet? set = null;
         try
         {
             if (!_ttfInitialized)
             {
+                SdlNativeCalls.Record("TTF_Init");
                 if (!SDL3.TTF.Init())
                     throw new InvalidOperationException($"SDL_ttf init failed: {SDL3.SDL.GetError()}");
                 _ttfInitialized = true;
@@ -372,101 +519,148 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
                 throw new InvalidOperationException("No suitable monospace font found (simulated for testing).");
 
             int ptSize = _fontSize ?? DefaultFontPtSize;
-            if (_logicalCellWidth == 0)
+            if (!_baseResolved) ResolveBaseFont(ptSize);
+
+            SdlBitmapGrid? grid = themeGrid ?? _baseFont.Grid;
+            SdlCellMetrics metrics = grid is { } g ? g.Metrics(density) : SdlCellMetrics.ForDensity(_logicalCellWidth, _logicalCellHeight, density);
+            set = new SdlGpuFontSet(metrics.Density, themeGrid, metrics, grid?.PixelBaseline(metrics.Density));
+            int cellWidth = set.CellWidth, cellHeight = set.CellHeight;
+
+            if (_fontPath.Length > 0)
             {
-                string? fontPath = null;
-                if (!string.IsNullOrWhiteSpace(_fontName))
-                {
-                    fontPath = SdlFontLocator.ProbeFontPathByName(_fontName);
-                    if (fontPath == null)
-                        Console.Error.WriteLine(
-                            $"[SDLGpu] Font '{_fontName}' not found; falling back to default.");
-                }
-                fontPath ??= SdlFontLocator.ProbeFontPath();
-
-                if (fontPath == null)
-                {
-                    throw new InvalidOperationException("No suitable monospace font found.");
-                }
-
-                IntPtr logicalFont = SDL3.TTF.OpenFont(fontPath, ptSize);
-                if (logicalFont == IntPtr.Zero)
+                float rasterPt = grid == null
+                    ? metrics.RasterPointSize(ptSize)
+                    : SdlBaseFont.FittedPointSize(ptSize, _outlineCellWidth, _outlineCellHeight, cellWidth, cellHeight);
+                SdlNativeCalls.Record("TTF_OpenFont");
+                set.Font = SDL3.TTF.OpenFont(_fontPath, rasterPt);
+                if (set.Font == IntPtr.Zero)
                 {
                     throw new InvalidOperationException(
-                        $"[SDLGpu] Could not open font '{fontPath}': {SDL3.SDL.GetError()}");
+                        $"[SDLGpu] Could not open font '{_fontPath}': {SDL3.SDL.GetError()}");
                 }
-                SdlFontMetrics.ComputeMetrics(logicalFont, out _logicalCellWidth, out _logicalCellHeight);
-                SDL3.TTF.CloseFont(logicalFont);
-                _fontPath = fontPath;
+                set.RasterPointSize = rasterPt;
+                set.Ascent = SDL3.TTF.GetFontAscent(set.Font);
+
+                if (_options.DiagnosticsEnabled)
+                    Console.Error.WriteLine(
+                        $"{prefix}font='{_fontPath}' ptSize={ptSize} rasterPt={rasterPt:0.##} " +
+                        $"cell={cellWidth}x{cellHeight} ascent={set.Ascent} {metrics.Describe()}");
+
+                TryAddSymbolFallback(set, rasterPt, prefix);
+
+                set.CellGlyphs = new SdlCellGlyphRasterizer(
+                    set.Font, _fontPath, rasterPt, set.SymbolFontPath, cellWidth, cellHeight, _fontFit);
+                if (_options.DiagnosticsEnabled)
+                    Console.Error.WriteLine(
+                        $"{prefix}textBaseline={set.CellGlyphs.TextBaseline} " +
+                        $"descenderDepth={set.CellGlyphs.DescenderDepth} accentOverflow={set.CellGlyphs.AccentOverflow} " +
+                        $"fontFit={set.CellGlyphs.FontFit} textSize={set.CellGlyphs.UniformPointSize}pt");
             }
 
-            _metrics         = SdlCellMetrics.ForDensity(_logicalCellWidth, _logicalCellHeight, density);
-            _cellWidth       = _metrics.PixelWidth;
-            _cellHeight      = _metrics.PixelHeight;
-            _underlineHeight = _metrics.UnderlineHeight;
+            set.Generated = new CellGlyphBitmapCache(
+                new Cp437GlyphGenerator(cellWidth, cellHeight,
+                    Cp437GlyphGeneratorOptions.Default with { ShadingDotSize = metrics.ShadingDotSize }));
 
-            float rasterPt = _metrics.RasterPointSize(ptSize);
-            _font = SDL3.TTF.OpenFont(_fontPath, rasterPt);
-            if (_font == IntPtr.Zero)
+            if (_baseFont.IsBitmap)
             {
-                throw new InvalidOperationException(
-                    $"[SDLGpu] Could not open font '{_fontPath}': {SDL3.SDL.GetError()}");
+                set.BaseCells = new SdlTvfCellMasks(_baseFont.Bitmap!, cellWidth, cellHeight, set.GridBaseline ?? 0,
+                    _baseOptions.Graphics, new SdlPixelPolicy(Gpu.Styled.StyledPixelScaling.Independent));
+                if (_options.DiagnosticsEnabled)
+                    Console.Error.WriteLine(
+                        $"{prefix}baseFont='{_baseFont.BitmapPath}' format=tvf {_baseFont.Grid!.Value.Describe(metrics.Density)} " +
+                        $"from={_baseFont.ScaleNote} graphics={_baseOptions.Graphics} {set.BaseCells.PixelFit.Describe()} " +
+                        $"outline='{(_fontPath.Length > 0 ? _fontPath : "none")}'");
             }
-            _ascent = SDL3.TTF.GetFontAscent(_font);
 
-            if (_options.DiagnosticsEnabled)
-                Console.Error.WriteLine(
-                    $"[SDLGpu] font='{_fontPath}' ptSize={ptSize} rasterPt={rasterPt:0.##} " +
-                    $"cell={_cellWidth}x{_cellHeight} ascent={_ascent} {_metrics.Describe()}");
+            if (themeGrid is { } owned && _options.DiagnosticsEnabled)
+                Console.Error.WriteLine($"{prefix}grid owner=theme {owned.Describe(metrics.Density)} {metrics.Describe()}");
 
-            TryAddSymbolFallback(rasterPt);
-
-            _cellGlyphs = new SdlCellGlyphRasterizer(
-                _font, _fontPath, rasterPt, _symbolFontPath, _cellWidth, _cellHeight, _fontFit);
-            if (_options.DiagnosticsEnabled)
-                Console.Error.WriteLine(
-                    $"[SDLGpu] textBaseline={_cellGlyphs.TextBaseline} " +
-                    $"descenderDepth={_cellGlyphs.DescenderDepth} accentOverflow={_cellGlyphs.AccentOverflow} " +
-                    $"fontFit={_cellGlyphs.FontFit} textSize={_cellGlyphs.UniformPointSize}pt");
-
-            _generatedGlyphs = new CellGlyphBitmapCache(
-                new Cp437GlyphGenerator(_cellWidth, _cellHeight,
-                    Cp437GlyphGeneratorOptions.Default with { ShadingDotSize = _metrics.ShadingDotSize }));
-
-            _clusters = new SdlClusterRasterizer(
-                _fontPath, _cellGlyphs.UniformPointSize, _cellWidth, _cellHeight, _cellGlyphs.TextBaseline,
-                SdlFallbackFontChain.Resolve());
-            _colorGlyphs = _clusters.ColorGlyphsAvailable;
-            if (_options.DiagnosticsEnabled)
-                Console.Error.WriteLine(
-                    $"[SDLGpu] clusterFonts={string.Join(" > ", _clusters.Fonts.Select(f => $"{f.Role}:{Path.GetFileName(f.Path)}"))} " +
-                    $"colorGlyphs={_clusters.ColorGlyphsAvailable}");
+            if (_fontPath.Length > 0)
+            {
+                set.Clusters = new SdlClusterRasterizer(
+                    _fontPath, set.CellGlyphs!.UniformPointSize, cellWidth, cellHeight, set.CellGlyphs.TextBaseline,
+                    SdlFallbackFontChain.Resolve());
+                if (_options.DiagnosticsEnabled)
+                    Console.Error.WriteLine(
+                        $"{prefix}clusterFonts={string.Join(" > ", set.Clusters.Fonts.Select(f => $"{f.Role}:{Path.GetFileName(f.Path)}"))} " +
+                        $"colorGlyphs={set.Clusters.ColorGlyphsAvailable}");
+            }
+            FontSetBuilds++;
+            return set;
         }
         catch (Exception ex)
         {
+            set?.Dispose();
             throw new InvalidOperationException($"[SDLGpu] Font load failed: {ex.Message}", ex);
         }
     }
 
-    /// <summary>Closes the fonts and rasteriser opened by <see cref="LoadFont"/>; SDL_ttf stays initialised.</summary>
+    /// <summary>
+    /// Once, at the first font load: the base font (a bitmap font that reads and maps text, else TrueType), the
+    /// outline face (the configured TrueType font, else the default system monospace font) and the logical base cell.
+    /// A configured bitmap font that cannot be used is reported and the TrueType default is used instead. Without any
+    /// outline face a TrueType base cannot start; a bitmap base starts and draws only what it maps.
+    /// </summary>
+    internal void ResolveBaseFont(int ptSize)
+    {
+        _baseFont = SdlBaseFont.Resolve(_baseOptions, DefaultFontPtSize);
+        if (_baseFont.Problem != null)
+            Console.Error.WriteLine($"[SDLGpu] Base font: {_baseFont.Problem}; falling back to the default monospace font.");
+        else if (!_baseFont.IsBitmap && _baseOptions.Scale != null)
+            Console.Error.WriteLine("[SDLGpu] fontScale applies to a bitmap (.tvf) base font only; ignored for a TrueType font.");
+
+        string? fontPath = null;
+        if (!_baseFont.IsBitmap && _baseFont.Problem == null && !string.IsNullOrWhiteSpace(_baseOptions.FontName))
+        {
+            fontPath = SdlFontLocator.ProbeFontPathByName(_baseOptions.FontName);
+            if (fontPath == null)
+                Console.Error.WriteLine(
+                    $"[SDLGpu] Font '{_baseOptions.FontName}' not found; falling back to default.");
+        }
+        fontPath ??= OutlineFontPathForTesting is { } forced ? (forced.Length > 0 ? forced : null) : SdlFontLocator.ProbeFontPath();
+
+        if (fontPath == null)
+        {
+            if (!_baseFont.IsBitmap)
+                throw new InvalidOperationException(SdlFontLocator.NoMonospaceFontMessage);
+            Console.Error.WriteLine(
+                "[SDLGpu] No monospace TrueType font found: characters the bitmap base font does not map are not drawn.");
+            _fontPath = string.Empty;
+        }
+        else
+        {
+            SdlNativeCalls.Record("TTF_OpenFont");
+            IntPtr logicalFont = SDL3.TTF.OpenFont(fontPath, ptSize);
+            if (logicalFont == IntPtr.Zero)
+            {
+                throw new InvalidOperationException(
+                    $"[SDLGpu] Could not open font '{fontPath}': {SDL3.SDL.GetError()}");
+            }
+            SdlFontMetrics.ComputeMetrics(logicalFont, out _outlineCellWidth, out _outlineCellHeight);
+            SDL3.TTF.CloseFont(logicalFont);
+            _fontPath = fontPath;
+        }
+
+        (_logicalCellWidth, _logicalCellHeight) = _baseFont.Grid is { } grid
+            ? (grid.LogicalWidth, grid.LogicalHeight)
+            : (_outlineCellWidth, _outlineCellHeight);
+        _baseResolved = true;
+    }
+
+    /// <summary>Closes the fonts and rasteriser opened by <see cref="LoadFont(float, SdlBitmapGrid?)"/>; SDL_ttf stays initialised.</summary>
     private void UnloadFont()
     {
-        _clusters?.Dispose();
+        DisposeUiText();
+        ReleaseCellFace();
+        // The set closes the faces and rasterisers the fields name (TV20-R2c). A surface that shared it was released
+        // before: every caller releases the embedded surfaces first.
+        _fontSet?.Dispose();
+        _fontSet = null;
+        _baseCells = null;
         _clusters = null;
-        _cellGlyphs?.Dispose();
         _cellGlyphs = null;
-
-        if (_font != IntPtr.Zero)
-        {
-            SDL3.TTF.ClearFallbackFonts(_font);
-            SDL3.TTF.CloseFont(_font);
-            _font = IntPtr.Zero;
-        }
-        if (_symbolFont != IntPtr.Zero)
-        {
-            SDL3.TTF.CloseFont(_symbolFont);
-            _symbolFont = IntPtr.Zero;
-        }
+        _font = IntPtr.Zero;
+        _symbolFont = IntPtr.Zero;
         _symbolFontPath = null;
     }
 
@@ -475,48 +669,155 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     // ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Asks the render thread to switch to <paramref name="density"/> before its next frame and
-    /// returns the cell metrics it will use, so the driver can recompute the grid and mouse
-    /// mapping immediately on the main thread. No SDL_ttf or GPU call happens here.
+    /// Asks for <paramref name="density"/> and returns the cell metrics it gives, so the driver can lay out the grid and map
+    /// the pointer at once. The font and atlas are rebuilt before the next frame (<see cref="ApplyFrameCell"/>), which may
+    /// refuse it (<see cref="TakeCellRefusal"/>). No SDL_ttf or GPU call happens here.
     /// </summary>
     internal SdlCellMetrics RequestPixelDensity(float density)
     {
-        SdlCellMetrics next = SdlCellMetrics.ForDensity(_logicalCellWidth, _logicalCellHeight, density);
+        SdlCellMetrics next = MetricsFor(density, _requestedGrid);
         _requestedDensity = next.Density;
         return next;
     }
+
+    /// <summary>The cell metrics of <paramref name="themeGrid"/> (null: the base font's cell) at <paramref name="density"/>.</summary>
+    internal SdlCellMetrics MetricsFor(float density, SdlBitmapGrid? themeGrid) =>
+        (themeGrid ?? _baseFont.Grid) is { } grid
+            ? grid.Metrics(density)
+            : SdlCellMetrics.ForDensity(_logicalCellWidth, _logicalCellHeight, density);
+
+    // The grid a theme font owns (null: the base font's cell): requested by the driver, pinned with each submitted frame
+    // like the density, and applied before the first frame pinned with it is drawn, so no frame is ever drawn with a
+    // cell it was not laid out for.
+    private SdlBitmapGrid? _requestedGrid;
+    private SdlBitmapGrid? _activeGrid;
+    private int? _gridBaseline;   // the bitmap grid's baseline row in the drawable cell, or null for a TrueType cell
+
+    /// <summary>
+    /// Asks for the cell of <paramref name="themeGrid"/> (null: the base font's cell) for the frames submitted from now on
+    /// and returns its metrics at the requested density, as <see cref="RequestPixelDensity"/> does.
+    /// </summary>
+    internal SdlCellMetrics RequestGrid(SdlBitmapGrid? themeGrid)
+    {
+        _requestedGrid = themeGrid;
+        return RequestedMetrics;
+    }
+
+    /// <summary>The theme grid requested last (null: base).</summary>
+    internal SdlBitmapGrid? RequestedGrid => _requestedGrid;
+
+    /// <summary>
+    /// The screen cell the next frame is drawn with (the requested density and grid). An embedded preview's
+    /// layer is composed only onto a pipeline of this cell, so its geometry is computed from it.
+    /// </summary>
+    internal SdlCellMetrics RequestedMetrics => MetricsFor(_requestedDensity, _requestedGrid);
+
+    /// <summary>The theme grid that is drawn with now (null: base). Tests.</summary>
+    internal SdlBitmapGrid? ActiveGridForTesting => _activeGrid;
+
+    /// <summary>Times the font and atlas were rebuilt for a grid change. Diagnostics and tests.</summary>
+    internal int GridRebuilds { get; private set; }
+
+    /// <summary>The text baseline row of the cell: the bitmap grid's when the cell is one, else the outline face's.</summary>
+    internal int CellTextBaseline => _gridBaseline ?? _cellGlyphs?.TextBaseline ?? _cellHeight * 3 / 4;
 
     /// <summary>Times the font and atlas were rebuilt for a new density. Diagnostics and tests.</summary>
     internal int DensityRebuilds { get; private set; }
 
     /// <summary>
-    /// Render thread: re-rasterises the font and rebuilds the glyph cache and atlas when the
-    /// requested density differs from the active one. Runs only on a change, never per frame.
+    /// Test seam: called before a new screen cell is built (<c>font</c>) and before its pipeline is (<c>pipeline</c>); an
+    /// exception stands for the failure of that step. Null in use.
     /// </summary>
-    private void ApplyPendingDensity()
+    internal Action<string>? CellStepForTesting { get; set; }
+
+    /// <summary>A cell that was not built: why, and whether another grid was asked for with it (else only another density).</summary>
+    internal readonly record struct CellRefusal(string Reason, bool Grid);
+
+    private CellRefusal? _cellRefusal;
+
+    /// <summary>
+    /// Why the cell of the last frame could not be built, once, or null. The renderer then still has the cell before it,
+    /// complete, and asks for that one again: the driver lays out for <see cref="RequestedMetrics"/>.
+    /// </summary>
+    internal CellRefusal? TakeCellRefusal()
     {
-        float requested = _requestedDensity;
-        if (requested == _activeDensity || _device == IntPtr.Zero) return;
+        CellRefusal? refusal = _cellRefusal;
+        _cellRefusal = null;
+        return refusal;
+    }
 
+    /// <summary>
+    /// The font, glyph cache and atlas for the density and grid the waiting frame was laid out for. Work only on a change.
+    /// The new font set and pipeline are complete before anything of the old cell goes. False when they could not be
+    /// built: nothing has changed and the frame, laid out for the new cell, is dropped (<see cref="TakeCellRefusal"/>).
+    /// </summary>
+    private bool ApplyFrameCell()
+    {
+        float density = _frame.Density;
+        SdlBitmapGrid? grid = _frame.Grid;
+        bool densityChanged = density != _activeDensity, gridChanged = !Nullable.Equals(grid, _activeGrid);
+        if (!densityChanged && !gridChanged) return true;
+
+        SdlGpuFontSet? before = _fontSet, set = null;
+        TerminalGpuPipeline? pipeline = null;
+        if (DeviceGone(null)) return false; // nothing below may touch a lost device
+        try
+        {
+            CellStepForTesting?.Invoke("font");
+            set = BuildFontSet(density, grid, preview: false);
+            _glyphCache.Clear();
+            AdoptFontSet(set); // the pipeline draws its glyphs from the fields
+            if (_termPipeline != null)
+            {
+                CellStepForTesting?.Invoke("pipeline");
+                pipeline = CreateGpuPipeline();
+            }
+        }
+        catch (Exception ex)
+        {
+            DeviceGone(ex.Message);
+            if (before != null) AdoptFontSet(before);
+            _glyphCache.Clear();
+            set?.Dispose();
+            (_requestedDensity, _requestedGrid) = (_activeDensity, _activeGrid);
+            _waiting = Waiting.Nothing;
+            string reason = $"the {(gridChanged ? "cell grid" : "pixel density")} could not be changed ({ex.Message})";
+            _cellRefusal = new CellRefusal(reason, gridChanged);
+            Console.Error.WriteLine($"[SDLGpu] {reason}; the cell before it is kept.");
+            return false;
+        }
+
+        // Released before the old pipeline and set they were built for. An embedded surface may share the set.
         SDL3.SDL.WaitForGPUIdle(_device);
-        _termPipeline?.Dispose();
-        _termPipeline = null;
-        _glyphCache.Clear();
-        UnloadFont();
-
-        LoadFont(requested);
-        TryCreateGpuPipeline();
-        _activeDensity = requested;
-        DensityRebuilds++;
+        ReleaseEmbedded();
+        ReleaseCellFace();
+        DisposeUiText();
+        TerminalGpuPipeline? old = _termPipeline;
+        _termPipeline = pipeline;
+        old?.Dispose();
+        before?.Dispose();
+        _activeDensity = density;
+        _uploadsLost = false;
+        _compositedFrame = -1;
+        if (densityChanged) DensityRebuilds++;
+        if (gridChanged) GridRebuilds++;
 
         if (_options.DiagnosticsEnabled)
             Console.Error.WriteLine(
-                $"[SDLGpu] pixelDensity change → {_metrics.Describe()} " +
+                $"[SDLGpu] {(densityChanged ? "pixelDensity" : "cell grid")} change → {_metrics.Describe()} " +
                 $"atlas={_termPipeline?.AtlasSize ?? 0}px/{_termPipeline?.AtlasCapacity ?? 0} slots");
+        return true;
     }
+
+    /// <summary>The present mode asked for (null: SDL's default is kept) and the one the swapchain has.</summary>
+    internal SDL3.SDL.GPUPresentMode? RequestedPresentMode => _options.PresentMode;
+
+    /// <summary>VSync after the window is claimed, until SDL accepted another mode.</summary>
+    internal SDL3.SDL.GPUPresentMode EffectivePresentMode { get; private set; } = SDL3.SDL.GPUPresentMode.VSync;
 
     private void ApplyPresentMode(SDL3.SDL.GPUPresentMode presentMode)
     {
+        SdlNativeCalls.Record("SDL_WindowSupportsGPUPresentMode");
         if (!SDL3.SDL.WindowSupportsGPUPresentMode(_device, _window, presentMode))
         {
             Console.Error.WriteLine(
@@ -524,9 +825,11 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
             return;
         }
 
+        SdlNativeCalls.Record("SDL_SetGPUSwapchainParameters");
         bool ok = SDL3.SDL.SetGPUSwapchainParameters(
             _device, _window, SDL3.SDL.GPUSwapchainComposition.SDR, presentMode);
 
+        if (ok) EffectivePresentMode = presentMode;
         if (!ok)
             Console.Error.WriteLine(
                 $"[SDLGpu] SetGPUSwapchainParameters failed: {SDL3.SDL.GetError()}");
@@ -544,6 +847,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
             $"platform={RuntimeInformation.OSDescription} " +
             $"arch={RuntimeInformation.ProcessArchitecture}");
 
+        SdlNativeCalls.Record("SDL_GetWindowDisplayScale");
         SDL3.SDL.GetWindowSize(window, out int logW, out int logH);
         SDL3.SDL.GetWindowSizeInPixels(window, out int pixW, out int pixH);
         Console.Error.WriteLine(
@@ -554,9 +858,8 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         Console.Error.WriteLine($"[SDLGpu] {_metrics.Describe()}");
 
         Console.Error.WriteLine(
-            $"[SDLGpu] mode={(_options.Continuous ? "continuous" : "on-demand")} " +
-            $"allowedFrames={_options.AllowedFramesInFlight?.ToString() ?? "(default)"} " +
-            $"presentMode={_options.PresentMode?.ToString() ?? "(default)"}");
+            $"[SDLGpu] allowedFrames={_options.AllowedFramesInFlight?.ToString() ?? "(default)"} " +
+            $"presentMode={_options.PresentMode?.ToString() ?? "(default)"} effectivePresentMode={EffectivePresentMode}");
 
         Console.Error.WriteLine(
             $"[SDLGpu] swapchainFormat={SDL3.SDL.GetGPUSwapchainTextureFormat(_device, window)}");
@@ -578,110 +881,41 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         _cursorType = cursorType;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Render thread — compositing and GPU work on a background thread
-    // ─────────────────────────────────────────────────────────────────────────
+    /// <summary>The problem a check reports when the renderer was closed before it (never remembered).</summary>
+    internal const string PixelFaceCheckClosed = "the renderer is closed";
 
-    // Render() copies a snapshot of the ScreenBuffer, signals the render thread,
-    // and returns immediately so the driver's event loop is never blocked by CPU
-    // compositing or GPU submit latency. The render thread also owns all SDL_TTF
-    // glyph-rendering calls, which must come from a single thread.
-
-    private Thread?                          _renderThread;
-    private readonly SemaphoreSlim           _frameReady = new(0, 1);
-    private readonly CancellationTokenSource _renderCts  = new();
-
-    // Snapshot — written by main thread, copied by render thread (both under _snapLock).
-    private readonly object _snapLock = new();
-    private ScreenBuffer?   _snap;
-    private uint            _snapCols;
-    private uint            _snapRows;
-    private long            _snapFrame;  // frames submitted so far; identifies the snapshot
-
-    // Private render-thread buffer — populated from snapshot; main thread never touches it.
-    private ScreenBuffer? _privateBuf;
-    private uint          _privateCols;
-    private uint          _privateRows;
-
-    // Timestamp (Stopwatch ticks) written by SubmitFrame, read by RenderLoop to measure
-    // render-thread wake latency (OS scheduling delay between signal and actual wakeup).
-    private long _submitTimestamp;
-
-    internal void StartRenderThread()
+    /// <summary>
+    /// Whether <paramref name="bytes"/> is a TrueType pixel face of <paramref name="width"/> x
+    /// <paramref name="height"/> source pixels (<see cref="SdlTtfPixelFace.TryOpen"/>): the baseline, or why not. SDL_ttf
+    /// work, so it runs here and now on the window's thread; <see cref="Rendering.Fonts.SdlThemeGridResolver"/> remembers
+    /// the answer by the font's content.
+    /// </summary>
+    internal (int Baseline, string? Problem) CheckPixelFace(byte[] bytes, int width, int height)
     {
-        _renderThread = new Thread(RenderLoop)
+        if (_disposed) return (0, PixelFaceCheckClosed);
+        AssertOwner();
+        if (!_ttfInitialized)
         {
-            IsBackground = true,
-            Name         = "SDLGpu.Render",
-        };
-        _renderThread.Start();
+            SdlNativeCalls.Record("TTF_Init");
+            if (!SDL3.TTF.Init()) return (0, $"SDL_ttf init failed: {SDL3.SDL.GetError()}");
+            _ttfInitialized = true;
+        }
+        using SdlTtfPixelFace? face = SdlTtfPixelFace.TryOpen(bytes, width, height, out string? problem);
+        return face == null ? (0, problem ?? "it is no pixel face") : (face.Baseline, null);
     }
 
-    private void SubmitFrame(ScreenBuffer screenBuffer, uint cols, uint rows)
-    {
-        if (_renderCts.IsCancellationRequested) return;
-        lock (_snapLock)
-        {
-            if (_snap == null || _snapCols != cols || _snapRows != rows)
-                _snap = new ScreenBuffer((ushort)cols, (ushort)rows);
-            _snapCols = cols;
-            _snapRows = rows;
-            for (uint row = 0; row < rows; row++)
-                for (uint col = 0; col < cols; col++)
-                    _snap.SetChar(col, row, screenBuffer.GetChar(col, row));
-            _snapGraphics = GraphicsFrame;
-            _snapFrame++;
-            PinCaptureFrame(cols, rows);
-        }
-        if (_frameReady.CurrentCount == 0)
-        {
-            Interlocked.Exchange(ref _submitTimestamp, Stopwatch.GetTimestamp());
-            _frameReady.Release();
-        }
-    }
-
-    private void RenderLoop()
-    {
-        while (true)
-        {
-            try   { _frameReady.Wait(_renderCts.Token); }
-            catch (OperationCanceledException) { break; }
-            if (_renderCts.IsCancellationRequested) break;
-
-            if (_options.DiagnosticsEnabled)
-            {
-                long wakeTs   = Stopwatch.GetTimestamp();
-                long submitTs = Interlocked.Read(ref _submitTimestamp);
-                if (submitTs != 0)
-                    _diag.RecordWakeLatency(Stopwatch.GetElapsedTime(submitTs, wakeTs));
-            }
-
-            uint cols, rows;
-            lock (_snapLock)
-            {
-                cols = _snapCols;
-                rows = _snapRows;
-                if (_privateBuf == null || _privateCols != cols || _privateRows != rows)
-                {
-                    _privateBuf  = new ScreenBuffer((ushort)cols, (ushort)rows);
-                    _privateCols = cols;
-                    _privateRows = rows;
-                }
-                for (uint row = 0; row < rows; row++)
-                    for (uint col = 0; col < cols; col++)
-                        _privateBuf.SetChar(col, row, _snap!.GetChar(col, row));
-                _frameGraphics = _snapGraphics;
-            }
-            _frameEffect = _displayEffect;
-            RenderSync(_privateBuf!, 0, 0, cols, rows);
-            ServeCaptureRequest();
-        }
-    }
+    /// <summary>The base font's logical cell (the reference of a theme grid). Valid after the first font load.</summary>
+    internal (int Width, int Height) BaseLogicalCell => (_logicalCellWidth, _logicalCellHeight);
 
     // ─────────────────────────────────────────────────────────────────────────
-    // IRenderer — non-blocking submit; actual work runs on the render thread
+    // IRenderer
     // ─────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Pins the cells and tries once to present them (<see cref="SubmitFrame"/>). A frame that finds no swapchain image
+    /// is kept and presented by a later pump. It does not ask to wait for one, but SDL may (<see cref="GpuFrameCalls"/>),
+    /// and a frame that needs larger buffers, another cell or a new pipeline waits for the GPU to be idle.
+    /// </summary>
     public void Render(
         ScreenBuffer screenBuffer,
         uint regionX, uint regionY, uint regionWidth, uint regionHeight)
@@ -689,127 +923,78 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         SubmitFrame(screenBuffer, regionWidth, regionHeight);
     }
 
-    private void RenderSync(
-        ScreenBuffer screenBuffer,
-        uint regionX, uint regionY, uint regionWidth, uint regionHeight)
+    // ── drawing a frame, for the window and for captures ────────────────────
+    // PrepareFrame, then a command buffer, then DrawFrame into any texture of _targetFormat. Neither knows the window, its
+    // swapchain or who asked: the presenter (Present) and a capture (StartCapture) bring the target and submit. A preview
+    // surface is not drawn here but inside DrawFrame, by a pipeline of its own: it has another cell, no palette, effect or
+    // hover, and shows nothing sooner than a classic picture. What it has in common is TerminalGpuPipeline.RenderFrame.
+
+    // Everything of a frame that may wait for the GPU, allocate or fail before a command buffer exists.
+    private void PrepareFrame(PinnedFrame frame)
     {
-        if (_device == IntPtr.Zero) return;
-
-        ApplyPendingDensity();
-
-        var frameSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-
+        PreparingForTesting?.Invoke();
+        if (_uploadsLost) RebuildPipeline();
         if (_termPipeline != null)
         {
-            // Grow vertex buffers before acquiring a command buffer (requires WaitForGPUIdle).
-            _termPipeline.EnsureCapacity(regionWidth, regionHeight);
-
-            // GPU pipeline path: no CPU compositing, vertex data built on GPU.
-            IntPtr cmdBuf = SDL3.SDL.AcquireGPUCommandBuffer(_device);
-            if (cmdBuf == IntPtr.Zero)
-            {
-                Console.Error.WriteLine($"[SDLGpu] AcquireGPUCommandBuffer failed: {SDL3.SDL.GetError()}");
-                return;
-            }
-
-            var swapSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-            bool acquired = SDL3.SDL.WaitAndAcquireGPUSwapchainTexture(
-                cmdBuf, _window, out IntPtr swapTex, out uint swapW, out uint swapH);
-            swapSw?.Stop();
-
-            if (!acquired || swapTex == IntPtr.Zero)
-            {
-                SDL3.SDL.SubmitGPUCommandBuffer(cmdBuf);
-                _diag.RecordSwapchainSkipped();
-                Interlocked.Increment(ref _framesSkipped);
-                return;
-            }
-            if (swapSw != null) _diag.RecordAcquireSwapchain(swapSw.Elapsed);
-
-            GpuGridLayout shaderLayout = GpuGridLayout.Compute(
-                (int)swapW, (int)swapH, (int)regionWidth, (int)regionHeight,
-                _cellWidth, _cellHeight);
-            LogGridScalingIfChanged(shaderLayout, regionWidth, regionHeight, "shader");
-
-            _termPipeline.SetGraphics(_frameGraphics, GraphicsScale);
-            var (vertexBuild, gpuRecord) = _termPipeline.RenderFrame(
-                cmdBuf, swapTex, swapW, swapH,
-                screenBuffer, regionWidth, regionHeight,
-                _cursorX, _cursorY, _cursorType, _physicalPalette, _frameEffect, _metrics.Density);
-            _presentedEffect = _termPipeline.LastDrawnEffect;
-            if (_options.DiagnosticsEnabled)
-            {
-                _diag.RecordVertexBuild(vertexBuild);
-                _diag.RecordRenderPass(gpuRecord);
-            }
-
-            var submitSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-            SDL3.SDL.SubmitGPUCommandBuffer(cmdBuf);
-            submitSw?.Stop();
-            if (submitSw != null) _diag.RecordSubmit(submitSw.Elapsed);
-            Interlocked.Increment(ref _framesPresented);
-
-            frameSw?.Stop();
-            if (frameSw != null) _diag.RecordFrame(frameSw.Elapsed);
-            _diag.MaybeReportSummary();
+            _termPipeline.EnsureCapacity(frame.Columns, frame.Rows);
+            EnsureEmbedded(frame.Embedded);
+            // Classic, also while no swapchain image can be had. A frame that merely lacks its scene keeps the font.
+            if (frame.Scene == null && !_styledEnabled) ReleaseCellFace();
             return;
         }
+        EnsureScreenTexture(frame.Columns * (uint)_cellWidth, frame.Rows * (uint)_cellHeight);
+        if (_compositedFrame == frame.Frame) return; // the same frame, tried again
+        var composite = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
+        CompositeFrame(frame);
+        _compositedFrame = frame.Frame;
+        if (composite != null) _diag.RecordComposite(composite.Elapsed);
+    }
 
-        // CPU compositing fallback (original path).
-        uint screenW = regionWidth  * (uint)_cellWidth;
-        uint screenH = regionHeight * (uint)_cellHeight;
-        EnsureScreenTexture(screenW, screenH);
-        if (_screenTex == IntPtr.Zero) return;
+    // The frame whose pixels _cpuPixels holds (-1: none that is presented).
+    private long _compositedFrame = -1;
 
-        // Step 1: composite full screen into CPU pixel buffer.
-        var compositeSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-        CompositeScreen(screenBuffer, regionX, regionY, regionWidth, regionHeight, screenW);
-        RasterizeGraphics(_frameGraphics, screenW, screenH);
-        ApplyDisplayEffect(_frameEffect, screenW, screenH);
-        compositeSw?.Stop();
-        if (compositeSw != null) _diag.RecordComposite(compositeSw.Elapsed);
+    /// <summary>What <see cref="DrawFrame"/> recorded: the effect and palette stage that were really used, and its time.</summary>
+    private readonly record struct DrawnFrame(bool Shader, bool Styled, GpuDisplayEffect Effect, GpuPaletteStageKind Palette,
+        TimeSpan VertexBuild, TimeSpan Record);
 
-        // Step 2: acquire GPU command buffer + swapchain texture.
-        IntPtr cmdBuf2 = SDL3.SDL.AcquireGPUCommandBuffer(_device);
-        if (cmdBuf2 == IntPtr.Zero)
+    /// <summary>
+    /// Records a prepared <paramref name="frame"/> into <paramref name="target"/>, a texture of <see cref="_targetFormat"/>,
+    /// by the shader pipeline or the CPU fallback. Throws when the picture is not complete; no pass is open then, and what
+    /// becomes of the command buffer is the caller's business.
+    /// </summary>
+    private DrawnFrame DrawFrame(IntPtr commandBuffer, IntPtr target, uint targetW, uint targetH, PinnedFrame frame)
+    {
+        if (_termPipeline is not { } pipeline)
         {
-            Console.Error.WriteLine($"[SDLGpu] AcquireGPUCommandBuffer failed: {SDL3.SDL.GetError()}");
-            return;
+            long start = Stopwatch.GetTimestamp();
+            RecordFallbackFrame(commandBuffer, target, targetW, targetH, frame.Columns, frame.Rows,
+                frame.Columns * (uint)_cellWidth, frame.Rows * (uint)_cellHeight);
+            return new DrawnFrame(false, false, CpuFallbackEffect(frame.Effect),
+                frame.Palette.IsIdentity ? GpuPaletteStageKind.None : GpuPaletteStageKind.FinalFrame,
+                TimeSpan.Zero, Stopwatch.GetElapsedTime(start));
         }
+        LogGridScalingIfChanged(GpuGridLayout.Compute((int)targetW, (int)targetH, (int)frame.Columns, (int)frame.Rows,
+            _cellWidth, _cellHeight), frame.Columns, frame.Rows, "shader");
+        pipeline.SetGraphics(frame.Graphics, GraphicsScale);
+        if (frame.Scene != null) PrepareStyledTheme(frame.Theme);
+        pipeline.SetStyled(frame.Scene, frame.Theme);
+        pipeline.SetStyledHover(frame.Hover.X, frame.Hover.Y);
+        pipeline.SetEmbedded(RecordEmbedded(commandBuffer, frame.Embedded));
+        (TimeSpan vertexBuild, TimeSpan gpuRecord) = pipeline.RenderFrame(commandBuffer, target, targetW, targetH,
+            frame.Buffer, frame.Columns, frame.Rows, frame.CursorX, frame.CursorY, frame.CursorType,
+            frame.Palette, frame.Effect, _metrics.Density);
+        if (!pipeline.LastFrameDrawn) throw new InvalidOperationException($"the vertex buffers could not be written: {SDL3.SDL.GetError()}");
+        return new DrawnFrame(true, pipeline.LastFrameStyled, pipeline.LastDrawnEffect, pipeline.LastPaletteStage, vertexBuild, gpuRecord);
+    }
 
-        var swapSw2 = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-        bool acquired2 = SDL3.SDL.WaitAndAcquireGPUSwapchainTexture(
-            cmdBuf2, _window, out IntPtr swapTex2, out uint swapW2, out uint swapH2);
-        swapSw2?.Stop();
-
-        if (!acquired2 || swapTex2 == IntPtr.Zero)
-        {
-            // GPU error or window minimized — no swapchain image to render into.
-            SDL3.SDL.SubmitGPUCommandBuffer(cmdBuf2);
-            _diag.RecordSwapchainSkipped();
-            Interlocked.Increment(ref _framesSkipped);
-            return;
-        }
-
-        if (swapSw2 != null) _diag.RecordAcquireSwapchain(swapSw2.Elapsed);
-
-        // Step 3: upload CPU pixels → screen texture; clear the target; blit 1:1 → swapchain.
-        var passSw2 = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-        RecordFallbackFrame(cmdBuf2, swapTex2, swapW2, swapH2, regionWidth, regionHeight, screenW, screenH);
-        _presentedEffect = CpuFallbackEffect(_frameEffect);
-        passSw2?.Stop();
-        if (passSw2 != null) _diag.RecordRenderPass(passSw2.Elapsed);
-
-        // Step 4: submit.
-        var submitSw2 = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-        SDL3.SDL.SubmitGPUCommandBuffer(cmdBuf2);
-        submitSw2?.Stop();
-        if (submitSw2 != null) _diag.RecordSubmit(submitSw2.Elapsed);
-        Interlocked.Increment(ref _framesPresented);
-
-        frameSw?.Stop();
-        if (frameSw != null) _diag.RecordFrame(frameSw.Elapsed);
-        _diag.MaybeReportSummary();
+    // The CPU fallback's picture of a frame: cells, graphics, palette and effect, all of them the frame's own.
+    private void CompositeFrame(PinnedFrame frame)
+    {
+        uint width = frame.Columns * (uint)_cellWidth, height = frame.Rows * (uint)_cellHeight;
+        CompositeScreen(frame.Buffer, 0, 0, frame.Columns, frame.Rows, width, frame.CursorX, frame.CursorY, frame.CursorType);
+        RasterizeGraphics(frame.Graphics, width, height);
+        ApplyCpuPhysicalPalette(frame.Palette, width, height);
+        ApplyDisplayEffect(frame.Effect, width, height);
     }
 
     /// <summary>
@@ -827,7 +1012,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
             (int)targetW, (int)targetH, (int)regionWidth, (int)regionHeight, _cellWidth, _cellHeight);
         LogGridScalingIfChanged(fallbackLayout, regionWidth, regionHeight, "cpu-fallback");
 
-        ClearSwapchain(cmdBuf, target);
+        ClearTarget(cmdBuf, target, s_black);
         BlitToSwapchain(cmdBuf, target, in fallbackLayout);
     }
 
@@ -884,6 +1069,21 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     /// </summary>
     internal void LoadFontForTesting() => LoadFont(1f);
 
+    /// <summary>As <see cref="LoadFontForTesting()"/> at <paramref name="density"/> drawable pixels per window coordinate.</summary>
+    internal void LoadFontForTesting(float density) => LoadFont(density);
+
+    /// <summary>As <see cref="LoadFontForTesting(float)"/> with the cell of <paramref name="themeGrid"/> (null: base).</summary>
+    internal void LoadFontForTesting(float density, SdlBitmapGrid? themeGrid)
+    {
+        ReleaseEmbedded(); // a surface may share the set that goes
+        UnloadFont();
+        _glyphCache.Clear();
+        LoadFont(density, themeGrid);
+    }
+
+    /// <summary>The cell font file (tests).</summary>
+    internal string FontPathForTesting => _fontPath;
+
     /// <summary>
     /// Runs the CPU-compositing fallback for a full frame into a fresh pixel buffer and returns it
     /// (RGBA8, <c>cols * CellWidth</c> pixels wide). No GPU upload happens. For driver-output qualification.
@@ -898,8 +1098,20 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         _cpuPixels = new byte[screenW * rows * (uint)_cellHeight * 4];
         CompositeScreen(buf, 0, 0, cols, rows, screenW);
         RasterizeGraphics(graphics, screenW, rows * (uint)_cellHeight);
+        ApplyCpuPhysicalPalette(_physicalPalette, screenW, rows * (uint)_cellHeight);
         ApplyDisplayEffect(_displayEffect, screenW, rows * (uint)_cellHeight);
         return _cpuPixels;
+    }
+
+    /// <summary>
+    /// CPU-fallback physical palette: the same final-frame transform as the shader pass, once, on the
+    /// composed <c>_cpuPixels</c> (cells drawn with the VGA table, then graphics), before the display effect.
+    /// Default does nothing.
+    /// </summary>
+    private void ApplyCpuPhysicalPalette(GpuPhysicalPalette palette, uint width, uint height)
+    {
+        if (palette.IsIdentity) return;
+        palette.TransformRgba(_cpuPixels.AsSpan(0, (int)(width * height * 4)));
     }
 
     // CPU-composite fallback: graphics go into the composed frame before the display effect, as in the shader path.
@@ -942,16 +1154,16 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         uint regionX, uint regionY, uint regionWidth, uint regionHeight,
         uint screenW, int cursorX, int cursorY, ushort cursorType)
     {
-        // One read per composited frame: a concurrent palette change applies to the next frame
-        // instead of tearing this one.
-        ReadOnlySpan<uint> palette = _physicalPalette.ArgbSpan;
+        // Cells are composed with the VGA table; the selected physical palette is applied afterwards to the
+        // whole composed frame (ApplyCpuPhysicalPalette), exactly once.
+        ReadOnlySpan<uint> palette = GpuPhysicalPalette.Default.ArgbSpan;
         for (uint row = regionY; row < regionY + regionHeight; row++)
         {
             for (uint col = regionX; col < regionX + regionWidth; col++)
             {
                 TScreenChar cell = buf.GetChar(col, row);
-                byte attr = (byte)(cell.Attr & 0xFF);
-                var (fgArgb, bgArgb) = DecodeAttr(palette, attr);
+                // Explicit RGB channels are drawn exactly (the final-frame physical palette still applies).
+                var (fgArgb, bgArgb) = TScreenCellColors.Resolve(cell, palette);
 
                 bool isCursor = cursorType != 0 && (int)col == cursorX && (int)row == cursorY;
                 if (isCursor) (fgArgb, bgArgb) = (bgArgb, fgArgb);
@@ -961,7 +1173,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
                 if (isCursor && cursorType < 100)
                 {
-                    var (origFg, origBg) = DecodeAttr(palette, attr);
+                    var (origFg, origBg) = TScreenCellColors.Resolve(cell, palette);
                     FillCellRect(col, row, origBg, screenW);
                     FillUnderlineBar(col, row, origFg, screenW);
                     fgArgb = origFg;
@@ -1002,9 +1214,8 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
                 span++;
             SdlClusterGlyph? glyph = GetCluster(cell.GetText(scratch), width);
             if (glyph == null) continue;
-            byte attr = (byte)(cell.Attr & 0xFF);
             bool block = cursorType >= 100 && (int)col == cursorX && (int)row == cursorY;
-            var (fg, bg) = DecodeAttr(palette, attr);
+            var (fg, bg) = TScreenCellColors.Resolve(cell, palette);
             BlendCluster(col, row, span, glyph, block ? bg : fg, screenW);
         }
     }
@@ -1139,28 +1350,14 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     public GlyphPhase PhaseForCell(int column, int row, int cellWidth, int cellHeight) =>
         _generatedGlyphs.Generator.PhaseForCell(column, row);
 
-    public GpuGlyphKey CreateKey(char ch, GlyphPhase phase)
-    {
-        if (!_generatedGlyphs.Generator.RequiresPhase(ch))
-            return GpuGlyphKey.PhaseIndependent(ch);
+    public GpuGlyphKey CreateKey(char ch, GlyphPhase phase) => SdlGpuFontSet.KeyFor(_generatedGlyphs, ch, phase);
 
-        GlyphPhase normalized = phase.Normalized();
-        return new GpuGlyphKey((uint)ch, normalized.X, normalized.Y);
-    }
-
-    /// <summary>Cell-sized alpha mask for <paramref name="key"/>, memoised.</summary>
-    public byte[]? GetAlpha(GpuGlyphKey key)
-    {
-        if (_glyphCache.TryGetValue(key, out byte[]? cached)) return cached;
-
-        if (_glyphCache.Count >= MaxGlyphCacheSize) _glyphCache.Clear();
-
-        char ch = key.Character;
-        byte[]? alpha = TryGenerateGlyphAlpha(ch, key.Phase) ?? RenderGlyphToAlpha(ch);
-
-        _glyphCache[key] = alpha;
-        return alpha;
-    }
+    /// <summary>
+    /// Cell-sized alpha mask for <paramref name="key"/>, memoised. The source order (bitmap base font, built-in
+    /// graphics, outline face) is <see cref="SdlGpuFontSet.AlphaFor"/>, shared with a preview's own font set.
+    /// </summary>
+    public byte[]? GetAlpha(GpuGlyphKey key) =>
+        SdlGpuFontSet.AlphaFor(_glyphCache, _baseCells, _generatedGlyphs, _cellGlyphs, _cellWidth, _cellHeight, key);
 
     /// <summary>
     /// Convenience overload for the CPU-compositing fallback, which works in cell coordinates
@@ -1170,23 +1367,6 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     private byte[]? GetOrCreateGlyphAlpha(char ch, GlyphPhase phase) =>
         GetAlpha(CreateKey(ch, phase));
 
-    /// <summary>Generated CP437 B0-DF alpha, or <c>null</c> when the character is out of range.</summary>
-    private byte[]? TryGenerateGlyphAlpha(char ch, GlyphPhase phase)
-    {
-        if (!_generatedGlyphs.TryGet(ch, phase, out AlphaBitmap bitmap))
-            return null;
-
-        GeneratedGlyphValidator.EnsureExpectedSize(bitmap, _cellWidth, _cellHeight, ch);
-        return bitmap.Alpha;
-    }
-
-    /// <summary>
-    /// Cell-sized font glyph mask from the shared <see cref="SdlCellGlyphRasterizer"/>: the same
-    /// bytes SDLRenderer tints, so both back-ends agree about where a font glyph sits in its cell.
-    /// Generated B0-DF glyphs never reach this method.
-    /// </summary>
-    private byte[]? RenderGlyphToAlpha(char ch) => _cellGlyphs?.Rasterize(ch);
-
     // ─────────────────────────────────────────────────────────────────────────
     // GPU screen texture management
     // ─────────────────────────────────────────────────────────────────────────
@@ -1194,6 +1374,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     private void EnsureScreenTexture(uint w, uint h)
     {
         if (_screenTex != IntPtr.Zero && _screenTexW == w && _screenTexH == h) return;
+        (_screenTexW, _screenTexH) = (0, 0); // until both the texture and its upload buffer are there
 
         if (_screenTex != IntPtr.Zero)
         {
@@ -1222,12 +1403,8 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
 
         if (_screenTex == IntPtr.Zero)
         {
-            Console.Error.WriteLine($"[SDLGpu] CreateGPUTexture({w}x{h}) failed: {SDL3.SDL.GetError()}");
-            return;
+            throw new InvalidOperationException($"the screen texture {w}x{h} could not be created: {SDL3.SDL.GetError()}");
         }
-
-        _screenTexW = w;
-        _screenTexH = h;
 
         uint byteSize = w * h * 4;
         var tbInfo = new SDL3.SDL.GPUTransferBufferCreateInfo
@@ -1238,21 +1415,24 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
         _transferBuf = SDL3.SDL.CreateGPUTransferBuffer(_device, in tbInfo);
 
         if (_transferBuf == IntPtr.Zero)
-            Console.Error.WriteLine($"[SDLGpu] CreateGPUTransferBuffer failed: {SDL3.SDL.GetError()}");
+            throw new InvalidOperationException($"the screen upload buffer could not be created: {SDL3.SDL.GetError()}");
 
         _cpuPixels = new byte[byteSize];
+        _compositedFrame = -1;
+        (_screenTexW, _screenTexH) = (w, h); // only now: a failure above is tried again
     }
 
     private void UploadScreenTexture(IntPtr cmdBuf, uint w, uint h)
     {
-        if (_transferBuf == IntPtr.Zero || _screenTex == IntPtr.Zero) return;
-
-        IntPtr mapped = SDL3.SDL.MapGPUTransferBuffer(_device, _transferBuf, false);
-        if (mapped == IntPtr.Zero) return;
+        // Cycled: an earlier frame may still be uploading from it.
+        IntPtr mapped = SDL3.SDL.MapGPUTransferBuffer(_device, _transferBuf, true);
+        if (mapped == IntPtr.Zero)
+            throw new InvalidOperationException($"the screen upload buffer could not be written: {SDL3.SDL.GetError()}");
 
         Marshal.Copy(_cpuPixels, 0, mapped, _cpuPixels.Length);
         SDL3.SDL.UnmapGPUTransferBuffer(_device, _transferBuf);
 
+        SdlNativeCalls.Record("SDL_BeginGPUCopyPass");
         IntPtr copyPass = SDL3.SDL.BeginGPUCopyPass(cmdBuf);
         var src = new SDL3.SDL.GPUTextureTransferInfo
         {
@@ -1277,7 +1457,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     /// Copies the grid-sized screen texture into the swapchain 1:1.
     /// <para>
     /// Source and destination rectangles are the same size, so no scaling happens. The letterbox
-    /// area keeps the clear colour written by <see cref="ClearSwapchain"/> just before this.
+    /// area keeps the clear colour written by <see cref="ClearTarget"/> just before this.
     /// </para>
     /// </summary>
     private void BlitToSwapchain(IntPtr cmdBuf, IntPtr swapTex, in GpuGridLayout layout)
@@ -1307,7 +1487,7 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
                 // Same anchor as the shader path's viewport: top-left, letterbox right/bottom.
                 X = (uint)layout.ViewportX, Y = (uint)layout.ViewportY, W = copyW, H = copyH,
             },
-            LoadOp   = SDL3.SDL.GPULoadOp.Load,   // keep the letterbox clear from ClearSwapchain
+            LoadOp   = SDL3.SDL.GPULoadOp.Load,   // keep the letterbox clear from ClearTarget
             FlipMode = SDL3.SDL.FlipMode.None,
             Filter   = OneToOneBlitFilter,
             Cycle    = false,
@@ -1330,20 +1510,21 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     /// pass clear.
     /// </para>
     /// </summary>
-    private static void ClearSwapchain(IntPtr cmdBuf, IntPtr swapTex)
+    private static void ClearTarget(IntPtr cmdBuf, IntPtr target, SDL3.SDL.FColor color)
     {
         var colorTarget = new SDL3.SDL.GPUColorTargetInfo
         {
-            Texture           = swapTex,
+            Texture           = target,
             MipLevel          = 0,
             LayerOrDepthPlane = 0,
-            ClearColor        = new SDL3.SDL.FColor { R = 0f, G = 0f, B = 0f, A = 1f },
+            ClearColor        = color,
             LoadOp            = SDL3.SDL.GPULoadOp.Clear,
             StoreOp           = SDL3.SDL.GPUStoreOp.Store,
             Cycle             = false,
         };
 
         // A span over the stack struct: no per-frame array.
+        SdlNativeCalls.Record("SDL_BeginGPURenderPass");
         IntPtr pass = SDL3.SDL.BeginGPURenderPass(
             cmdBuf, new ReadOnlySpan<SDL3.SDL.GPUColorTargetInfo>(in colorTarget), 1u, IntPtr.Zero);
         SDL3.SDL.EndGPURenderPass(pass);
@@ -1365,96 +1546,52 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
     // Clear-only frame (fallback before AllocateScreenBuffer is called)
     // ─────────────────────────────────────────────────────────────────────────
 
+    private static readonly SDL3.SDL.FColor s_black = new() { R = 0f, G = 0f, B = 0f, A = 1f };
+
     // Navy-blue clear — visually confirms the GPU path is active.
-    private SDL3.SDL.FColor _clearColor = new() { R = 0.12f, G = 0.20f, B = 0.45f, A = 1.0f };
-
-    public bool RenderFrame()
-    {
-        var frameSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-
-        IntPtr cmdBuf = SDL3.SDL.AcquireGPUCommandBuffer(_device);
-        if (cmdBuf == IntPtr.Zero)
-        {
-            Console.Error.WriteLine($"[SDLGpu] AcquireGPUCommandBuffer failed: {SDL3.SDL.GetError()}");
-            return false;
-        }
-
-        var swapSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-        bool acquired = SDL3.SDL.WaitAndAcquireGPUSwapchainTexture(
-            cmdBuf, _window, out IntPtr swapTex, out _, out _);
-        swapSw?.Stop();
-
-        if (!acquired || swapTex == IntPtr.Zero)
-        {
-            SDL3.SDL.SubmitGPUCommandBuffer(cmdBuf);
-            _diag.RecordSwapchainSkipped();
-            return false;
-        }
-
-        if (swapSw != null) _diag.RecordAcquireSwapchain(swapSw.Elapsed);
-
-        var passSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-        SDL3.SDL.GPUColorTargetInfo[] colorTargets = { new()
-        {
-            Texture           = swapTex,
-            MipLevel          = 0,
-            LayerOrDepthPlane = 0,
-            ClearColor        = _clearColor,
-            LoadOp            = SDL3.SDL.GPULoadOp.Clear,
-            StoreOp           = SDL3.SDL.GPUStoreOp.Store,
-            Cycle             = false,
-        }};
-        IntPtr pass = SDL3.SDL.BeginGPURenderPass(cmdBuf, colorTargets, 1u, IntPtr.Zero);
-        SDL3.SDL.EndGPURenderPass(pass);
-        passSw?.Stop();
-        if (passSw != null) _diag.RecordRenderPass(passSw.Elapsed);
-
-        var submitSw = _options.DiagnosticsEnabled ? Stopwatch.StartNew() : null;
-        SDL3.SDL.SubmitGPUCommandBuffer(cmdBuf);
-        submitSw?.Stop();
-        if (submitSw != null) _diag.RecordSubmit(submitSw.Elapsed);
-
-        frameSw?.Stop();
-        if (frameSw != null) _diag.RecordFrame(frameSw.Elapsed);
-        _diag.MaybeReportSummary();
-        return true;
-    }
+    private readonly SDL3.SDL.FColor _clearColor = new() { R = 0.12f, G = 0.20f, B = 0.45f, A = 1.0f };
 
     // ─────────────────────────────────────────────────────────────────────────
     // Disposal
     // ─────────────────────────────────────────────────────────────────────────
 
-    public void Dispose() => Dispose(TimeSpan.FromSeconds(2));
-
-    internal void Dispose(TimeSpan shutdownTimeout)
+    /// <summary>
+    /// Closes the renderer on the window's thread: a waiting frame is dropped, a capture is cancelled, and everything is
+    /// released after the GPU is idle. From another thread it throws before anything is touched, so the owner can still
+    /// close it. There is no thread to join.
+    /// </summary>
+    public void Dispose()
     {
         if (_disposed) return;
-
+        AssertCanClose();
         CancelDiagnosticCapture();
-        // Stop the render thread before releasing any GPU or TTF resources.
-        _renderCts.Cancel();
-        try { _frameReady.Release(); } catch (SemaphoreFullException) { }
-        if (_renderThread != null && !_renderThread.Join(shutdownTimeout))
-            throw new TimeoutException("The SDL GPU render worker has not stopped; its resources are retained. Retry shutdown after it exits.");
-        _renderThread = null;
+        _waiting = Waiting.Nothing;
         _disposed = true;
 
         _glyphCache.Clear();
 
+        // Lost while nothing was drawn: found out now, not by the teardown.
+        if (_deviceLost == null) DeviceGone(null);
+        if (_device != IntPtr.Zero && _deviceLost == null) SDL3.SDL.WaitForGPUIdle(_device);
+        ReleaseEmbedded();
         _termPipeline?.Dispose();
         _termPipeline = null;
+        EndShaderCross();
 
         UnloadFont();
         if (_ttfInitialized)
         {
+            SdlNativeCalls.Record("TTF_Quit");
             SDL3.TTF.Quit();
             _ttfInitialized = false;
         }
 
+        // SDL's teardown of a lost device can crash (see the failure rules): it is left to the end of the process.
+        // A host's device is the host's to give up: what is ours is released, which SDL only notes down.
+        if (_deviceLost != null && Host == null) _device = IntPtr.Zero;
         if (_device != IntPtr.Zero)
         {
-            SDL3.SDL.WaitForGPUIdle(_device);
-            // Captures whose completion was uncertain are safe to free only now.
+            // Captures whose completion was uncertain are safe to free only now: the GPU is idle.
             ReleaseRetainedCapturesAfterIdle();
 
             if (_screenTex != IntPtr.Zero)
@@ -1467,13 +1604,20 @@ internal sealed partial class SDLGpuRenderer : IRenderer, IDisposable, IGpuGlyph
                 SDL3.SDL.ReleaseGPUTransferBuffer(_device, _transferBuf);
                 _transferBuf = IntPtr.Zero;
             }
+            ReleaseHosted(ref _hosted);
+            ReleaseHosted(ref _hostedNext);
             if (_windowClaimed)
             {
+                SdlNativeCalls.Record("SDL_ReleaseWindowFromGPUDevice");
                 SDL3.SDL.ReleaseWindowFromGPUDevice(_device, _window);
                 _windowClaimed = false;
             }
 
-            SDL3.SDL.DestroyGPUDevice(_device);
+            if (Host == null)
+            {
+                SdlNativeCalls.Record("SDL_DestroyGPUDevice");
+                SDL3.SDL.DestroyGPUDevice(_device);
+            }
             _device = IntPtr.Zero;
         }
 

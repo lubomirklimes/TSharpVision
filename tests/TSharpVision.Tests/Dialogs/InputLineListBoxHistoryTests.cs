@@ -65,6 +65,9 @@ public sealed class InputLineListBoxHistoryTests : IDisposable
         il.SetState(Views.sfSelected, true);
 
         var ev = new TEvent { What = Events.evKeyDown };
+        ev.keyDown.keyCode = Keys.kbEnd;   // the focus has selected everything
+        il.HandleEvent(ref ev);
+        ev = new TEvent { What = Events.evKeyDown };
         ev.keyDown.keyCode = Keys.kbBack;
         il.HandleEvent(ref ev);
         Assert.Equal("ab", il.Data);

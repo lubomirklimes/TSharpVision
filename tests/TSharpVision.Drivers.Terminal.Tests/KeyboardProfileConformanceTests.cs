@@ -20,7 +20,7 @@ public sealed class KeyboardProfileConformanceTests
     /// <summary>A decoder whose terminal confirmed <paramref name="flags"/>; zero is a terminal without the protocol.</summary>
     private static TerminalInputDecoder Negotiated(int flags)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         if (flags == 0)
             decoder.Feed("\x1b[?62c"u8, _ => { });
@@ -308,7 +308,7 @@ public sealed class KeyboardProfileConformanceTests
     [Fact]
     public void WithoutNegotiationAnUnidentifiedKeyReportStaysUnpublished()
     {
-        Assert.Empty(Feed(new TerminalInputDecoder(), "\x1b[283u"));
+        Assert.Empty(Feed(new TerminalInputDecoder(() => 0), "\x1b[283u"));
         Assert.Empty(Feed(Negotiated(0), "\x1b[283u"));
     }
 }

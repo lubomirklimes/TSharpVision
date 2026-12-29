@@ -6,6 +6,7 @@ namespace TSharpVision.Terminal;
 /// Scriptable in-memory session for tests and demonstrations: output is whatever <see cref="Emit(string)"/> produces,
 /// input is recorded.
 /// </summary>
+/// <remarks>For a terminal view that shows text of the application itself, and for simple tests. A test that depends on how a process starts, ends and is disposed uses <see cref="FakePtyTerminalSession"/>.</remarks>
 public sealed class InMemoryTerminalSession : ITerminalSession, IResizableTerminalSession, IInterruptibleTerminalSession
 {
     private readonly object _gate = new();

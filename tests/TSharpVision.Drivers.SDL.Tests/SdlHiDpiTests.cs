@@ -406,7 +406,7 @@ public sealed class SdlHiDpiDriverTests
     }
 
     [Fact]
-    public void GpuRenderer_density_request_is_deferred_to_the_render_thread()
+    public void GpuRenderer_density_request_is_applied_only_with_the_next_frame()
     {
         var renderer = new SDLGpuRenderer(IntPtr.Zero, new SDLGpuOptions());
         Set(renderer, "_logicalCellWidth", 12);
@@ -418,9 +418,9 @@ public sealed class SdlHiDpiDriverTests
 
         Assert.Equal((12, 24), (next.PixelWidth, next.PixelHeight));
         Assert.Equal(1f, Get<float>(renderer, "_requestedDensity"));
-        Assert.Equal(2f, Get<float>(renderer, "_activeDensity")); // nothing rasterised on the caller's thread
+        Assert.Equal(2f, Get<float>(renderer, "_activeDensity")); // nothing rasterised by the request
         Assert.Equal(0, renderer.DensityRebuilds);
-        renderer.Dispose(TimeSpan.Zero);
+        renderer.Dispose();
     }
 
     [Fact]

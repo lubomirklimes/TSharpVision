@@ -249,6 +249,25 @@ public sealed class ComboBoxModalTests : IDisposable
     }
 
     [Fact]
+    public void Deleting_the_selected_text_is_one_change()
+    {
+        var events = new ComboEvents(_d.Encoding);
+        _d.Encoding.Select();
+        Step(() => Type("UTF-8"));
+        Step(() =>
+        {
+            Assert.Equal(5, events.Text);
+            TEvent home = Key(Keys.kbHome);
+            home.keyDown.controlKeyState = Keys.kbShift;
+            Send(home, Key(Keys.kbBack), Key(Keys.kbEsc));
+        });
+
+        Assert.Equal(Views.cmCancel, Run());
+        Assert.Equal("", _d.Encoding.Text);
+        Assert.Equal(6, events.Text);
+    }
+
+    [Fact]
     public void Typing_an_item_selects_it_and_editing_away_clears_the_selection()
     {
         var events = new ComboEvents(_d.Encoding);

@@ -329,6 +329,8 @@ public ref struct TVWrite
             {
                 var cell = src[i];
                 cell.Attr = applyShadow(getAttr(cell));
+                // The shadow is a new palette colour; explicit RGB of the shadowed cell is not drawn in it.
+                cell.ResetRgbColors();
                 dst[idx + i] = cell;
             }
         }

@@ -1,0 +1,21 @@
+{
+  "$schema": "mapping-profile.schema.json",
+  "schemaVersion": 1,
+  "id": "printable-ascii",
+  "name": "Printable ASCII, by code",
+  "description": "For a legacy map whose codes are ASCII. Positions of a raw import are not ASCII unless its source says so.",
+  "completeness": { "status": "complete", "note": "All 95 printable characters. Controls get no character." },
+  "language": "English",
+  "encoding": "US-ASCII",
+  "layout": "ASCII codes 00-7F",
+  "references": [
+    "RFC 20: https://www.rfc-editor.org/rfc/rfc20"
+  ],
+  "source": { "space": "legacyCode", "maps": ["ascii"] },
+  "entries": [
+    { "codes": "00-1F", "status": "control", "reason": "An ASCII control code. It gets no character." },
+    { "codes": "20", "unicode": "U+0020", "blank": true },
+    { "codes": "21-7E", "unicode": "U+0021" },
+    { "codes": "7F", "status": "control", "reason": "DEL, an ASCII control code. It gets no character." }
+  ]
+}

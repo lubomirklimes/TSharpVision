@@ -164,6 +164,25 @@ internal static class TerminalNative
     [DllImport("libc", EntryPoint = "read", SetLastError = true)]
     internal static extern unsafe nint Read(int fd, byte* buffer, nuint count);
 
+    /// <summary>Whether this process may change the terminal. The system stops a background job that tries.</summary>
+    internal static bool IsForeground(int fd) => GetForegroundGroup(fd) == GetOwnGroup();
+
+    /// <summary>
+    /// Whether the terminal is not the one that controls this process, as after <c>setsid</c>. There is no foreground or
+    /// background then, and the system lets the process change the terminal at any time.
+    /// </summary>
+    internal static bool IsWithoutJobControl(int fd)
+    {
+        const int NotATerminalOfThisSession = 25; // ENOTTY, the same number on Linux and macOS
+        return GetForegroundGroup(fd) == -1 && Marshal.GetLastPInvokeError() == NotATerminalOfThisSession;
+    }
+
+    [DllImport("libc", EntryPoint = "tcgetpgrp", SetLastError = true)]
+    private static extern int GetForegroundGroup(int fd);
+
+    [DllImport("libc", EntryPoint = "getpgrp")]
+    private static extern int GetOwnGroup();
+
     [DllImport("libc", EntryPoint = "isatty", SetLastError = true)]
     internal static extern int IsATty(int fd);
 

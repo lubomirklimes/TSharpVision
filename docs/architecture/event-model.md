@@ -10,6 +10,17 @@ Mouse routing uses position and visibility, translating coordinates through the 
 
 During `ExecView`, the executing modal view becomes the shared routing root. Nested modal execution replaces that root temporarily; return or exception restores the previous boundary.
 
+### The order of waiting events
+
+A loop reads one event at a time, and `TProgram.GetEvent` looks for it in this order:
+
+1. The event that `PutEvent` of a view put back. There is one such slot.
+2. Commands that were posted and that a modal loop had to pass over.
+3. The event queue: mouse events, commands and broadcasts, oldest first.
+4. A key that the driver has ready.
+
+So a mouse event that waits is handled before a key that waits, even if the key was pressed first. This is the order of Turbo Vision, and applications may rely on it. It matters only when both wait at once, such as after a long operation on the UI thread. Among themselves mouse events keep their order, and so do keys. Work posted from another thread has its own turn: one item per pass, before the event is read, unless the first slot is occupied.
+
 ## Keyboard
 
 There are three keyboard event kinds. `evKeyDown` is the initial press and each native repeat; there is no separate repeat event and no framework repeat timer. `evKeyUp` is the release of an ordinary key, on drivers that advertise `KeyReleaseEvents`. `evModifierChanged` is a Shift, Ctrl or Alt transition reported on its own, on drivers that advertise `StandaloneModifierTransitions`, and a Meta transition on drivers that also advertise `StandaloneMetaTransitions`. Modifier releases are reported only as `evModifierChanged`, never as `evKeyUp`. The historical `evKeyboard` mask still covers `evKeyDown` alone, so a view opts in to the other two.
@@ -24,6 +35,8 @@ evKeyDown  keyCode = 0  text = "ě"
 
 which is complete and intentional, not an unmapped key. Handle shortcuts by `keyCode` and typed input by `text`. The one legacy exception is the console driver, which may still carry a Latin-1 character (U+0080–U+00FF) in `keyCode` as well as in `text`.
 
+A chord may carry the character of its key in `text`: Ctrl+2 has the text `2` where a driver reports it, and a terminal view needs it. `KeyText.PrintableText` says what of an event is typed. One ASCII character with Ctrl but without Alt, or with Meta, is a shortcut and no text; Ctrl with Alt is AltGr and types, as do characters outside ASCII and longer text (dead keys, input methods), whatever is held. It does not change the event. A view that handles typing should use it instead of reading `text` itself.
+
 `text` is never null. Events without text, including every release and modifier change, use `string.Empty`.
 
 `charScan.scanCode` is the scan component of the packed historical identity, the high byte of `keyCode`. `raw_scanCode` is a different thing: an optional backend-native scan byte that a driver fills in when its host supplies one. It is not a portable physical-key identifier and is zero when not supplied.
@@ -31,6 +44,28 @@ which is complete and intentional, not an unmapped key. Handle shortcuts by `key
 `controlKeyState` holds the logical modifier and lock state when the host supplies it.
 
 `kbMetaShift` (0x0100) is the platform Meta modifier: Command on macOS, the Windows key, Super on Linux, and the Super/Meta bit of a terminal protocol that reports one explicitly (xterm modifier parameter bit 8, Kitty Super). Left and right are not distinguished. There are no Meta key codes: Meta+F5 is `kbF5`, Ctrl+Meta+F5 is `kbCtrlF5`, and `controlKeyState` carries the whole combination. ESC-prefixed terminal text is Alt, never Meta; Kitty's separate Hyper and Meta bits are not mapped. The Win32 console reports no Meta state.
+
+### Key bindings
+
+`TProgram.KeyBindings` gives keys to commands, beside the keys of the menus, the status line and the controls. The table belongs to one program and ends with it. On macOS it starts with Command+C, X, V, A, Z and Shift+Command+Z for copy, cut, paste, select all, undo and redo; elsewhere it is empty.
+
+```csharp
+KeyBindings.Bind('S', Keys.kbMetaShift, cmSave);                    // Command+S
+KeyBindings.Bind('Y', Keys.kbMetaShift, Views.cmRedo);              // a second key for a command
+KeyBindings.Unbind('Z', Keys.kbMetaShift | Keys.kbShift);
+```
+
+A letter is given as a character in either case, or as the Ctrl or Alt key code of the letter; Shift is a modifier of its own. The Command key stays Meta all the way; no driver turns it into Ctrl.
+
+A key is used once, by the first of these that wants it:
+
+1. The status line, then the menu bar and the views, with the keys they have always had.
+2. A focused editor, input line or terminal view, for the commands it carries out itself. This works in a dialog, too, and with the rules of the classic key: a masked input line is not copied.
+3. The program, after everything else has left the key alone. The key becomes its command as a menu shortcut does: only if the command is enabled, and read as the next event. A key pressed in a modal dialog never gets here, so the commands of the program stay behind the dialog.
+
+A key that types is never taken from a control that accepts text.
+
+SDL on Windows and Linux reports a letter with the Windows or Super key only when the system sends text for it, and the system keeps many of these keys for itself.
 
 ### Releases
 
@@ -104,7 +139,11 @@ Drivers differ in what they can report. `IDriver.KeyboardCapabilities` states wh
 
 Plain ANSI input is text and escape sequences. It cannot reliably expose key releases, standalone modifiers, the physical origin of a key or a distinct keypad, so the capabilities are `None`, input arrives as key-down events only, and keypad keys are reported as their main-keyboard aliases.
 
-The terminal driver requests the Kitty keyboard protocol at startup and reads the reply asynchronously; capabilities stay `None` until it is confirmed. What is then available depends on the confirmed flags. `KeyReleaseEvents`, `StandaloneModifierTransitions` and `StandaloneMetaTransitions` need both event-type reporting and all-keys reporting, and `DistinctNumericKeypad` needs all-keys reporting, so a partial confirmation can leave some or all of them unavailable. The text of an event is the associated text the terminal reports. A Kitty key identity alone is not turned into generated text. Shutdown disables the negotiated modes and restores the terminal state.
+The terminal driver requests the Kitty keyboard protocol at startup and reads the reply asynchronously; capabilities stay `None` until it is confirmed. What is then available depends on the confirmed flags. `KeyReleaseEvents`, `StandaloneModifierTransitions` and `StandaloneMetaTransitions` need both event-type reporting and all-keys reporting, and `DistinctNumericKeypad` needs all-keys reporting, so a partial confirmation can leave some or all of them unavailable. The text of an event is the associated text the terminal reports. A Kitty key identity alone is not turned into generated text.
+
+With Ctrl, Alt or Super, a Latin letter is the shortcut of the letter that the layout has there: Ctrl+Z on a German keyboard is Ctrl+Z, although the key is where a US keyboard has Y. A key without a Latin letter is named by its place on a US keyboard, when the terminal reports the base layout: Ctrl+С on a Russian keyboard is Ctrl+C, and Alt with the key 1 is Alt+1 on a Czech or French keyboard, where that key types another character. The same rule applies to punctuation, so on such a layout Alt with a punctuation key is the shortcut of the character a US keyboard has in that place and not of the one printed on the key.
+
+Shutdown disables the negotiated modes and restores the terminal state.
 
 ## Mouse
 

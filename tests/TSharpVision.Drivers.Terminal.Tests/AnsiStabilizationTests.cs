@@ -93,7 +93,7 @@ public sealed class AnsiStabilizationTests
     [InlineData("0;1!1M")]
     public void MalformedMouseIsBoundedAndLaterInputRecovers(string body)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         string malformed = "\x1b[<" + body;
         foreach (byte value in Encoding.ASCII.GetBytes(malformed))
         {
@@ -111,7 +111,7 @@ public sealed class AnsiStabilizationTests
     [Fact]
     public void VeryLongMalformedMouseFeedDoesNotRetainPrefix()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.Feed(Encoding.ASCII.GetBytes("\x1b[<" + new string('9', 100_000)), _ => { });
         Assert.InRange(decoder.PendingByteCount, 0, 32);
     }
@@ -144,7 +144,7 @@ public sealed class AnsiStabilizationTests
     [Fact]
     public void FragmentedMouseRemainsValid()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         foreach (byte value in "\x1b[<0;11;6M"u8) decoder.Feed(new[] { value }, _ => { });
         Assert.True(decoder.TryRead(out var ev));
         Assert.Equal(Events.evMouseDown, ev.What);

@@ -2,9 +2,10 @@
 
   <PropertyGroup>
     <PackageId>TSharpVision.Drivers.Console</PackageId>
+    <TSharpVisionExactCore>true</TSharpVisionExactCore>
     <!-- Native AOT and trimming compatible: analyzers clean; executed under Native AOT on win-x64 (AotDemo). -->
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Windows console display and input driver for TSharpVision terminal UI applications.</Description>
+    <Description>Windows console driver for TSharpVision: runs the application in a Windows console or Windows Terminal.</Description>
     <PackageTags>tsharpvision;tui;console;windows;driver</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -15,7 +16,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TSharpVision.Drivers.Console.Tests" />
-    <!-- Driver-output qualification (TW-4): observes the real translation through internal seams. -->
+    <!-- TSharpWorkbench is a separate repository with diagnostic programs; this one observes the output of the driver. -->
     <InternalsVisibleTo Include="TSharpWorkbench.Diagnostics.DriverOutput" />
   </ItemGroup>
 

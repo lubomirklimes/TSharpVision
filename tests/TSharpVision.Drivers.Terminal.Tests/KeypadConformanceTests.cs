@@ -41,7 +41,7 @@ public sealed class KeypadConformanceTests
     [Theory, MemberData(nameof(Cases))]
     public void NegotiatedKittyKeepsDedicatedIdentityAndIndependentText(int native, ushort code, int mod)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\u001b[?0u\u001b[?31u"u8, _ => { });
         // An alternate base-layout key must not replace a dedicated keypad identity.
@@ -69,7 +69,7 @@ public sealed class KeypadConformanceTests
     [InlineData("\r", Keys.kbEnter)]
     public void LegacyAnsiHasTruthfulAliases(string input, ushort expected)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.Feed(Encoding.ASCII.GetBytes(input), _ => { });
         Assert.True(decoder.TryRead(out var ev));
         Assert.Equal(Events.evKeyDown, ev.What);
@@ -79,7 +79,7 @@ public sealed class KeypadConformanceTests
 
     private static TerminalInputDecoder Kitty(string flags)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed(Encoding.ASCII.GetBytes($"\u001b[?0u\u001b[?{flags}u"), _ => { });
         return decoder;
@@ -100,7 +100,7 @@ public sealed class KeypadConformanceTests
     public void PlainAnsiDoesNotAdvertiseDistinctNumericKeypad()
     {
         Assert.False(new AnsiTerminalDriver().KeyboardCapabilities.HasFlag(KeyboardCapabilities.DistinctNumericKeypad));
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Assert.False(decoder.KeyboardCapabilities.HasFlag(KeyboardCapabilities.DistinctNumericKeypad));
         // Negotiation that the terminal declines stays plain ANSI.
         decoder.BeginKeyboardNegotiation();
@@ -118,7 +118,7 @@ public sealed class KeypadConformanceTests
     [InlineData("\u001b[E")]
     public void PlainAnsiNeverInventsKeypadIdentity(string input)
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Assert.All(Feed(decoder, input), ev =>
         {
             Assert.Equal(Events.evKeyDown, ev.What);
@@ -185,7 +185,7 @@ public sealed class KeypadConformanceTests
     public void PlainAnsiStandardKeys(string input, ushort code, bool needsFollowingByte)
     {
         // A lone ESC is ambiguous until another byte arrives; a second ESC resolves it.
-        var events = Feed(new TerminalInputDecoder(), needsFollowingByte ? input + "\u001b\u001b" : input);
+        var events = Feed(new TerminalInputDecoder(() => 0), needsFollowingByte ? input + "\u001b\u001b" : input);
         Assert.Equal(Events.evKeyDown, events[0].What);
         Assert.Equal(code, events[0].keyDown.keyCode);
         if (!needsFollowingByte) Assert.Single(events);
@@ -195,7 +195,7 @@ public sealed class KeypadConformanceTests
     [InlineData("\u001b[[", 0)]
     [InlineData("\u001b[[A\u001b[[", 1)]
     public void TruncatedLinuxConsoleFunctionKeyWaitsForItsFinalByte(string input, int expected)
-        => Assert.Equal(expected, Feed(new TerminalInputDecoder(), input).Count);
+        => Assert.Equal(expected, Feed(new TerminalInputDecoder(() => 0), input).Count);
 
     [Theory]
     [InlineData("ě")]
@@ -205,7 +205,7 @@ public sealed class KeypadConformanceTests
     [InlineData("😀")]
     public void UnicodeTextNeverFabricatesAKeyIdentity(string text)
     {
-        var ev = Assert.Single(Feed(new TerminalInputDecoder(), text));
+        var ev = Assert.Single(Feed(new TerminalInputDecoder(() => 0), text));
         Assert.Equal(0, ev.keyDown.keyCode);
         Assert.Equal(text, ev.keyDown.text);
         ev = Assert.Single(Feed(Kitty("31"), $"\u001b[{char.ConvertToUtf32(text, 0)};1:1;{char.ConvertToUtf32(text, 0)}u"));

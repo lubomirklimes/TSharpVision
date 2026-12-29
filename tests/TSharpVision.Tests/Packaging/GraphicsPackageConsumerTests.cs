@@ -2,14 +2,16 @@
 //
 // Packs src/TSharpVision, src/TSharpVision.Graphics and src/TSharpVision.Drivers.SDL with one unique version into a
 // private temp feed (the packs themselves restore like the normal repo build), copies the pinned SDL3-CS packages from
-// the local NuGet cache into the same feed, and then builds two console apps OUTSIDE the repo that use
+// the local NuGet cache into the same feed, and then builds three console apps OUTSIDE the repo that use
 // PackageReference only, restoring from that feed alone (cleared sources, private packages folder, neutral
 // Directory.Build.* and Directory.Packages.props):
 //   1) gfx: TSharpVision.Graphics only. Runs a GWindow + GImage under NullDriver (text fallback, no layer) and under
 //      an in-app recording IPixelGraphicsDriver decorator (one layer with one Image primitive and the image itself).
 //      Its resolved packages must contain TSharpVision and TSharpVision.Graphics and must NOT contain
 //      TSharpVision.Drivers.SDL.
-//   2) sdl: TSharpVision.Graphics + TSharpVision.Drivers.SDL. Builds, and checks by reflection that both SDL drivers
+//   2) tvf: tests/PackageConsumers/TvfConsumer, TSharpVision.Graphics only. Creates, saves, reads and changes a TVF
+//      font. scripts/portable-consumer-smoke.ps1 publishes the same program as Native AOT.
+//   3) sdl: TSharpVision.Graphics + TSharpVision.Drivers.SDL. Builds, and checks by reflection that both SDL drivers
 //      implement IPixelGraphicsDriver. No window is opened.
 //
 // Slow (several dotnet invocations), so it only runs when TSV_RUN_PACKAGE_CONSUMER_TESTS=1:
@@ -27,7 +29,8 @@ namespace TSharpVision.Tests.Packaging;
 
 public sealed class GraphicsPackageConsumerTests(ITestOutputHelper output)
 {
-    private const string OptInVariable = "TSV_RUN_PACKAGE_CONSUMER_TESTS";
+    // The consumers are built for the runtime that these tests run on; the packages are net10.0 in any case.
+    private static readonly string Framework = $"net{Environment.Version.Major}.0";
 
     private static string RepoRoot([CallerFilePath] string path = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", "..", ".."));
@@ -38,12 +41,9 @@ public sealed class GraphicsPackageConsumerTests(ITestOutputHelper output)
         System.Xml.Linq.XDocument.Load(Path.Combine(RepoRoot(), "Directory.Build.props"))
             .Descendants("Version").Single().Value.Trim();
 
-    [Fact]
+    [PackageConsumerFact]
     public void PackedGraphics_WorksForPackageOnlyConsumers_WithAndWithoutSdl()
     {
-        if (Environment.GetEnvironmentVariable(OptInVariable) != "1")
-            return; // Opt-in; see the file header.
-
         string root = Path.Combine(Path.GetTempPath(), "tsv-gfx-consumer-" + Guid.NewGuid().ToString("N")[..12]);
         string feed = Path.Combine(root, "feed");
         string packages = Path.Combine(root, "packages");
@@ -86,9 +86,9 @@ public sealed class GraphicsPackageConsumerTests(ITestOutputHelper output)
             string gfx = WriteConsumer(root, "gfx", "TsvGfxConsumer", version, withSdl: false, GraphicsOnlyProgram);
             Run(root, "build", Path.Combine(gfx, "TsvGfxConsumer.csproj"), "-c", "Release", "--packages", packages, "-nologo");
             AssertAssets(gfx, version, expectSdl: false);
-            string dll = Path.Combine(gfx, "bin", "Release", "net10.0", "TsvGfxConsumer.dll");
-            Assert.True(File.Exists(Path.Combine(gfx, "bin", "Release", "net10.0", "TSharpVision.Graphics.dll")));
-            Assert.False(File.Exists(Path.Combine(gfx, "bin", "Release", "net10.0", "TSharpVision.Drivers.SDL.dll")));
+            string dll = Path.Combine(gfx, "bin", "Release", Framework, "TsvGfxConsumer.dll");
+            Assert.True(File.Exists(Path.Combine(gfx, "bin", "Release", Framework, "TSharpVision.Graphics.dll")));
+            Assert.False(File.Exists(Path.Combine(gfx, "bin", "Release", Framework, "TSharpVision.Drivers.SDL.dll")));
 
             string text = Run(Path.GetTempPath(), dll, "text");
             output.WriteLine(text);
@@ -116,11 +116,23 @@ public sealed class GraphicsPackageConsumerTests(ITestOutputHelper output)
             Assert.Contains("after-close layers=0 has-layer=False", pixel);
             Assert.Contains("pixel-done", pixel);
 
-            // ── 2) Graphics + SDL ────────────────────────────────────────
+            // ── 2) TVF fonts, Graphics only ──────────────────────────────
+            string tvf = Path.Combine(root, "tvf");
+            Directory.CreateDirectory(tvf);
+            foreach (string file in Directory.GetFiles(Path.Combine(RepoRoot(), "tests", "PackageConsumers", "TvfConsumer")))
+                File.Copy(file, Path.Combine(tvf, Path.GetFileName(file)));
+            Run(root, "build", Path.Combine(tvf, "TvfConsumer.csproj"), "-c", "Release", "--packages", packages, "-nologo",
+                "-p:TSharpVisionVersion=" + version, "-p:TSharpVisionTestFramework=" + Framework);
+            AssertAssets(tvf, version, expectSdl: false);
+            string fonts = Run(tvf, Path.Combine(tvf, "bin", "Release", Framework, "TvfConsumer.dll"));
+            output.WriteLine(fonts);
+            Assert.Contains("tvf consumer: ok", fonts);
+
+            // ── 3) Graphics + SDL ────────────────────────────────────────
             string sdl = WriteConsumer(root, "sdl", "TsvGfxSdlConsumer", version, withSdl: true, SdlProgram);
             Run(root, "build", Path.Combine(sdl, "TsvGfxSdlConsumer.csproj"), "-c", "Release", "--packages", packages, "-nologo");
             AssertAssets(sdl, version, expectSdl: true);
-            string reflection = Run(Path.GetTempPath(), Path.Combine(sdl, "bin", "Release", "net10.0", "TsvGfxSdlConsumer.dll"));
+            string reflection = Run(Path.GetTempPath(), Path.Combine(sdl, "bin", "Release", Framework, "TsvGfxSdlConsumer.dll"));
             output.WriteLine(reflection);
             Assert.Contains("SDLGpuDriver-pixel=True", reflection);
             Assert.Contains("SDLDriver-pixel=True", reflection);
@@ -181,16 +193,23 @@ public sealed class GraphicsPackageConsumerTests(ITestOutputHelper output)
             Assert.DoesNotContain(libraries, l => l.StartsWith("TSharpVision.Drivers.", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(libraries, l => l.StartsWith("SDL3-CS", StringComparison.OrdinalIgnoreCase));
         }
-        // Every TSharpVision package resolved at the packed version, and each internal dependency asks for it.
+        // Every TSharpVision package resolved at the packed version, and the internal dependencies ask for it.
         Assert.All(libraries.Where(l => l.StartsWith("TSharpVision", StringComparison.Ordinal)),
             l => Assert.EndsWith("/" + version, l));
-        JsonElement target = assets.RootElement.GetProperty("targets").GetProperty("net10.0");
+        JsonElement target = assets.RootElement.GetProperty("targets").GetProperty(Framework);
         foreach (string id in expectSdl ? new[] { "TSharpVision.Graphics", "TSharpVision.Drivers.SDL" } : ["TSharpVision.Graphics"])
         {
             JsonElement deps = target.GetProperty($"{id}/{version}").GetProperty("dependencies");
-            Assert.Equal(version, deps.GetProperty("TSharpVision").GetString());
             if (id == "TSharpVision.Graphics")
+            {
+                Assert.Equal(version, deps.GetProperty("TSharpVision").GetString());
                 Assert.Equal(["TSharpVision"], deps.EnumerateObject().Select(p => p.Name).ToArray());
+            }
+            else // the driver works with the libraries that it was built with only
+            {
+                Assert.Equal($"[{version}]", deps.GetProperty("TSharpVision").GetString());
+                Assert.Equal($"[{version}]", deps.GetProperty("TSharpVision.Graphics").GetString());
+            }
         }
     }
 
@@ -203,7 +222,7 @@ public sealed class GraphicsPackageConsumerTests(ITestOutputHelper output)
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <OutputType>Exe</OutputType>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>{Framework}</TargetFramework>
                 <Nullable>enable</Nullable>
                 <ImplicitUsings>enable</ImplicitUsings>
                 <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

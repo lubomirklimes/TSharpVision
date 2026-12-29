@@ -1,7 +1,6 @@
 #pragma warning disable CA1416 // Each test skips unless ConPTY is available.
 
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text;
 using TSharpVision.Terminal.Windows;
 using Xunit;
@@ -42,25 +41,34 @@ public sealed class ConPtyLifecycleHardeningTests
 
     // ── process tree ──────────────────────────────────────────────────────────
 
+    private const string Ping = "ping -n 60 127.0.0.1";
+
+    /// <summary>
+    /// shell → cmd → two pings, one of them without a console. Closing the pseudo console ends the programs attached
+    /// to it, so only the program without a console shows whether the job ends the tree.
+    /// </summary>
+    private static async Task<(OwnedProcesses Owned, WatchedProcess Middle)> StartTree(ConPtyTerminalSession session)
+    {
+        await session.StartAsync();
+        OwnedProcesses started = await OwnedProcesses.WaitFor(session, Wait, "cmd", "cmd", "ping");
+        WatchedProcess middle = started.Members.Single(m => m.Image == "cmd" && m.Id != session.ProcessId);
+        WatchedProcess.StartWithoutConsoleUnder(middle, Ping);
+        return (await OwnedProcesses.WaitFor(session, Wait, "cmd", "cmd", "ping", "ping"), middle);
+    }
+
+    private static ConPtyTerminalSession CreateTree() => Create($"/d /q /k \"cmd /d /c {Ping} >nul\"");
+
     [SkippableFact]
     public async Task Dispose_TerminatesTheWholeDescendantTree()
     {
         Skip.IfNot(IsConPtySupported, "ConPTY requires Windows 10 1809 or later.");
 
-        // session → cmd → cmd → ping: two generations below the shell.
-        using var session = Create("/d /c \"cmd /d /c ping -n 60 127.0.0.1 >nul\"");
-        await session.StartAsync();
-        Assert.True(session.HasJob, "The child must be in a kill-on-close Job Object.");
-
-        List<Process> tree = await WaitForDescendants(session.ProcessId, minimum: 2);
-        try
+        using var session = CreateTree();
+        (OwnedProcesses owned, _) = await StartTree(session);
+        using (owned)
         {
             session.Dispose();
-            await AssertAllExit(tree);
-        }
-        finally
-        {
-            foreach (Process process in tree) process.Dispose();
+            await owned.AssertAllExit(Wait);
         }
     }
 
@@ -69,20 +77,48 @@ public sealed class ConPtyLifecycleHardeningTests
     {
         Skip.IfNot(IsConPtySupported, "ConPTY requires Windows 10 1809 or later.");
 
-        using var session = Create("/d /c \"cmd /d /c ping -n 60 127.0.0.1 >nul\"");
-        await session.StartAsync();
-        Assert.True(session.HasJob, "The child must be in a kill-on-close Job Object.");
-        List<Process> tree = await WaitForDescendants(session.ProcessId, minimum: 2);
-        try
+        using var session = CreateTree();
+        (OwnedProcesses owned, _) = await StartTree(session);
+        using (owned)
         {
             await session.StopAsync().WaitAsync(Wait);
             Assert.False(session.IsRunning);
-            await AssertAllExit(tree);
+            await owned.AssertAllExit(Wait);
         }
-        finally
+    }
+
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GrandchildrenWhoseParentEnded_EndWithTheTerminal(bool stop)
+    {
+        Skip.IfNot(IsConPtySupported, "ConPTY requires Windows 10 1809 or later.");
+
+        using var session = CreateTree();
+        (OwnedProcesses tree, WatchedProcess middle) = await StartTree(session);
+        using (tree)
         {
-            foreach (Process process in tree) process.Dispose();
+            middle.Terminate();
+            using OwnedProcesses owned = await OwnedProcesses.WaitFor(session, Wait, "cmd", "ping", "ping");
+            Assert.True(middle.WaitForExit(Wait));
+            Assert.Equal(2, owned.Members.Count(m => m.ParentId == middle.Id));
+
+            if (stop) await session.StopAsync().WaitAsync(Wait);
+            else session.Dispose();
+            await owned.AssertAllExit(Wait);
         }
+    }
+
+    [SkippableFact]
+    public async Task ATerminalWithoutDescendants_DoesNotSatisfyTheTreeCheck()
+    {
+        Skip.IfNot(IsConPtySupported, "ConPTY requires Windows 10 1809 or later.");
+
+        using var session = Create("/d /q /k");
+        await session.StartAsync();
+
+        await Assert.ThrowsAsync<TimeoutException>(
+            () => OwnedProcesses.WaitFor(session, TimeSpan.FromMilliseconds(500), "cmd", "cmd", "ping"));
     }
 
     [SkippableFact]
@@ -91,7 +127,7 @@ public sealed class ConPtyLifecycleHardeningTests
         Skip.IfNot(IsConPtySupported, "ConPTY requires Windows 10 1809 or later.");
 
         // A process this test starts itself, beside the session rather than under it.
-        using var bystander = Process.Start(new ProcessStartInfo(Cmd, "/d /c ping -n 30 127.0.0.1 >nul")
+        using var bystander = Process.Start(new ProcessStartInfo(Cmd, "/d /c ping -n 60 127.0.0.1 >nul")
         {
             CreateNoWindow = true,
             UseShellExecute = false,
@@ -101,7 +137,10 @@ public sealed class ConPtyLifecycleHardeningTests
             using (var session = Create("/d /c \"ping -n 60 127.0.0.1 >nul\""))
             {
                 await session.StartAsync();
-                await WaitForDescendants(session.ProcessId, minimum: 1);
+                using OwnedProcesses owned = await OwnedProcesses.WaitFor(session, Wait, "cmd", "ping");
+                Assert.DoesNotContain(owned.Members, m => m.Id == bystander.Id);
+                session.Dispose();
+                await owned.AssertAllExit(Wait);
             }
 
             await Task.Delay(300);
@@ -128,7 +167,7 @@ public sealed class ConPtyLifecycleHardeningTests
             session.OutputReceived += (_, e) => { lock (output) output.AppendOutput(e); };
 
             await session.StartAsync();
-            using Process shell = Process.GetProcessById(session.ProcessId);
+            using WatchedProcess shell = WatchedProcess.ShellOf(session);
             await session.SendTextAsync($"echo {marker}\r");
             await WaitFor(() => { lock (output) return output.ToString().Contains(marker); });
 
@@ -209,6 +248,7 @@ public sealed class ConPtyLifecycleHardeningTests
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         session.Exited += (_, _) => exited.TrySetResult();
         await session.StartAsync();
+        using WatchedProcess shell = WatchedProcess.ShellOf(session);
 
         for (int i = 0; i < 40 && !exited.Task.IsCompleted; i++)
         {
@@ -217,6 +257,8 @@ public sealed class ConPtyLifecycleHardeningTests
         }
         await session.ResizeAsync(new TerminalSize(0, -5)); // clamped, never an invalid COORD
 
+        // How long the shell prints is the machine's affair; how soon its end is reported is the session's.
+        Assert.True(await Task.Run(() => shell.WaitForExit(TimeSpan.FromSeconds(60))), "the shell still prints");
         await exited.Task.WaitAsync(Wait);
     }
 
@@ -229,7 +271,7 @@ public sealed class ConPtyLifecycleHardeningTests
         {
             var session = Create("/d /c echo racing");
             await session.StartAsync();
-            using Process shell = Process.GetProcessById(session.ProcessId);
+            using WatchedProcess shell = WatchedProcess.ShellOf(session);
 
             Task stop = Task.Run(() => session.StopAsync());
             Task dispose = Task.Run(session.Dispose);
@@ -251,7 +293,7 @@ public sealed class ConPtyLifecycleHardeningTests
         var session = Create("/d /q /k");
         session.Exited += (_, _) => Interlocked.Increment(ref exitedCount);
         await session.StartAsync();
-        using Process shell = Process.GetProcessById(session.ProcessId);
+        using WatchedProcess shell = WatchedProcess.ShellOf(session);
 
         session.Dispose();
         Assert.True(shell.WaitForExit(Wait));
@@ -307,110 +349,4 @@ public sealed class ConPtyLifecycleHardeningTests
             await Task.Delay(20);
         }
     }
-
-    /// <summary>Waits until the tree below <paramref name="rootPid"/> holds at least <paramref name="minimum"/> processes.</summary>
-    private static async Task<List<Process>> WaitForDescendants(int rootPid, int minimum)
-    {
-        var deadline = DateTime.UtcNow + Wait;
-        while (true)
-        {
-            List<int> pids = WindowsProcessTree.DescendantsOf(rootPid);
-            if (pids.Count >= minimum)
-            {
-                var tree = new List<Process> { Process.GetProcessById(rootPid) };
-                foreach (int pid in pids)
-                {
-                    try { tree.Add(Process.GetProcessById(pid)); }
-                    catch (ArgumentException) { } // already gone
-                }
-                return tree;
-            }
-            if (DateTime.UtcNow > deadline)
-                throw new TimeoutException($"Expected {minimum} descendants of {rootPid}, saw {pids.Count}.");
-            await Task.Delay(50);
-        }
-    }
-
-    private static async Task AssertAllExit(IEnumerable<Process> tree)
-    {
-        var deadline = DateTime.UtcNow + Wait;
-        foreach (Process process in tree)
-        {
-            TimeSpan left = deadline - DateTime.UtcNow;
-            bool exited = left > TimeSpan.Zero && await Task.Run(() => process.WaitForExit(left));
-            Assert.True(exited, $"Process {process.Id} of the terminal's tree survived.");
-        }
-    }
-}
-
-/// <summary>Parent/child walk over a Toolhelp snapshot — .NET's Process has no parent id.</summary>
-internal static class WindowsProcessTree
-{
-    internal static List<int> DescendantsOf(int rootPid)
-    {
-        var parentOf = new Dictionary<int, int>();
-        IntPtr snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snapshot == new IntPtr(-1)) return new List<int>();
-        try
-        {
-            var entry = new PROCESSENTRY32 { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32>() };
-            if (Process32First(snapshot, ref entry))
-            {
-                do parentOf[(int)entry.th32ProcessID] = (int)entry.th32ParentProcessID;
-                while (Process32Next(snapshot, ref entry));
-            }
-        }
-        finally
-        {
-            CloseHandle(snapshot);
-        }
-
-        var result = new List<int>();
-        var frontier = new Queue<int>();
-        frontier.Enqueue(rootPid);
-        while (frontier.Count > 0)
-        {
-            int parent = frontier.Dequeue();
-            foreach ((int pid, int ppid) in parentOf)
-            {
-                if (ppid == parent && pid != parent && !result.Contains(pid))
-                {
-                    result.Add(pid);
-                    frontier.Enqueue(pid);
-                }
-            }
-        }
-        // conhost.exe belongs to the pseudo console, not to the shell's tree; it is not ours to judge.
-        return result;
-    }
-
-    private const uint TH32CS_SNAPPROCESS = 0x00000002;
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct PROCESSENTRY32
-    {
-        public uint dwSize;
-        public uint cntUsage;
-        public uint th32ProcessID;
-        public IntPtr th32DefaultHeapID;
-        public uint th32ModuleID;
-        public uint cntThreads;
-        public uint th32ParentProcessID;
-        public int pcPriClassBase;
-        public uint dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-        public string szExeFile;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")]
-    private static extern bool Process32First(IntPtr snapshot, ref PROCESSENTRY32 entry);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")]
-    private static extern bool Process32Next(IntPtr snapshot, ref PROCESSENTRY32 entry);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool CloseHandle(IntPtr handle);
 }

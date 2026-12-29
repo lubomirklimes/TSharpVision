@@ -24,6 +24,8 @@ The members below were added in 1.4.0. They are part of the stable public API an
 
 ## RunAsync: async code inside a view
 
+`status` is a `TParamText`, a static text that can be changed, and `memo` a `TMemo`:
+
 ```csharp
 private CancellationTokenSource? _stop;
 
@@ -35,7 +37,8 @@ private void StartLoad()                      // a command handler, on the UI th
         status.SetText("Loading...");
         string text = await File.ReadAllTextAsync(path, token);   // no thread is blocked meanwhile
         token.ThrowIfCancellationRequested();                    // the view may have closed
-        memo.SetText(text);                                      // back on the UI thread
+        memo.InsertText(text);                                   // back on the UI thread
+        status.SetText("Loaded.");
     }, _stop.Token);
 }
 
@@ -69,6 +72,15 @@ private void Stop() => _stop?.Cancel();       // a Cancel button
 
 * Command posts, callbacks and continuations share one FIFO. One item is delivered per loop pass, between input
   events, so a burst of posts cannot starve the keyboard, the mouse or drawing.
+* A program has room for one event put with `PutEvent`. While such an event waits to be read, posted work waits too, as
+  input always did, so a command that posted work puts never replaces it. Two consequences: a handler that puts a new
+  event on every pass holds back posts as well as input, and UI code must not poll `EventAvail()` until posted work has
+  run (`EventAvail` keeps the event it found waiting); return to the loop or `await` instead.
+* A view that waits in `KeyEvent` or `MouseEvent` (a held button, a drag) reads past commands. Those that posted work put
+  meanwhile are kept, in their order, and are read after the wait by the same modal loop; when that dialog ends first they
+  are dropped, and never reach another dialog. Commands from the user's own keys and clicks and from `Idle` stay ignored, and
+  so does one that posted work puts before it waits itself.
+  When posted work closes the waiting view, the wait ends as if the button had been released elsewhere, or with Esc.
 * A queued item never runs inline, even when queued on the UI thread.
 * A modal dialog's loop delivers posts for every view, so a view under the dialog keeps receiving its results; an
   operation may itself open a modal dialog and keep awaiting afterwards.
@@ -100,5 +112,5 @@ code that awaits on the UI thread behaves exactly as before.
 
 * There is no `InvokeAsync` overload that returns a value and no synchronous `Send`; return values travel through
   captured variables, and a worker that needs the UI thread awaits `InvokeAsync`.
-* Delivery is one item per loop pass. Work that posts thousands of small callbacks should batch them.
+* Delivery is at most one item per loop pass. Work that posts thousands of small callbacks should batch them.
 * The UI thread is the thread that runs the program. A second program on another thread is not supported.

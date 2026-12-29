@@ -47,6 +47,7 @@ public class TMenuView : TView
     public override ushort Execute()
     {
         TGroup.EventLoopDepth++;
+        bool dispatching = TGroup.ReadsToDispatch;
         try
         {
             if (InputTrace.Enabled)
@@ -66,7 +67,9 @@ public class TMenuView : TView
             bool running = true;
             while (running)
             {
+                TGroup.ReadsToDispatch = !TEventQueue.MouseHeld;   // else the menu waits for the release
                 GetEvent(ref e);
+                TGroup.ReadsToDispatch = false;
                 bool doSelect = false;
                 bool doReturn = false;
 
@@ -131,7 +134,7 @@ public class TMenuView : TView
                                 char altCh = GetAltChar(e.keyDown.keyCode, e.keyDown.charScan.charCode, e.keyDown.controlKeyState);
                                 bool isAlt = altCh != '\0';
                                 if (isAlt && ParentMenu != null) target = TopMenu();
-                                char ch = isAlt ? altCh : (char)e.keyDown.charScan.charCode;
+                                char ch = isAlt ? altCh : KeyText.MnemonicCharacter(e.keyDown);
                                 TMenuItem? found = (ch != '\0') ? target.FindItem(ch) : null;
                                 if (found == null)
                                 {
@@ -208,7 +211,11 @@ public class TMenuView : TView
                 InputTrace.Log("Stage9-TMenuView.Execute(exit)", $"view={GetType().Name} result={result}");
             return result;
         }
-        finally { TGroup.EventLoopDepth--; }
+        finally
+        {
+            TGroup.EventLoopDepth--;
+            TGroup.ReadsToDispatch = dispatching;
+        }
     }
 
     /// <summary>Finds an enabled named entry by case-insensitive tilde-marked mnemonic, or returns null.</summary>

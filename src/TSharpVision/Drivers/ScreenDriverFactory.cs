@@ -21,6 +21,11 @@ namespace TSharpVision.Drivers;
 /// fails with an <see cref="InvalidOperationException"/> that names these paths, and discovery never runs.</para>
 /// <para>Where a driver comes from, in order: an initialized driver already in <see cref="TDisplay.driver"/>; the
 /// factory registered with <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/>; discovery.</para>
+/// <para>Applications rarely need this class: they configure with
+/// <see cref="TSharpVisionRuntime.UseConfiguration"/> or .cfg files, name a driver with
+/// <see cref="TSharpVisionRuntime.UseDriver(Func{IDriver}, Func{IDriver}?)"/> and start with
+/// <see cref="TSharpVisionRuntime.Run"/>. What is here is the level below that. A driver reads its settings with
+/// <see cref="RegisterConfigSection{T}"/>. All members are static; an instance of the class has no use.</para>
 /// </remarks>
 public class ScreenDriverFactory
 {
@@ -80,6 +85,12 @@ public class ScreenDriverFactory
     /// (or use <see cref="TSharpVisionRuntime.Configure"/>).
     /// Assigning a new configuration clears all previously registered sections.
     /// </summary>
+    /// <remarks>
+    /// To configure an application, call <see cref="TSharpVisionRuntime.UseConfiguration"/> instead of setting this:
+    /// <see cref="TSharpVisionRuntime.Configure"/> and <see cref="TSharpVisionRuntime.Run"/> assign it again, and only
+    /// they apply the language. A value set here holds in a program that calls neither. An active driver has read its
+    /// settings already.
+    /// </remarks>
     public static TSharpVisionConfiguration? Configuration
     {
         get => _configuration;
@@ -91,14 +102,21 @@ public class ScreenDriverFactory
     }
 
     /// <summary>
-    /// Registers a driver-specific configuration section and binds it from
+    /// Registers a driver-specific configuration section: the object of that type in
+    /// <see cref="TSharpVisionConfiguration.DriverSections"/>, else a new one bound from
     /// <see cref="Configuration"/>'s raw sections. Idempotent — repeated calls
-    /// with the same type return the cached (already-bound) instance.
+    /// with the same type return the same instance until <see cref="Configuration"/> is assigned.
     /// </summary>
     public static T RegisterConfigSection<T>() where T : IConfigurationSection, new()
     {
         if (_registeredSections.TryGetValue(typeof(T), out var existing))
             return (T)existing;
+
+        if (_configuration?.DriverSections.LastOrDefault(section => section is T) is T given)
+        {
+            _registeredSections[typeof(T)] = given;
+            return given;
+        }
 
         var instance = new T();
         if (_configuration?.GetRawSection(instance.SectionName) is { } raw)
@@ -395,11 +413,11 @@ public class ScreenDriverFactory
         }
         catch (DriverStartupFallbackException failure)
         {
-            // Without a fallback the caller sees the driver's ordinary startup error, not the internal signal.
+            // Without a fallback the caller sees the driver's ordinary startup error, not the request for another driver.
             if (!allowFallback) throw new InvalidOperationException(failure.Message, failure.InnerException);
             string failed = driver.GetType().Name;
             (driver as IDisposable)?.Dispose();
-            IDriver? fallback = createFallback(failure.FallbackDriver);
+            IDriver? fallback = createFallback(failure.FallbackDriver ?? "");
             if (fallback is null) throw new InvalidOperationException(failure.Message, failure.InnerException);
 
             log?.WriteLine($"[driver] {failed} could not start: {failure.InnerException?.Message ?? failure.Message}");

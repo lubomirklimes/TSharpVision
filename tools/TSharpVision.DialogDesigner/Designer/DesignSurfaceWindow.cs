@@ -182,6 +182,8 @@ internal sealed class DesignSurfaceWindow : TWindow
         return true;
     }
 
+    private const ushort Tracked = (ushort)(Events.evMouseMove | Events.evMouseAuto | Events.evKeyDown);
+
     /// <summary>Follows the mouse until the button is released (commit) or Esc is pressed (cancel).</summary>
     private void TrackDrag(TPoint start)
     {
@@ -189,8 +191,7 @@ internal sealed class DesignSurfaceWindow : TWindow
         while (true)
         {
             TEvent e = default;
-            GetEvent(ref e);
-            if (e.What == Events.evMouseUp)
+            if (!MouseEvent(ref e, Tracked)) // keeps a screen resize for the program
             {
                 _input.CommitDrag();
                 return;
@@ -218,8 +219,7 @@ internal sealed class DesignSurfaceWindow : TWindow
         while (true)
         {
             TEvent e = default;
-            GetEvent(ref e);
-            if (e.What == Events.evMouseUp)
+            if (!MouseEvent(ref e, Tracked))
             {
                 if (last.x != start.x || last.y != start.y)
                     _input.SelectInRect(start, last, add);

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- TVGraph-style pixel graphics views (GView/GWindow/GObject, GImage), ported from the STYX experiment.
+  <!-- TVGraph-style pixel graphics views (GView/GWindow/GObject, GImage), and the TVF bitmap font format (Tvf).
        An optional package of the TSharpVision family.
 
        WHAT IT REFERENCES, AND WHAT IT MUST NEVER REFERENCE.
@@ -8,16 +8,16 @@
            TSharpVision.Graphics  ->  TSharpVision
 
        Nothing else. Views draw through the optional TSharpVision.Drivers.IPixelGraphicsDriver capability,
-       which the SDL drivers implement; no driver project is referenced, so neither this package nor the
-       driver packages depend on each other. Pixels appear only when the application also references
-       TSharpVision.Drivers.SDL; on text drivers the views draw a text fallback. No image codecs: the
-       application decodes files and passes RGBA8888 PixelImage instances. -->
+       which the SDL drivers implement. A graphical driver may reference this package for TVF fonts, never the
+       other way round. Pixels appear only when the application also references TSharpVision.Drivers.SDL; on text
+       drivers the views draw a text fallback. No image codecs: the application decodes files and passes RGBA8888
+       PixelImage instances. TVF is data only: fonts are drawn, scaled and placed by the drivers. -->
   <PropertyGroup>
     <PackageId>TSharpVision.Graphics</PackageId>
-    <!-- Native AOT and trimming compatible: analyzers clean; drawn under Native AOT on win-x64 (RootCheck). -->
+    <!-- Native AOT and trimming compatible: analyzers clean; drawn under Native AOT on win-x64, TVF checked by tests/PackageConsumers/TvfConsumer. -->
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Optional pixel graphics views for TSharpVision: GView/GWindow display lists, shapes and decoded RGBA images (GImage), drawn by drivers that implement IPixelGraphicsDriver (TSharpVision.Drivers.SDL); text drivers show a fallback. No image codecs.</Description>
-    <PackageTags>tsharpvision;tui;graphics;pixel;image;sdl3</PackageTags>
+    <Description>Optional pixel graphics views for TSharpVision: GView/GWindow display lists, shapes and decoded RGBA images (GImage), drawn by drivers that implement IPixelGraphicsDriver (TSharpVision.Drivers.SDL); text drivers show a fallback. Also reads, creates and saves TVF bitmap fonts, without a graphics library. No image codecs.</Description>
+    <PackageTags>tsharpvision;tui;graphics;pixel;image;bitmap-font;sdl3</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Validated against the family baseline (Directory.Build.props), like the other packages; TSharpVision.Graphics 1.2.0 is its first published version. -->
   </PropertyGroup>

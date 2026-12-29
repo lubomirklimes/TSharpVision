@@ -3,6 +3,10 @@ namespace TSharpVision.Samples.TVDemo;
 
 public partial class TVDemoApp
 {
+    // A window follows the screen, which gets another number of columns when a theme's font owns the cell grid. Its text
+    // follows the window, so that it wraps again instead of running over the frame.
+    private const byte WindowText = Views.gfGrowHiX | Views.gfGrowHiY;
+
     private void OpenWelcomeWindow()
     {
         var r = new TRect(2, 2, 60, 18);
@@ -16,7 +20,7 @@ public partial class TVDemoApp
             "Use F10 to activate the menu bar.\n" +
             "Use Alt+X or File/Exit to quit.\n\n" +
             "Arrows navigate menus; Enter selects;\n" +
-            "Esc closes menus and dialogs."));
+            "Esc closes menus and dialogs.") { growMode = WindowText });
         win.helpCtx = DemoHelpCtx.WelcomeWindow;
         if (DeskTop != null)
             DeskTop.Insert(DemoWindows.AllowMinimize(win));
@@ -33,7 +37,7 @@ public partial class TVDemoApp
         var win = new TWindow(r, $"Window {n}", (ushort)n);
         win.Insert(new TStaticText(
             new TRect(2, 1, win.size.x - 4, win.size.y - 4),
-            $"This is window #{n}.\n\nPress F6 to cycle windows.\nF5 zooms; Ctrl+F5 resizes."));
+            $"This is window #{n}.\n\nPress F6 to cycle windows.\nF5 zooms; Ctrl+F5 resizes.") { growMode = WindowText });
         win.helpCtx = DemoHelpCtx.WindowManagement;
         DeskTop.Insert(DemoWindows.AllowMinimize(win));
     }

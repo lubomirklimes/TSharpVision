@@ -2,9 +2,10 @@
 
   <PropertyGroup>
     <PackageId>TSharpVision.Drivers.Terminal</PackageId>
+    <TSharpVisionExactCore>true</TSharpVisionExactCore>
     <!-- Native AOT and trimming compatible: analyzers clean; executed under Native AOT on win-x64 (AotDemo). -->
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>ANSI/POSIX terminal display and input driver for TSharpVision terminal UI applications.</Description>
+    <Description>Terminal driver for TSharpVision: runs the application in a Linux or macOS terminal (ANSI).</Description>
     <PackageTags>tsharpvision;tui;terminal;ansi;posix;driver</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -15,9 +16,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TSharpVision.Drivers.Terminal.Tests" />
-    <!-- Driver-output qualification (TW-4): observes the real translation through internal seams. -->
+    <!-- TSharpWorkbench is a separate repository with diagnostic programs; this one observes the output of the driver. -->
     <InternalsVisibleTo Include="TSharpWorkbench.Diagnostics.DriverOutput" />
-    <!-- Native host rendering (TW-5B): the driver has no Windows TTY attach, so its real VT output is attached to stdout. -->
+    <!-- Also of TSharpWorkbench. The driver has no Windows TTY attach, so its real VT output is attached to stdout. -->
     <InternalsVisibleTo Include="TSharpWorkbench.Diagnostics.NativeHosts" />
   </ItemGroup>
 

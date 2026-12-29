@@ -32,6 +32,7 @@ if (!discover)
 }
 
 string switchValue = AppContext.TryGetSwitch(DiscoverySwitch, out bool enabled) ? (enabled ? "true" : "false") : "unset";
+Console.Out.WriteLine($"framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
 Console.Out.WriteLine($"discovery switch: {switchValue}");
 Console.Out.WriteLine($"dynamic code: {System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported}");
 

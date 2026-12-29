@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>TSharpVision</PackageId>
-    <!-- Native AOT and trimming compatible: analyzers clean; discovery is annotated and switched off for trimmed and Native AOT apps; executed under Native AOT (AotDemo, RootCheck). -->
+    <!-- Native AOT and trimming compatible: analyzers clean; discovery is annotated and switched off for trimmed and Native AOT apps; executed under Native AOT (AotDemo). -->
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Turbo Vision-style terminal UI framework for .NET, with windows, dialogs, menus, editors and pluggable display drivers.</Description>
+    <Description>Turbo Vision-style text UI framework for .NET, with windows, dialogs, menus, editors, help, resources, localization and pluggable display drivers. Add a TSharpVision.Drivers package to show an application on a screen.</Description>
     <PackageTags>tui;terminal;console;turbo-vision;ui</PackageTags>
   </PropertyGroup>
   <ItemGroup>
@@ -11,6 +11,17 @@
     <InternalsVisibleTo Include="TSharpVision.Drivers.Terminal" />
     <InternalsVisibleTo Include="TSharpVision.Tests" />
     <InternalsVisibleTo Include="TSharpVision.Drivers.SDL" />
+    <!-- The extension packages describe their views for styled rendering (TView.DescribeSemantics). -->
+    <InternalsVisibleTo Include="TSharpVision.TableView" />
+    <InternalsVisibleTo Include="TSharpVision.HexView" />
+    <InternalsVisibleTo Include="TSharpVision.Terminal" />
+    <InternalsVisibleTo Include="TSharpVision.CodeEditor" />
+    <!-- Device-free styled-rendering tests read the internal semantic snapshot the SDL driver consumes. -->
+    <InternalsVisibleTo Include="TSharpVision.Drivers.SDL.Tests" />
+    <!-- Native AOT check of the semantic trust selection (tests/AotProbes/SemanticTrustProbe, run by scripts/aot-smoke.ps1). -->
+    <InternalsVisibleTo Include="TSharpVision.SemanticTrustProbe" />
+    <!-- Native AOT check of styled frames: reads the semantic snapshot a frame was drawn from (scripts/aot-styled-smoke.ps1). -->
+    <InternalsVisibleTo Include="TSharpVision.StyledFrameProbe" />
   </ItemGroup>
   <ItemGroup>
     <!-- Turns driver discovery off in trimmed and Native AOT applications that use the package. -->

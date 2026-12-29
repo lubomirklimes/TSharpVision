@@ -1,1 +1,4 @@
 #nullable enable
+[TSVAUTO001]TSharpVision.HexView.HexViewAutomationProvider
+[TSVAUTO001]TSharpVision.HexView.HexViewAutomationProvider.HexViewAutomationProvider() -> void
+[TSVAUTO001]override TSharpVision.HexView.HexViewAutomationProvider.Describe(TSharpVision.TView! view, TSharpVision.Automation.AutomationNodeBuilder! node) -> void

@@ -4,8 +4,9 @@ namespace TSharpVision;
 
 /// <summary>
 /// Single-line UTF-16 text input with selection, horizontal scrolling, and optional validation.
-/// Ctrl+C / Ctrl+Ins copy the selection, Ctrl+X / Shift+Del cut it and Ctrl+V / Shift+Ins paste, all through
-/// <see cref="ClipboardService.Current"/>.
+/// Shift with Left, Right, Home or End extends or shortens the selection, and Backspace and Delete remove it. Ctrl+C / Ctrl+Ins copy the selection,
+/// Ctrl+X / Shift+Del cut it and Ctrl+V / Shift+Ins paste, all through <see cref="ClipboardService.Current"/>. The keys
+/// that <see cref="TProgram.KeyBindings"/> gives to copy, cut, paste and select all do the same.
 /// </summary>
 public class TInputLine : TView
 {
@@ -32,6 +33,14 @@ public class TInputLine : TView
     public TValidator? Validator;
 
     private char? _passwordChar;
+    private bool _holdsSecret;
+
+    /// <summary>
+    /// Whether the text is a secret: true from the first time <see cref="PasswordChar"/> is set, and it stays true when
+    /// the mask is taken off, because a "show password" toggle shows the secret to the user and does not make it public.
+    /// Input histories, streams and UI automation go by this and not by the mask of the moment.
+    /// </summary>
+    internal bool HoldsSecret => _holdsSecret;
 
     /// <summary>
     /// When set, the line draws this character in place of every user-perceived character (grapheme
@@ -43,8 +52,10 @@ public class TInputLine : TView
     /// behaviour every existing input line has always had.
     ///
     /// <para>
-    /// <b>This affects drawing and nothing else.</b> <see cref="Data"/> still holds, and still
-    /// returns, exactly what was typed; <see cref="GetData"/>, <see cref="SetData"/>,
+    /// <b>This affects drawing, and what leaves the line without the application asking for it.</b> A line that was
+    /// ever masked is not copied to the clipboard while masked, is never recorded by a <see cref="THistory"/>, is written to
+    /// a stream without its text, and is a password without a value to UI automation, also while a "show password" toggle has taken the mask off.
+    /// <see cref="Data"/> still holds, and still returns, exactly what was typed; <see cref="GetData"/>, <see cref="SetData"/>,
     /// <see cref="Valid"/> and any <see cref="Validator"/> all see the real value. Editing and
     /// selection are unchanged too; the cursor, the scroll position, the overflow arrows and mouse
     /// positions are measured in mask characters, from the same cluster boundaries the editing keys use.
@@ -69,9 +80,19 @@ public class TInputLine : TView
             if (_passwordChar == value) return;
 
             _passwordChar = value;
+            bool newSecret = value != null && !_holdsSecret;
+            if (value != null) _holdsSecret = true;
             DrawView();
+            // The history button of the line is drawn disabled from now on.
+            if (newSecret) owner?.ForEachView(v => { if (v is THistory h && ReferenceEquals(h.Link, this)) h.DrawView(); });
         }
     }
+
+    // Cells the mask fills for the text from FirstPos on, at most room.
+    private protected int MaskedCells(char mask, int room) =>
+        (int)Math.Min(room, LegacyLayout
+            ? Math.Max(0, Data.Length - FirstPos)
+            : (long)ClusterCount(Data.AsSpan(Math.Clamp(FirstPos, 0, Data.Length))) * MaskWidth(mask));
 
     /// <summary>Creates empty input at owner-relative cell bounds; the maximum stored length is aMaxLen minus one.</summary>
     public TInputLine(TRect bounds, int aMaxLen)
@@ -131,8 +152,7 @@ public class TInputLine : TView
         {
             // Clusters from FirstPos, a wide one that does not fit drawn as blanks; masked, one mask per cluster.
             if (_passwordChar is char mask)
-                CellText.Fill(b.Data, 1, mask, color,
-                    (int)Math.Min(size.x - 2, (long)ClusterCount(Data.AsSpan(FirstPos)) * MaskWidth(mask)));
+                CellText.Fill(b.Data, 1, mask, color, MaskedCells(mask, size.x - 2));
             else b.moveStr(1, Data, color, size.x - 2, FirstPos);
         }
         if (CanScroll(1)) b.moveChar((ushort)(size.x - 1), '>', GetColor(4), 1);
@@ -210,7 +230,7 @@ public class TInputLine : TView
 
     /// <summary>
     /// The highlighted text columns [left, right), counted from the first text column (cell 1), as <see cref="Draw"/>
-    /// paints them while the line is selected; empty when left is not below right. Internal geometry queries use the same values.
+    /// paints them while the line is selected; empty when left is not below right. Semantic snapshots use the same values.
     /// </summary>
     internal (int Left, int Right) SelectionColumns()
     {
@@ -356,6 +376,9 @@ public class TInputLine : TView
     private bool InsertTypedText(string text)
     {
         bool inserted = false;
+        // The public text may have been replaced under the cursor and the selection.
+        NormalizeSelection();
+        CurPos = Math.Clamp(CurPos, 0, Data.Length);
         for (int i = 0; i < text.Length;)
         {
             int length = TextLayout.NextClusterLength(text, i);
@@ -390,6 +413,15 @@ public class TInputLine : TView
     {
         if (CurPos < anchor) { SelStart = CurPos; SelEnd = anchor; }
         else { SelStart = anchor; SelEnd = CurPos; }
+    }
+
+    // The end of the selection that stays when Shift moves the cursor. The cursor is at the other end; where it is not,
+    // because something else has set the public positions, the selection starts anew at the cursor.
+    private int SelectionAnchor()
+    {
+        CurPos = Math.Clamp(CurPos, 0, Data.Length);
+        if (!NormalizeSelection()) return CurPos;
+        return CurPos == SelEnd ? SelStart : CurPos == SelStart ? SelEnd : CurPos;
     }
 
     private static ushort CtrlToArrow(ushort code) => code;
@@ -441,14 +473,8 @@ public class TInputLine : TView
             case Events.evKeyDown:
             {
                 ushort key = CtrlToArrow(@event.keyDown.keyCode);
-                // Shift-extension of selection (kbShiftCode) deferred:
-                // Keys.cs does not currently expose a shift bitmask for keycodes.
-                bool extendBlock = false;
-
                 // Printable characters are inserted immediately, before the keyCode
-                // switch. This avoids false matches between an uppercase letter's
-                // ASCII value and a navigation-key constant (e.g. 'H' == kbLeft,
-                // 'E' == kbHome, 'N' == kbDel).
+                // switch.
                 string text = KeyText.PrintableText(@event.keyDown);
                 if (text.Length > 0)
                 {
@@ -457,21 +483,21 @@ public class TInputLine : TView
                     break;
                 }
 
-                byte charCode = @event.keyDown.charScan.charCode;
-                if (charCode >= 32)
+                // The program may have given a command of this line to a key.
+                switch (BoundCommand(@event.keyDown))
                 {
-                    if (InsertChar((char)charCode))
-                    {
-                        SelStart = 0; SelEnd = 0;
-                        MakeVisible();
+                    case Views.cmCopy: key = Keys.kbCtrlC; break;
+                    case Views.cmCut: key = Keys.kbCtrlX; break;
+                    case Views.cmPaste: key = Keys.kbCtrlV; break;
+                    case Views.cmSelectAll:
+                        SelectAll(true);
                         ClearEvent(ref @event);
-                    }
-                    else
-                    {
-                        ClearEvent(ref @event);
-                    }
-                    break;
+                        return;
                 }
+
+                bool extendBlock = (@event.keyDown.controlKeyState & Keys.kbShift) != 0
+                    && key is Keys.kbLeft or Keys.kbRight or Keys.kbHome or Keys.kbEnd;
+                if (extendBlock) anchor = SelectionAnchor();
 
                 bool handled = true;
                 switch (key)
@@ -489,7 +515,8 @@ public class TInputLine : TView
                         CurPos = Data.Length;
                         break;
                     case Keys.kbBack:
-                        if (CurPos > 0)
+                        if (NormalizeSelection()) RemoveSelection();
+                        else if (CurPos > 0)
                         {
                             // One user-perceived character; the view shows one more at the left, as before.
                             int end = Math.Min(CurPos, Data.Length);
@@ -500,15 +527,13 @@ public class TInputLine : TView
                         }
                         break;
                     case Keys.kbDel:
-                        if (SelStart == SelEnd)
+                        if (NormalizeSelection()) RemoveSelection();
+                        else if (SelStart == SelEnd && CurPos < Data.Length)
                         {
-                            if (CurPos < Data.Length)
-                            {
-                                SelStart = CurPos;
-                                SelEnd = NextBoundary(CurPos);
-                            }
+                            SelStart = CurPos;
+                            SelEnd = NextBoundary(CurPos);
+                            DeleteSelect();
                         }
-                        DeleteSelect();
                         break;
                     case Keys.kbIns:
                         SetState(Views.sfCursorIns,
@@ -556,6 +581,13 @@ public class TInputLine : TView
         }
     }
 
+    // Backspace and Delete with a selection. In a scrolled line one character stays in view at the left of the cursor.
+    private void RemoveSelection()
+    {
+        DeleteSelect();
+        if (FirstPos > 0 && FirstPos >= CurPos) FirstPos = PrevBoundary(CurPos);
+    }
+
     // Clamps the selection to the text (Data is a public field and may have been replaced under it) and
     // returns whether anything is selected.
     private bool NormalizeSelection()
@@ -571,10 +603,13 @@ public class TInputLine : TView
     {
         if (_passwordChar != null || !NormalizeSelection()) return false;
 
+        string text = Data.Substring(SelStart, SelEnd - SelStart);
+        // System clipboards end a text at the first NUL, so the rest would be lost, and a cut would delete it.
+        if (text.Contains('\0')) return false;
         try
         {
             IClipboardService clipboard = ClipboardService.Current;
-            return clipboard.IsAvailable && clipboard.SetText(Data.Substring(SelStart, SelEnd - SelStart));
+            return clipboard.IsAvailable && clipboard.SetText(text);
         }
         catch (Exception)
         {
@@ -717,15 +752,24 @@ public class TInputLine : TView
     protected TInputLine(StreamableInit init) : base(init) { Data = string.Empty; }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The text of a line that is or once was masked (<see cref="PasswordChar"/>) is not written: such a line is written as an
+    /// empty one, in the same format. An application that wants to store the text does that itself, from <see cref="Data"/>.
+    /// The mask is not part of the format either; set it again on the line that was read.
+    /// </remarks>
     public override void Write(Opstream os)
     {
-        base.Write(os);
+        bool secret = HoldsSecret;
+        TPoint column = cursor;
+        if (secret) cursor = default;   // the positions tell the length
+        try { base.Write(os); }
+        finally { cursor = column; }
         os.WriteInt((uint)MaxLen);
-        os.WriteInt((uint)CurPos);
-        os.WriteInt((uint)FirstPos);
-        os.WriteInt((uint)SelStart);
-        os.WriteInt((uint)SelEnd);
-        os.WriteString(Data);
+        os.WriteInt(secret ? 0 : (uint)CurPos);
+        os.WriteInt(secret ? 0 : (uint)FirstPos);
+        os.WriteInt(secret ? 0 : (uint)SelStart);
+        os.WriteInt(secret ? 0 : (uint)SelEnd);
+        os.WriteString(secret ? string.Empty : Data);
         os.WritePointer(Validator);
     }
 

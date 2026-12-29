@@ -54,10 +54,11 @@ internal sealed class SdlCellGlyphRasterizer : IDisposable
         CellWidth       = cellWidth;
         CellHeight      = cellHeight;
         FontFit         = fontFit;
+        SdlNativeCalls.Record("TTF_GetFontAscent");
         Ascent          = SDL3.TTF.GetFontAscent(font);
 
         // The common size is measured once, here, on the thread that initialises the renderer
-        // (before a GPU render thread rasterises anything), never per frame.
+        // (before anything is rasterised), never per frame.
         if (fontFit == FontFitMode.Uniform) EnsureUniform();
     }
 
@@ -143,7 +144,7 @@ internal sealed class SdlCellGlyphRasterizer : IDisposable
 
     /// <summary>Placement mode for a font-rendered character.</summary>
     public static SdlFontGlyphMode ModeFor(char ch) =>
-        (uint)ch is >= 0x2500 and <= 0x259F ? SdlFontGlyphMode.CellFill : SdlFontGlyphMode.Text;
+        CellGlyphRepertoire.IsGraphic(ch) ? SdlFontGlyphMode.CellFill : SdlFontGlyphMode.Text;
 
     /// <summary>
     /// Cell-sized alpha mask (<see cref="CellWidth"/> × <see cref="CellHeight"/>, row-major) for
@@ -384,7 +385,7 @@ internal sealed class SdlCellGlyphRasterizer : IDisposable
     /// A rasterised glyph. SDL_ttf starts the surface at the pen origin, or at the left bearing
     /// when that is negative, and puts the baseline <c>max(ascent, maxY)</c> rows below its top.
     /// </summary>
-    private sealed record Glyph(byte[] Alpha, int Width, int Height, int OriginX, int BaselineRow, int Advance, SdlGlyphInk Ink)
+    internal sealed record Glyph(byte[] Alpha, int Width, int Height, int OriginX, int BaselineRow, int Advance, SdlGlyphInk Ink)
     {
         /// <summary>Copies the glyph onto <paramref name="cell"/> with its pen at <paramref name="penX"/>, clipped to the cell.</summary>
         public void CopyTo(byte[] cell, int cellWidth, int cellHeight, int penX, int baseline)
@@ -404,8 +405,9 @@ internal sealed class SdlCellGlyphRasterizer : IDisposable
         }
     }
 
-    private static Glyph? Render(IntPtr font, char ch)
+    internal static Glyph? Render(IntPtr font, char ch)
     {
+        SdlNativeCalls.Record("TTF_RenderGlyph_Blended");
         int ascent = SDL3.TTF.GetFontAscent(font);
         if (!SDL3.TTF.GetGlyphMetrics(font, ch, out int minX, out _, out _, out int maxY, out int advance))
         {
@@ -460,6 +462,7 @@ internal sealed class SdlCellGlyphRasterizer : IDisposable
 
     public void Dispose()
     {
+        SdlNativeCalls.Record("TTF_CloseFont");
         if (_fitFont != IntPtr.Zero)
         {
             SDL3.TTF.ClearFallbackFonts(_fitFont);

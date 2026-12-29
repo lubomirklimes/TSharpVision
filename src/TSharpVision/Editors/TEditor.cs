@@ -1434,9 +1434,18 @@ public class TEditor : TView
         RestateUndoCounters();
     }
 
-    /// <summary>Copies selection to the in-process clipboard and attempts to mirror it to the host clipboard; host failure does not invalidate the internal copy.</summary>
+    /// <summary>
+    /// Copies the selection. With an in-process clipboard editor (<see cref="clipboard"/>) the text goes there, and to the
+    /// host clipboard as well if that takes it. Without one it goes to <see cref="ClipboardService.Current"/>.
+    /// </summary>
+    /// <remarks>
+    /// A host clipboard ends a text at the first NUL character, so a text that contains one is never given to it. It is kept whole in
+    /// the in-process clipboard editor, where <see cref="ClipPaste"/> finds it; without that editor it is not copied.
+    /// </remarks>
+    /// <returns>Whether the text was copied; false without a selection and when a host clipboard that is alone did not take it.</returns>
     public bool ClipCopy()
     {
+        if (clipboard == null) return CopyToHost();
         bool res = false;
         if (clipboard != null && clipboard != this)
         {
@@ -1447,8 +1456,14 @@ public class TEditor : TView
             res = clipboard.InsertFrom(this);
             selecting = false;
             Update(Views.ufUpdate);
-            if (res && mirrored.Length > 0)
+            if (res && mirrored.Contains('\0'))
             {
+                // Not for the host, which would cut it short. The text that is there stays, and is older than this copy.
+                s_olderHostText = ReadHostClipboard() ?? string.Empty;
+            }
+            else if (res && mirrored.Length > 0)
+            {
+                s_olderHostText = null;
                 try { ClipboardService.Current?.SetText(mirrored); }
                 catch { /* best-effort — never fail editor copy on OS error */ }
             }
@@ -1456,17 +1471,40 @@ public class TEditor : TView
         return res;
     }
 
-    /// <summary>Deletes the selection only after a successful in-process clipboard copy.</summary>
+    // What the host clipboard held when the clipboard editor took a text that the host cannot hold; null after any other copy.
+    private static string? s_olderHostText;
+
+    private bool CopyToHost()
+    {
+        string text = SelectionAsClipboardString();
+        // System clipboards end a text at the first NUL, so the rest would be lost, and a cut would delete it.
+        if (text.Length == 0 || text.Contains('\0')) return false;
+        try
+        {
+            IClipboardService host = ClipboardService.Current;
+            if (!host.IsAvailable || !host.SetText(text)) return false;
+        }
+        catch (Exception)
+        {
+            // A clipboard service is application code; its failure must not reach the event loop.
+            return false;
+        }
+        selecting = false;
+        Update(Views.ufUpdate);
+        return true;
+    }
+
+    /// <summary>Copies the selection as <see cref="ClipCopy"/> does and deletes it only if that succeeded.</summary>
     public void ClipCut()
     {
         if (ClipCopy()) DeleteSelect();
     }
 
     /// <summary>Pastes nonempty host clipboard text when available, otherwise falling back to the in-process clipboard selection.</summary>
+    /// <remarks>After a copy that only the in-process clipboard could hold (see <see cref="ClipCopy"/>), that one is pasted until the host has another text.</remarks>
     public void ClipPaste()
     {
-        var svc = ClipboardService.Current;
-        if (svc != null && svc.IsAvailable && svc.TryGetText(out string text))
+        if (ReadHostClipboard() is { } text && (text != s_olderHostText || clipboard == null || clipboard == this))
         {
             char[] converted = ClipboardEncoding.ClipboardStringToChars(text);
             char[] chars = ReplaceUnpairedSurrogates(converted, converted.Length);
@@ -1478,7 +1516,7 @@ public class TEditor : TView
             // Empty payload from the OS clipboard counts as a no-op rather
             // than falling through to the internal clipboard, matching
             // platform expectations ("paste returned nothing").
-            if (text != null && text.Length > 0)
+            if (text.Length > 0)
             {
                 // Source had only unsupported chars / oversized — still
                 // do not fall through; the user asked for OS paste.
@@ -1487,6 +1525,36 @@ public class TEditor : TView
         }
         if (clipboard != null && clipboard != this)
             InsertFrom(clipboard);
+    }
+
+    private static string? ReadHostClipboard()
+    {
+        try
+        {
+            IClipboardService host = ClipboardService.Current;
+            return host.IsAvailable && host.TryGetText(out string text) ? text : null;
+        }
+        catch (Exception)
+        {
+            return null;   // as in CopyToHost
+        }
+    }
+
+    // Whether there is a host clipboard. The terminal driver looks for programs to answer that, and the commands are updated
+    // at every edit, so the answer is kept until the editor becomes active again or the application sets another service.
+    private IClipboardService? _askedHost;
+    private bool _hostAvailable;
+
+    private bool HostClipboardAvailable()
+    {
+        IClipboardService host = ClipboardService.Current;
+        if (!ReferenceEquals(host, _askedHost))
+        {
+            _askedHost = host;
+            try { _hostAvailable = host.IsAvailable; }
+            catch (Exception) { _hostAvailable = false; }
+        }
+        return _hostAvailable;
     }
 
     // Extract the current selection as a Latin-1 string
@@ -1850,6 +1918,7 @@ public class TEditor : TView
                 hScrollBar?.SetState(Views.sfVisible, enable);
                 vScrollBar?.SetState(Views.sfVisible, enable);
                 indicator?.SetState(Views.sfVisible, enable);
+                _askedHost = null;
                 UpdateCommands();
                 break;
             case Views.sfExposed:
@@ -1868,7 +1937,7 @@ public class TEditor : TView
             SetCmdState(Views.cmCut,  HasSelection());
             SetCmdState(Views.cmCopy, HasSelection());
             SetCmdState(Views.cmPaste,
-                clipboard != null && clipboard.HasSelection());
+                clipboard != null ? clipboard.HasSelection() : (state & Views.sfActive) != 0 && HostClipboardAvailable());
         }
         SetCmdState(Views.cmClear,        HasSelection());
         SetCmdState(Views.cmSelectAll,    true);
@@ -2247,6 +2316,18 @@ public class TEditor : TView
     public override void HandleEvent(ref TEvent ev)
     {
         base.HandleEvent(ref ev);
+
+        // Ctrl+K and Ctrl+Q are completed by a letter; a key with Command, Windows or Super is none and ends the sequence.
+        if (ev.What == Events.evKeyDown && (ev.keyDown.controlKeyState & Keys.kbMetaShift) != 0) keyState = 0;
+
+        // The program may have given a command of this editor to a key. Inside a Ctrl+K / Ctrl+Q sequence a key completes that.
+        if (ev.What == Events.evKeyDown && keyState == 0
+            && BoundCommand(ev.keyDown) is (Views.cmCut or Views.cmCopy or Views.cmPaste or Views.cmUndo or Views.cmRedo or Views.cmSelectAll) and var bound)
+        {
+            ev = default;
+            ev.What = Events.evCommand;
+            ev.message.command = bound;
+        }
 
         // Shift held with a movement key extends the selection from its anchor, as in every current editor. Read
         // before ConvertEvent turns the key into a command; a key completing a Ctrl+K / Ctrl+Q prefix is a letter of

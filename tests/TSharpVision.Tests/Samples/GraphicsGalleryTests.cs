@@ -202,6 +202,7 @@ public sealed class GraphicsGalleryTests
         Assert.Equal([ViewPixels(win.View)], driver.Clip(win.View));
 
         GView view = win.View;
+        Assert.False(view.IsAnimating, "the gallery is static: it needs no ticks");
         win.Close();
         Assert.False(view.HasGraphicsLayer);
         Assert.False(view.IsAnimating);

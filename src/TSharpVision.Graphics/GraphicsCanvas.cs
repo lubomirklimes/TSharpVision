@@ -169,6 +169,15 @@ public sealed class GraphicsCanvas
         _images.Clear();
     }
 
+    // The same primitives with the same (immutable) image instances, so the same pixels.
+    internal bool ContentEquals(GraphicsCanvas other)
+    {
+        if (!Primitives.SequenceEqual(other.Primitives) || _images.Count != other._images.Count) return false;
+        for (int i = 0; i < _images.Count; i++)
+            if (!ReferenceEquals(_images[i], other._images[i])) return false;
+        return true;
+    }
+
     // Columns a..b (relative, inclusive) of row j of the w x h ellipse; false when the row is empty or outside.
     // The largest |u| = |2i + 1 - w| with u ≡ w + 1 (mod 2) and u²h² ≤ w²(h² - v²), v = 2j + 1 - h, gives both ends.
     private static bool EllipseSpan(long w, long h, long j, out long a, out long b)

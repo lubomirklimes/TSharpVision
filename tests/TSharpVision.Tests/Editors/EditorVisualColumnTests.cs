@@ -5,6 +5,7 @@ using TSharpVision.Text;
 using TSharpVision.Tests.Infrastructure;
 using Xunit;
 using Xunit.Abstractions;
+using AllocationMeter = TSharpVision.Drivers.SDL.Tests.AllocationMeter;
 
 namespace TSharpVision.Tests.Editors;
 
@@ -570,15 +571,16 @@ public sealed class EditorVisualColumnTests : IDisposable
         int width = editor.CharPos(0, lineEnd);
         for (int i = 0; i < 50; i++) { editor.CharPos(0, (uint)rng.Next((int)lineEnd)); editor.CharPtr(0, rng.Next(width)); }
         editor.Draw();
-        long allocated = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 500; i++)
+        long allocated = AllocationMeter.Measure(() =>
         {
-            uint p = editor.NextGraphemeBoundary((uint)(lineEnd - 1 - rng.Next(2000)));
-            editor.CharPos(0, p);
-            editor.CharPtr(0, width - rng.Next(2000));
-        }
-        for (int i = 0; i < 20; i++) editor.Draw();
-        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            for (int i = 0; i < 500; i++)
+            {
+                uint p = editor.NextGraphemeBoundary((uint)(lineEnd - 1 - rng.Next(2000)));
+                editor.CharPos(0, p);
+                editor.CharPtr(0, width - rng.Next(2000));
+            }
+            for (int i = 0; i < 20; i++) editor.Draw();
+        });
 
         _output.WriteLine($"length {length}: {perStep} units per caret step, {perVertical} per vertical move, " +
                           $"{perKeystroke} per keystroke, {perDraw} per full draw, {allocated} bytes allocated by queries and draws");

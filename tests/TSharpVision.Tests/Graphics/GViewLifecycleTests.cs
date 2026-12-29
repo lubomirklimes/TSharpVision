@@ -6,6 +6,7 @@ using TSharpVision.Tests.Dialogs;
 using TSharpVision.Tests.Samples;
 using Xunit;
 using Xunit.Abstractions;
+using AllocationMeter = TSharpVision.Drivers.SDL.Tests.AllocationMeter;
 using static TSharpVision.Tests.Graphics.PixelGeometry;
 
 namespace TSharpVision.Tests.Graphics;
@@ -38,6 +39,14 @@ public sealed class GViewLifecycleTests
         var win = new GWindow(bounds, "g", Views.wnNoNumber);
         win.Insert(new GLine(0, 0, GraphConstants.GraphXMax, GraphConstants.GraphYMax, 0xFFFFFFFF));
         app.DeskTop!.Insert(win);
+        return win;
+    }
+
+    // The same with an animated object, whose timer runs while the view shows something.
+    private static GWindow OpenAnimated(ScriptedDemoApp app, TRect bounds)
+    {
+        GWindow win = OpenGraphics(app, bounds);
+        win.Insert(new MovingBox());
         return win;
     }
 
@@ -270,7 +279,7 @@ public sealed class GViewLifecycleTests
     public void A_fully_covered_view_drops_its_layer_and_pauses_its_timer_until_uncovered()
     {
         using var scope = PixelScope(out var driver);
-        GView view = OpenGraphics(scope.App, new TRect(10, 4, 40, 14)).View;
+        GView view = OpenAnimated(scope.App, new TRect(10, 4, 40, 14)).View;
         Assert.True(view.IsAnimating);
 
         TWindow cover = Cover(scope.App, new TRect(5, 2, 50, 20));
@@ -301,7 +310,7 @@ public sealed class GViewLifecycleTests
     public void A_zero_size_view_owns_no_layer_and_does_not_animate()
     {
         using var scope = PixelScope(out var driver);
-        GWindow win = OpenGraphics(scope.App, new TRect(10, 4, 40, 14));
+        GWindow win = OpenAnimated(scope.App, new TRect(10, 4, 40, 14));
         GView view = win.View;
         TRect bounds = view.GetBounds();
         view.ChangeBounds(new TRect(bounds.a.x, bounds.a.y, bounds.a.x, bounds.b.y));
@@ -321,7 +330,7 @@ public sealed class GViewLifecycleTests
     {
         using var scope = PixelScope(out var driver);
         TGroup desk = scope.App.DeskTop!;
-        GWindow win = OpenGraphics(scope.App, new TRect(10, 4, 40, 14));
+        GWindow win = OpenAnimated(scope.App, new TRect(10, 4, 40, 14));
         GView view = win.View;
 
         win.Hide();
@@ -351,7 +360,7 @@ public sealed class GViewLifecycleTests
         Assert.Equal(0, driver.PresentedLayerCount);
         win.Close();
 
-        GWindow again = OpenGraphics(scope.App, new TRect(10, 4, 40, 14));
+        GWindow again = OpenAnimated(scope.App, new TRect(10, 4, 40, 14));
         Present(scope.App);
         Assert.Equal(1, driver.PresentedLayerCount);
         again.Close();
@@ -377,16 +386,17 @@ public sealed class GViewLifecycleTests
         int submissions = driver.Submissions, removals = driver.Removals;
 
         const int passes = 10_000;
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        long start = Stopwatch.GetTimestamp();
-        for (int i = 0; i < passes; i++) GView.Synchronizer(scope.App);
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        TimeSpan elapsed = default;
+        long allocated = AllocationMeter.Measure(() =>
+        {
+            long start = Stopwatch.GetTimestamp();
+            for (int i = 0; i < passes; i++) GView.Synchronizer(scope.App);
+            elapsed = Stopwatch.GetElapsedTime(start);
+        });
 
         Assert.Equal(submissions, driver.Submissions);
         Assert.Equal(removals, driver.Removals);
-        // No per-pass allocation; a few one-off runtime bytes (tiered JIT) are tolerated.
-        Assert.True(allocated < passes, $"{allocated} bytes allocated in {passes} passes");
+        Assert.Equal(0, allocated);
         Assert.True(a.View.HasGraphicsLayer && b.View.HasGraphicsLayer);
         _output.WriteLine($"synchronization pass, 2 views + 1 cover: {elapsed.TotalMilliseconds * 1000 / passes:F3} µs");
     }

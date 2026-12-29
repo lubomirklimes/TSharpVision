@@ -10,7 +10,7 @@ internal sealed class MemoDemoDialog : TDialog
     internal MemoDemoDialog(TRect bounds, TMemoData original) : base(bounds, "Multiline memo")
     {
         Insert(new TStaticText(new TRect(2, 1, 67, 3),
-            "Edit multiple lines (1024 UTF-16 units). Enter inserts a line.\nTab leaves the memo; OK transfers text; Cancel keeps the original."));
+            "Edit multiple lines (1024 UTF-16 units). Enter inserts a line.\nTab leaves the memo; OK transfers text; Cancel discards changes."));
         var horizontal = new TScrollBar(new TRect(2, 14, 66, 15));
         var vertical = new TScrollBar(new TRect(66, 4, 67, 14));
         var indicator = new TIndicator(new TRect(2, 15, 25, 16));

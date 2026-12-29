@@ -48,13 +48,22 @@ public partial class TView
     }
 
     /// <summary>
+    /// The command that <see cref="TProgram.KeyBindings"/> gives a pressed key, for a control that carries out some commands
+    /// itself; zero without one, and for a key that types.
+    /// </summary>
+    internal ushort BoundCommand(in KeyDownEvent key) =>
+        FindProgram()?.KeyBindings is { Count: > 0 } bindings && bindings.TryGetCommand(key, out ushort command)
+        && KeyText.PrintableText(key).Length == 0 ? command : (ushort)0;
+
+    /// <summary>
     /// Queues <paramref name="callback"/> to run on the event-loop thread, later, for this view.
     /// <b>Safe to call from any thread.</b>
     /// </summary>
     /// <param name="callback">The work. It may read and change this view and any other view of the program.</param>
     /// <remarks>
     /// The callback shares the FIFO of <see cref="Post(ushort, IInfo?)"/>: posts run in the order they were made, one
-    /// per pass of the event loop, from whichever loop runs, including a modal view's nested loop. It never runs
+    /// per pass of the event loop, from whichever loop runs, including a modal view's nested loop. They wait while an
+    /// event put with <see cref="PutEvent(ref TEvent)"/> has not been read yet. It never runs
     /// inline, not even when called on the UI thread. It is dropped if this view has been shut down, or has left the
     /// view tree by its turn. An exception it throws does not leave the event loop: it is passed to
     /// <see cref="TProgram.HandleAsyncFailure"/>.

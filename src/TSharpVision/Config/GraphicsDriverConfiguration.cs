@@ -9,7 +9,7 @@ public sealed class GraphicsDriverConfiguration
 {
     private FontFitMode? _fontFit;
 
-    /// <summary>Font family name, e.g. "Cascadia Mono" or "consola.ttf".</summary>
+    /// <summary>Font family name, e.g. "Cascadia Mono" or "consola.ttf", or the path of a <c>.tvf</c> bitmap font.</summary>
     public string? FontName { get; init; }
 
     /// <summary>Font point size. Null preserves the driver's default.</summary>

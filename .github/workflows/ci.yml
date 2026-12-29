@@ -16,47 +16,99 @@ concurrency:
 
 jobs:
   build-test:
-    name: Build and test (${{ matrix.os }})
+    # Twice on every system: with the .NET 10 SDK and the tests on .NET 10, and with the .NET 11 SDK and the tests built
+    # for net11.0 and run on .NET 11. The libraries are net10.0 in both. scripts/run-tests.ps1 fails when a test project
+    # did not report or ran on another runtime, and shows the counts on the page of the run.
+    # The names of the .NET 10 jobs stay as they were: a branch rule may ask for them.
+    name: Build and test (${{ matrix.os }}${{ matrix.dotnet == '11.0' && ', .NET 11' || '' }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
+        dotnet: ['10.0', '11.0']
     steps:
       - uses: actions/checkout@v6
+      # .NET 10 always: the build runs the repository's own tools, which are net10.0.
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
-      - run: dotnet restore TSharpVision.slnx
-      - run: dotnet build TSharpVision.slnx -c Release -t:Rebuild --no-restore -v minimal -warnaserror
-      - run: dotnet test TSharpVision.slnx -c Release --no-build --no-restore -v minimal --results-directory TestResults/ci/${{ github.run_id }}-${{ github.run_attempt }}
+          dotnet-version: |
+            10.0.x
+            ${{ matrix.dotnet }}.x
+      - name: Select the SDK
+        shell: pwsh
+        run: ./scripts/select-sdk.ps1 -Channel ${{ matrix.dotnet }}
+      - name: Build
+        shell: pwsh
+        run: ./scripts/run-tests.ps1 -Stage Build -Framework net${{ matrix.dotnet }} -OutputDirectory TestResults/ci
+      - name: Test
+        # Less than the job has, so that the results are uploaded in any case.
+        timeout-minutes: 30
+        shell: pwsh
+        run: ./scripts/run-tests.ps1 -Stage Test -Framework net${{ matrix.dotnet }} -OutputDirectory TestResults/ci
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results-${{ matrix.os }}-net${{ matrix.dotnet }}-${{ github.run_attempt }}
+          # A test that hangs leaves a memory dump, which can hold the environment of the job: not uploaded.
+          path: |
+            TestResults/ci
+            !TestResults/ci/**/*.dmp
+          if-no-files-found: warn
 
   native-aot-smoke:
-    # Native AOT regression gate for win-x64 only: publishes AotDemo (text tier) with PublishAot, fails on any IL
-    # warning, and runs its headless self-check from another working directory. Then builds a small application from
+    # Native AOT regression gate for win-x64 only: publishes AotDemo (text tier, then with the SDL drivers) with
+    # PublishAot, fails on any IL warning, and runs its headless self-check from another working directory and the
+    # semantic trust probe (tests/AotProbes). Then builds a small application from
     # freshly packed TSharpVision packages (local feed, never pushed) and checks that it deploys as one executable,
-    # Native AOT and managed single-file, configured from code with hostile .cfg files present. No window or GPU is used.
-    name: Native AOT smoke (win-x64)
+    # Native AOT and managed single-file, configured from code with hostile .cfg files present. Then an application that
+    # is driven through the UI automation API runs as Native AOT and under the JIT, built from the projects and from
+    # packages; all transcripts must be identical. No window or GPU is used.
+    # Once for net10.0 applications with the .NET 10 SDK and once for net11.0 applications with the .NET 11 SDK; the
+    # packages that they use are net10.0 in both, and each program has to name the runtime it runs on.
+    name: Native AOT smoke (win-x64${{ matrix.dotnet == '11.0' && ', .NET 11' || '' }})
     runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        dotnet: ['10.0', '11.0']
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            ${{ matrix.dotnet }}.x
+      - name: Select the SDK
+        shell: pwsh
+        run: ./scripts/select-sdk.ps1 -Channel ${{ matrix.dotnet }}
       - name: Publish AotDemo as Native AOT and run its self-check
         shell: pwsh
-        run: ./scripts/aot-smoke.ps1 -OutputDirectory artifacts/aot-smoke/win-x64
+        run: ./scripts/aot-smoke.ps1 -Framework net${{ matrix.dotnet }} -OutputDirectory artifacts/aot-smoke/win-x64
+      - name: Publish AotDemo with the SDL drivers as Native AOT and run its self-check
+        shell: pwsh
+        run: ./scripts/aot-smoke.ps1 -Sdl -Framework net${{ matrix.dotnet }} -OutputDirectory artifacts/aot-smoke/win-x64-sdl
       - name: Build a package consumer as one executable (Native AOT and single-file)
         shell: pwsh
-        run: ./scripts/portable-consumer-smoke.ps1 -OutputDirectory artifacts/portable-consumer
+        run: ./scripts/portable-consumer-smoke.ps1 -Framework net${{ matrix.dotnet }} -OutputDirectory artifacts/portable-consumer
+      - name: Drive an application through UI automation (project and package, Native AOT and JIT)
+        shell: pwsh
+        run: ./scripts/aot-automation-smoke.ps1 -Repeat 3 -Framework net${{ matrix.dotnet }} -OutputDirectory artifacts/aot-automation
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
-          name: aot-smoke-log
+          name: aot-smoke-log-net${{ matrix.dotnet }}-${{ github.run_attempt }}
           path: |
             artifacts/aot-smoke/*.log
+            artifacts/aot-smoke/*.txt
             artifacts/portable-consumer/*.log
             artifacts/portable-consumer/*.txt
+            artifacts/aot-automation/logs/*.log
+            artifacts/aot-automation/runs/*.log
+            artifacts/aot-automation/transcripts/*.txt
+            artifacts/aot-automation/*.txt
           if-no-files-found: ignore
 
   pack:
@@ -68,7 +120,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - name: Select the SDK
+        shell: pwsh
+        run: ./scripts/select-sdk.ps1 -Channel 10.0
       - run: dotnet restore TSharpVision.slnx
+      - name: Check that the repository has no private or optional assets
+        shell: pwsh
+        run: ./scripts/verify-distribution.ps1
       - run: dotnet pack TSharpVision.slnx -c Release --no-restore -v minimal -o artifacts/nuget
       - name: Verify complete package set
         shell: pwsh
@@ -89,12 +147,45 @@ jobs:
             artifacts/nuget/SHA256SUMS
           if-no-files-found: error
 
+  packages-on-net11:
+    # The packages exactly as the pack job made them, with the .NET 10 SDK, in a net11.0 application on .NET 11. The
+    # .NET 11 job above compiles its packages with the .NET 11 SDK, which is another question.
+    name: Packages in a .NET 11 application (win-x64)
+    needs: pack
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Select the SDK
+        shell: pwsh
+        run: ./scripts/select-sdk.ps1 -Channel 11.0
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-packages
+          path: artifacts/nuget
+      - name: Build a net11.0 application from the packages and run it (Native AOT and single-file)
+        shell: pwsh
+        run: ./scripts/portable-consumer-smoke.ps1 -Framework net11.0 -PackageDirectory artifacts/nuget -OutputDirectory artifacts/portable-consumer
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: packages-on-net11-${{ github.run_attempt }}
+          path: |
+            artifacts/portable-consumer/*.log
+            artifacts/portable-consumer/*.txt
+          if-no-files-found: ignore
+
   tool-smoke:
-    # The four .NET tools (svhc, svrc, svres, svdlgdsn), installed the way users install them, from the exact packages
+    # The six .NET tools (svhc, svrc, svres, svdlgdsn, svtd, svfd), installed the way users install them, from the exact packages
     # the pack job produced (downloaded, never repacked; SHA-256 checked against the pack job's list): a local feed
     # with every other source cleared, an empty package cache, --tool-path, a local tool manifest and --global under a
     # private DOTNET_CLI_HOME, then run outside the repository with functional checks per tool (help compilation,
-    # byte-identical framework translations, resource validation, DialogDesigner --check). See scripts/tool-smoke.ps1.
+    # byte-identical framework translations, resource validation, DialogDesigner --check, font commands; no window). See scripts/tool-smoke.ps1.
     name: Tool smoke (${{ matrix.os }})
     needs: pack
     runs-on: ${{ matrix.os }}
@@ -108,6 +199,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - name: Select the SDK
+        shell: pwsh
+        run: ./scripts/select-sdk.ps1 -Channel 10.0
       - uses: actions/download-artifact@v8
         with:
           name: nuget-packages

@@ -1,0 +1,9 @@
+{
+  "format": "tsharpvision-font-batch",
+  "version": 1,
+  "steps": [
+    { "op": "open", "name": "font", "input": "../construction-base.tvf" },
+    { "op": "generate", "font": "font", "kind": "shades", "chars": "U+2592", "tile": "#../.#./..#" },
+    { "op": "save", "font": "font", "output": "out/never-written.tvf" }
+  ]
+}

@@ -32,6 +32,33 @@ public class TFileInfoPane : TView
     /// <inheritdoc />
     public override TPalette GetPalette() => _palette;
 
+    /// <summary>What the first line shows: the wildcard in its directory; null outside a file dialog.</summary>
+    internal string? ShownPath
+    {
+        get
+        {
+            if (owner is not IFileDialogContext context) return null;
+            string wildCard = context.WildCard ?? string.Empty;
+            // A wildcard with a place of its own is not in the directory (upstream looks for the colon).
+            return System.IO.Path.IsPathRooted(wildCard) ? wildCard : (context.Directory ?? string.Empty) + wildCard;
+        }
+    }
+
+    /// <summary>What the second and third line show, as far as the pane has them: the file name; its size and date.</summary>
+    internal (string? Name, string? Details) ShownFile
+    {
+        get
+        {
+            if (size.y < 2 || string.IsNullOrEmpty(FileBlock.name)) return (null, null);
+            if (size.y < 3) return (FileBlock.name, null);
+            string details = FileBlock.size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (FileBlock.time > 0)
+                details += DateTimeOffset.FromUnixTimeSeconds(FileBlock.time).LocalDateTime
+                    .ToString(", yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            return (FileBlock.name, details);
+        }
+    }
+
     /// <inheritdoc />
     public override void Draw()
     {
@@ -40,9 +67,7 @@ public class TFileInfoPane : TView
         ushort color = GetColor(0x01);
 
         // Row 0: full path (directory + wildCard).
-        string path = string.Empty;
-        if (owner is IFileDialogContext ctx)
-            path = (ctx.Directory ?? string.Empty) + (ctx.WildCard ?? string.Empty);
+        string path = ShownPath ?? string.Empty;
         b.moveChar(0, ' ', color, size.x);
         b.moveStr(1, path, color);
         WriteLine(0, 0, size.x, 1, b);

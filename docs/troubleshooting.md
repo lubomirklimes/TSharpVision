@@ -12,9 +12,9 @@ If the application does display but will not quit, use **Alt+X** in the minimal 
 
 Capture the full exception and inner exception chain from runtime startup. Errors can identify `SDL_Init`, window creation, font loading, graphics/shader setup or a missing native library. Reflection-based construction can wrap the useful cause, so the outer exception alone may not be enough.
 
-Check the chosen driver name, an active desktop/display session, graphics support and a usable monospace font. The renderer probes common system fonts; a minimal OS image may have none of them. Install an appropriate system monospace font (for example DejaVu Sans Mono on Linux) or use an available configured font. `SDLGpuDriver` and `SDLDriver` are separate selections; a failure does not guarantee an automatic fallback. You can explicitly try `SDLDriver` to distinguish the renderer path from the GPU path.
+Check the chosen driver name, an active desktop/display session, graphics support and a usable monospace font. The renderer probes common system fonts; a minimal OS image may have none of them. Install an appropriate system monospace font (for example DejaVu Sans Mono on Linux) or use an available configured font. When no GPU device is available, automatic selection and the alias `sdl` start `SDLDriver` instead; the exact name `SDLGpuDriver` and a forced backend do not (see [SDL](drivers.md#sdl)). Configure `sdl` to have that fallback, or `SDLDriver` to see whether the problem is the GPU path. `TSHARPVISION_SDLGPU_DIAGNOSTICS=1` and `TSHARPVISION_SDL_DIAGNOSTICS=1` report the details of the two drivers.
 
-Check restore and publish output if the error names a native library.
+An error that says `a native library of the SDL drivers could not be loaded` names the requirement of the system and the reason of the loader: an incomplete publish output, a missing Visual C++ Redistributable on Windows, or a glibc older than 2.38 on Linux. On such a Linux use the Terminal driver (`TSHARPVISION_DRIVER=terminal`), if the application includes it.
 
 ## Terminal rendering/input issues
 
@@ -22,9 +22,13 @@ Use an interactive UTF-8 Linux/macOS terminal with xterm-style ANSI support. Inp
 
 Use a font with box-drawing characters and sufficient glyph coverage. Record the OS, architecture, emulator/version, locale, `TERM` value, selected driver and exact key sequence when reporting a problem.
 
+## Copy and paste do nothing in a Linux terminal
+
+The Terminal driver needs `wl-copy` and `wl-paste` (Wayland), `xclip` or `xsel` in the `PATH`. Without one of them there is no system clipboard. See [Clipboard](drivers.md#clipboard).
+
 ## Wrong target framework
 
-The packages target **net10.0**. Check `dotnet --info` and your project's `TargetFramework`. Create a new project with `dotnet new console -f net10.0`, or retarget an appropriate existing project. Installing an older runtime does not make a net10.0 package compatible with an older target. A framework-dependent deployment needs the matching .NET 10 runtime.
+The packages target **net10.0**. Check `dotnet --info` and your project's `TargetFramework`. Create a new project with `dotnet new console -f net10.0`, or retarget an appropriate existing project. A `net11.0` project can use the same packages. Installing an older runtime does not make a net10.0 package compatible with an older target. A framework-dependent deployment needs the runtime of the application's own framework: .NET 10 for `net10.0`, .NET 11 for `net11.0`.
 
 ## NuGet package restores but a runtime native library is missing
 
@@ -34,8 +38,8 @@ The packages target **net10.0**. Check `dotnet --info` and your project's `Targe
 4. Check the publish output and its `.deps.json`, then deploy the complete directory. Native assets may be under runtime subdirectories in some build layouts; do not flatten or selectively copy the output.
 5. If the named library exists, the load error may concern one of its native dependencies or an incompatible system/architecture. Keep the inner exception, OS/RID and library name for diagnosis on the target host.
 
-Use NuGet restore/publish to supply matching files. Avoid absolute paths into a developer's global package cache; a deployment must work without that cache. Package asset availability alone does not certify system libraries or graphics operation on a clean machine.
+Use NuGet restore/publish to supply matching files. Avoid absolute paths into a developer's global package cache; a deployment must work without that cache. A native library in the package can still need a system library that is missing on the target machine.
 
 ## Package version cannot be found
 
-Confirm the version exists on your configured feed; NuGet.org carries published releases only, and local or prerelease builds may exist only on your own feed. Include `--prerelease` when selecting a prerelease version. If using local nupkg files, register their directory and keep nuget.org available for SDL3-CS dependencies.
+Confirm the version exists on your configured feed; NuGet.org carries published releases only, and local or prerelease builds may exist only on your own feed. A preview is found only when its version is named or `--prerelease` is given. If using local nupkg files, register their directory and keep nuget.org available for SDL3-CS dependencies.

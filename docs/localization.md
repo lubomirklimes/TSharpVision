@@ -17,7 +17,7 @@ There is no `.resx` and no gettext: strings are keyed tables in TSharpVision's o
 | `pl` | Polish |
 | `sk` | Slovak |
 
-Every translation covers every key of the English inventory (118 keys), with the same `~X~` hotkey markers and the same `{0}` placeholders. The test suite enforces this; see [Adding or changing a translation](#adding-or-changing-a-translation).
+Every translation covers every key of the English inventory (140 keys), with the same `~X~` hotkey markers and the same `{0}` placeholders. The test suite enforces this; see [Adding or changing a translation](#adding-or-changing-a-translation).
 
 Strings that a component passes with an inline English fallback but that are not in the English inventory are not translated by the built-in tables; they show the English fallback in every language.
 
@@ -142,21 +142,7 @@ TSharpVisionIntl.Current = new TSharpVisionStringProviderChain(
 
 The TVIntl sample does exactly this. It starts in the configured language and switches among all eight languages (and a pseudo-translation) from its Language menu, then rebuilds the menu bar and status line; windows already open keep their text until they are reopened. It ships its own `app_*.tvr` and help files, but no framework `.tvr` files.
 
-Before `CreateBuiltInProvider` and `UseBuiltInLanguage` existed, switching at run time meant copying the framework `.tvr` files next to the executable and loading them:
-
-```csharp
-// Before: ship tsharpvision_<lang>.tvr next to the app and build the chain yourself.
-var framework = TResourceStringProvider.TryLoad(
-    Path.Combine(AppContext.BaseDirectory, "tsharpvision_" + language + ".tvr"));
-TSharpVisionIntl.Current = new TSharpVisionStringProviderChain(
-    framework, new DefaultEnglishStringProvider());
-
-// Now: the embedded translation, no files to ship.
-if (!TSharpVisionIntl.UseBuiltInLanguage(language))
-    throw new ArgumentException($"TSharpVision has no '{language}' translation.", nameof(language));
-```
-
-That older code still works, and a file it loads still behaves as before.
+An application written for 1.1 or older, which ships the framework `.tvr` files and loads them itself, still works. It no longer needs the files: `UseBuiltInLanguage` does the same without them.
 
 ## Adding or changing a translation
 
@@ -200,8 +186,8 @@ The consumer needs nothing beyond the package reference and its `.cfg` file:
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <!-- The first TSharpVision version that embeds the translations, or later. -->
-    <TSharpVisionVersion>...</TSharpVisionVersion>
+    <!-- 1.2.0 or newer. -->
+    <TSharpVisionVersion>1.5.0</TSharpVisionVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TSharpVision" Version="$(TSharpVisionVersion)" />
@@ -211,4 +197,4 @@ The consumer needs nothing beyond the package reference and its `.cfg` file:
 </Project>
 ```
 
-with `MyApp.cfg` (named after the assembly) containing `[localization]` and `language=cs`. Package versions without the built-in translations read the setting but ignore it.
+with `MyApp.cfg` (named after the assembly) containing `[localization]` and `language=cs`. Packages older than 1.2.0 have no built-in translations: they read the setting but ignore it.

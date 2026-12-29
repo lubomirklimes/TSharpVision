@@ -6,6 +6,7 @@ namespace TSharpVision.Terminal;
 /// A deterministic session with the observable contract of a real PTY session — single start, exactly one
 /// <see cref="Exited"/>, no event after disposal — and no native dependency, for tests and demonstrations.
 /// </summary>
+/// <remarks>It starts no process. <c>ConPtyTerminalSession</c> and <c>PosixPtyTerminalSession</c> do.</remarks>
 public sealed class FakePtyTerminalSession : ITerminalSession, IResizableTerminalSession, IInterruptibleTerminalSession
 {
     private readonly object _gate = new();

@@ -1,8 +1,11 @@
 # Third-party notices
 
 TSharpVision itself is licensed under the MIT License (see `LICENSE`). This file lists third-party data that is
-compiled into, or embedded in, the TSharpVision libraries and samples. NuGet package dependencies (for example
-SDL3-CS and TextMateSharp) are not redistributed by this repository and are covered by their own package licences.
+compiled into, or embedded in, the TSharpVision libraries and samples. The library packages do not contain their NuGet
+dependencies (for example SDL3-CS and TextMateSharp). A published application does, and so do the TVDemo release archives
+and the tool packages `TSharpVision.ThemeDesigner` and `TSharpVision.FontDesigner`:
+the notices for these files, native libraries included, are in
+[NATIVE-NOTICES.md](https://github.com/lubomirklimes/TSharpVision/blob/main/resources/licences/NATIVE-NOTICES.md).
 
 ## Unicode Character Database 16.0.0 and Unicode CLDR 46
 

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../themes/theme.schema.json",
+  "schemaVersion": 1,
+  "id": "fixture-bevel-child",
+  "name": "Bevel child fixture",
+  "description": "Test fixture: extends another data theme; only colours and the title size change.",
+  "baseTheme": "fixture-bevel",
+  "colors": {
+    "desktop": "#5A6E1E",
+    "desktopPattern": "#5A6E1E",
+    "titleActive": "#4F5A10",
+    "accent": "#4F5A10",
+    "accentHover": "#5C6914",
+    "accentPressed": "#3A420B",
+    "selection": "#4F5A10",
+    "barHotkey": "#4F5A10"
+  },
+  "typography": {
+    "titleSizeScale": 0.9
+  }
+}

@@ -10,13 +10,12 @@ internal TSharpVision dependency versions. Generated versions use UTC.
 Packable projects are libraries or .NET tool packages (PackAsTool). Libraries ship
 lib/<tfm> assemblies, NuGet dependencies on other TSharpVision packages and a snupkg.
 Tools bundle their referenced TSharpVision libraries, declare no dependencies and
-produce no snupkg; each is validated by its own route in verify-release-package.ps1.
+produce no snupkg. verify-release-package.ps1 has the list of packages and their entries.
 
-TSharpCommander workflow:
+To use the packages in your application:
 1. Run this script and copy the emitted version.
-2. Configure artifacts/local-nuget as a NuGet source for TSharpCommander.
-3. Update TSharpCommander's TSharpVision package references to the emitted version.
-4. Restore and build TSharpCommander.
+2. Add artifacts/local-nuget as a NuGet source.
+3. Set the TSharpVision package references to the emitted version, then restore and build.
 
 .PARAMETER Version
 An explicit NuGet/SemVer version to use exactly. Existing packages are never
@@ -98,12 +97,11 @@ function Get-ProjectProperties {
         -getProperty:RepositoryUrl `
         -getProperty:RepositoryType `
         -getProperty:PackageLicenseExpression `
-        -getProperty:PackageReadmeFile `
-        -getProperty:PackageIcon `
         -getProperty:IncludeSymbols `
         -getProperty:SymbolPackageFormat `
         -getProperty:PackAsTool `
         -getProperty:ToolCommandName `
+        -getProperty:TSharpVisionExactCore `
         -getProperty:AssemblyName
 
     if ($LASTEXITCODE -ne 0) {
@@ -125,43 +123,6 @@ function Assert-NuGetVersion {
     }
 }
 
-function Read-Nuspec {
-    param([Parameter(Mandatory)][string] $PackagePath)
-
-    $archive = [IO.Compression.ZipFile]::OpenRead($PackagePath)
-    try {
-        $nuspecEntries = @($archive.Entries | Where-Object { $_.FullName -like '*.nuspec' })
-        if ($nuspecEntries.Count -ne 1) {
-            throw "Package '$PackagePath' contains $($nuspecEntries.Count) nuspec files; expected exactly one."
-        }
-
-        $reader = [IO.StreamReader]::new($nuspecEntries[0].Open())
-        try {
-            [xml] $nuspec = $reader.ReadToEnd()
-        }
-        finally {
-            $reader.Dispose()
-        }
-    }
-    finally {
-        $archive.Dispose()
-    }
-
-    $metadata = $nuspec.SelectSingleNode("/*[local-name()='package']/*[local-name()='metadata']")
-    if ($null -eq $metadata) {
-        throw "Package '$PackagePath' has no nuspec metadata element."
-    }
-
-    [pscustomobject]@{
-        Id           = $metadata.SelectSingleNode("*[local-name()='id']").InnerText
-        Version      = $metadata.SelectSingleNode("*[local-name()='version']").InnerText
-        Dependencies = @($metadata.SelectNodes(".//*[local-name()='dependency']"))
-        Metadata     = $metadata
-    }
-}
-
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-
 [xml] $solution = Get-Content -LiteralPath $solutionPath -Raw
 $projectPaths = @(
     $solution.SelectNodes("//*[local-name()='Project']") |
@@ -179,11 +140,11 @@ foreach ($projectPath in $projectPaths) {
             Properties           = $properties
             ProducesSymbolPackage = ($properties.IncludeSymbols -eq 'true' -and $properties.SymbolPackageFormat -eq 'snupkg')
             IsTool               = ($properties.PackAsTool -eq 'true')
+            # Uses internals of the core, so it names the core and Graphics exactly ([version]); the others name a minimum.
+            ExactCore            = ($properties.TSharpVisionExactCore -eq 'true')
             InternalDependencies = @()
-            # Tools only: packable TSharpVision projects (direct and transitive references) whose assemblies the
-            # tool package bundles, as package IDs and as assembly names.
-            BundledPackages      = @()
-            BundledAssemblies    = @()
+            # Tools only: the packages (direct and transitive references) whose assemblies the tool package carries.
+            Bundled              = @()
         }
     }
 }
@@ -203,6 +164,11 @@ if ($repositoryVersions.Count -ne 1) {
 }
 $repositoryVersion = $repositoryVersions[0]
 Assert-NuGetVersion -Value $repositoryVersion
+if ($ReleaseManifestPath) {
+    # Only the publish workflow writes a manifest: stop before anything is built.
+    if (-not $UseRepositoryVersion) { throw 'ReleaseManifestPath requires UseRepositoryVersion.' }
+    Assert-PublishableVersion -Version $repositoryVersion
+}
 
 if ($UseRepositoryVersion -and $Version) {
     throw 'UseRepositoryVersion cannot be combined with an explicit Version.'
@@ -210,6 +176,7 @@ if ($UseRepositoryVersion -and $Version) {
 if ($ValidateOnly -and -not $UseRepositoryVersion) {
     throw 'ValidateOnly requires UseRepositoryVersion.'
 }
+if ($UseRepositoryVersion) { Assert-ReleasePackageSet $packages }
 if ($UseRepositoryVersion) {
     $packageVersion = $repositoryVersion
 }
@@ -237,11 +204,6 @@ foreach ($package in $packages) {
     [void] $packageIds.Add($package.PackageId)
 }
 
-$assemblyByProject = @{}
-foreach ($package in $packages) {
-    $assemblyByProject[$package.ProjectPath] = $package.Properties.AssemblyName
-}
-
 # The full paths of the ProjectReferences of one project file.
 function Get-ProjectReferencePaths {
     param([Parameter(Mandatory)][string] $ProjectPath)
@@ -260,6 +222,7 @@ foreach ($package in $packages) {
         if ($packageByProject.ContainsKey($referencedPath)) {
             $dependencies += $packageByProject[$referencedPath]
         }
+        else { throw "'$($package.PackageId)' references a project that is not packaged: $referencedPath" }
     }
     if ($package.IsTool) {
         # A tool package bundles its project references, and theirs, instead of depending on their packages.
@@ -272,9 +235,7 @@ foreach ($package in $packages) {
                 if ($visited.Add($referencedPath)) { $pending.Enqueue($referencedPath) }
             }
         }
-        $bundled = @($visited | Where-Object { $packageByProject.ContainsKey($_) })
-        $package.BundledPackages = @($bundled | ForEach-Object { $packageByProject[$_] } | Sort-Object -Unique)
-        $package.BundledAssemblies = @($bundled | ForEach-Object { $assemblyByProject[$_] } | Sort-Object -Unique)
+        $package.Bundled = @($packages | Where-Object { $visited.Contains($_.ProjectPath) })
     }
     else {
         $package.InternalDependencies = @($dependencies | Sort-Object -Unique)
@@ -306,15 +267,17 @@ if ($UseRepositoryVersion -and -not $ValidateOnly -and $artifactsBefore.Count) {
 }
 
 if (-not $ValidateOnly) {
+    # Release packages name their sources without the folders of this machine (/_/src/...), as the packages of CI do.
+    $releaseArguments = @(if ($UseRepositoryVersion) { '-p:ContinuousIntegrationBuild=true' })
     Push-Location $repositoryRoot
     try {
         if (-not $SkipBuild) {
             & dotnet restore $solutionPath
-            & dotnet build $solutionPath -c $Configuration -t:Rebuild --no-restore -v minimal `
+            & dotnet build $solutionPath -c $Configuration -t:Rebuild --no-restore -v minimal @releaseArguments `
                 "-p:Version=$packageVersion" "-p:PackageVersion=$packageVersion"
         }
 
-        $packArguments = @()
+        $packArguments = @($releaseArguments)
         if ($UseRepositoryVersion) { $packArguments += '-warnaserror' }
         & dotnet pack $solutionPath -c $Configuration --no-build --no-restore -v minimal @packArguments `
             "-p:Version=$packageVersion" "-p:PackageVersion=$packageVersion" `
@@ -342,6 +305,14 @@ if ($missingArtifacts.Count -gt 0 -or $unexpectedArtifacts.Count -gt 0) {
     if ($missingArtifacts.Count -gt 0) { $details += "Missing:`n  $($missingArtifacts -join "`n  ")" }
     if ($unexpectedArtifacts.Count -gt 0) { $details += "Unexpected:`n  $($unexpectedArtifacts -join "`n  ")" }
     throw "The produced package set did not match the discovered packable projects.`n$($details -join "`n")"
+}
+
+# The version range by which one package of the set has to name another.
+function Get-InternalRange {
+    param([string] $PackageId, [string] $DependencyId)
+
+    $exact = ($packages | Where-Object PackageId -eq $PackageId).ExactCore -and $DependencyId -in 'TSharpVision', 'TSharpVision.Graphics'
+    return $exact ? "[$packageVersion]" : $packageVersion
 }
 
 foreach ($artifact in $producedArtifacts) {
@@ -373,8 +344,9 @@ foreach ($artifact in $producedArtifacts) {
             -not $packageIds.Contains($dependency.id)) {
             throw "Ungoverned internal dependency '$($dependency.id)' in '$artifact'."
         }
-        if ($packageIds.Contains($dependency.id) -and $dependency.version -ne $packageVersion) {
-            throw "Package '$($metadata.Id)' depends on internal package '$($dependency.id)' version '$($dependency.version)', expected '$packageVersion'."
+        $expectedRange = Get-InternalRange -PackageId $metadata.Id -DependencyId $dependency.id
+        if ($packageIds.Contains($dependency.id) -and $dependency.version -ne $expectedRange) {
+            throw "Package '$($metadata.Id)' depends on internal package '$($dependency.id)' version '$($dependency.version)', expected '$expectedRange'."
         }
     }
 }
@@ -387,14 +359,14 @@ foreach ($package in $packages) {
         if ($actualDependency.Count -ne 1) {
             throw "Package '$($package.PackageId)' should contain exactly one dependency on '$expectedDependency'; found $($actualDependency.Count)."
         }
-        if ($actualDependency[0].version -ne $packageVersion) {
-            throw "Package '$($package.PackageId)' depends on '$expectedDependency' version '$($actualDependency[0].version)', expected '$packageVersion'."
+        $expectedRange = Get-InternalRange -PackageId $package.PackageId -DependencyId $expectedDependency
+        if ($actualDependency[0].version -ne $expectedRange) {
+            throw "Package '$($package.PackageId)' depends on '$expectedDependency' version '$($actualDependency[0].version)', expected '$expectedRange'."
         }
     }
 }
 
 if ($ReleaseManifestPath) {
-    if (-not $UseRepositoryVersion) { throw 'ReleaseManifestPath requires UseRepositoryVersion.' }
     # Libraries: topological sort of validated nuspec dependencies, with alphabetical peers.
     # Tools follow in alphabetical order; they have no package dependencies.
     $ordered = @()
@@ -439,9 +411,9 @@ foreach ($package in $packages | Sort-Object PackageId) {
 }
 Write-Host ''
 if (-not $UseRepositoryVersion) {
-Write-Host 'Use this version in TSharpCommander:'
+Write-Host 'Use this version in your application:'
 Write-Host "  $packageVersion"
 Write-Host ''
-Write-Host 'Add the feed to TSharpCommander if needed:'
+Write-Host 'Add the feed if needed:'
 Write-Host "  dotnet nuget add source `"$OutputDirectory`" --name TSharpVisionLocal"
 }

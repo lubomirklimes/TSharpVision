@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The standalone Font Designer for TVF bitmap fonts, a .NET tool. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>svfd</AssemblyName>
+    <RootNamespace>TSharpVision.FontDesigner</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>svfd</ToolCommandName>
+    <!-- .NET 10 where it is installed; else the next newer .NET, so that the tool also starts there. -->
+    <RollForward>Major</RollForward>
+    <PackageId>TSharpVision.FontDesigner</PackageId>
+    <Description>TSharpVision Font Designer (svfd): a desktop editor for TVF bitmap fonts, with import, export, inspection and batch commands that need no window.</Description>
+    <PackageTags>tsharpvision;tui;font;bitmap-font;designer;sdl3;dotnet-tool</PackageTags>
+    <!-- TSVHELP001: the help window's page colors (THelpColors). -->
+    <NoWarn>$(NoWarn);TSVHELP001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TSharpVision.FontDesigner.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TSharpVision.Drivers.SDL\TSharpVision.Drivers.SDL.csproj" />
+    <ProjectReference Include="..\..\src\TSharpVision.Graphics\TSharpVision.Graphics.csproj" />
+  </ItemGroup>
+
+  <!-- The clipping of pixel layers, which is internal to TSharpVision.Graphics and shared as a source. Its GView itself is for animation:
+       it wakes the application 60 times a second, which still bitmap panes must not (see Views\BitmapView.cs). -->
+  <ItemGroup>
+    <Compile Include="..\..\src\TSharpVision.Graphics\VisibleRegion.cs" Link="Graphics\VisibleRegion.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="svfd.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Samples\tsharpvision-sample.tvf" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Samples\illustrative.tvmap.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The mapping profiles, as files beside the program that a user can read and add to. -->
+  <ItemGroup>
+    <None Update="MappingProfiles\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <!-- vkd3d (LGPL) compiles HLSL on Linux and macOS, which the SDL drivers never ask for, and no other library needs it.
+       The package goes without it. -->
+  <Target Name="ExcludeVkd3d" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="$([System.String]::new('%(Filename)').StartsWith('libvkd3d'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The package carries the SDL3 libraries of every platform (tools/net10.0/any/runtimes), so it carries their notices. -->
+  <ItemGroup>
+    <None Include="..\..\resources\licences\NATIVE-NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <Import Project="Help\FontDesignerHelp.targets" />
+
+</Project>

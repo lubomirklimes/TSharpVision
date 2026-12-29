@@ -47,6 +47,19 @@ public sealed class TextMateLanguageTests
 
     private static SyntaxClass[] Classes(SyntaxLineResult line) => line.Spans.Select(span => span.Class).ToArray();
 
+    /// <summary>
+    /// Classifies <paramref name="sample"/> once, unasserted, before a test asserts complete spans. The public
+    /// <see cref="ISyntaxClassifier.ClassifyLine"/> keeps the production one-second budget per line, and the first
+    /// line a fresh grammar tokenizes pays its one-time costs (JIT, regex compilation). Under full-suite load that
+    /// once took the whole second and returned a partial line (R1e.5: only <c>Keyword</c> after 1 s), which is the
+    /// designed degradation, not a grammar fault. The assertions that follow are unchanged.
+    /// </summary>
+    private static ISyntaxClassifier Warmed(ISyntaxClassifier classifier, string sample)
+    {
+        classifier.ClassifyLine(sample, classifier.InitialState);
+        return classifier;
+    }
+
     [Fact]
     public void AGrammarFromAnAssemblyResourceRegistersItsLanguage()
     {
@@ -71,7 +84,7 @@ public sealed class TextMateLanguageTests
         Assert.Equal(Tiny.Language, classifier.Language);
         Assert.Same(classifier, service.CreateClassifier(service.DetectLanguage("a.tiny", null)));
 
-        SyntaxLineResult line = classifier.ClassifyLine("let x = 42 \"text\" # note", classifier.InitialState);
+        SyntaxLineResult line = Warmed(classifier, "let x = 42 \"text\" # note").ClassifyLine("let x = 42 \"text\" # note", classifier.InitialState);
 
         Assert.Equal(new[] { SyntaxClass.Keyword, SyntaxClass.Number, SyntaxClass.String, SyntaxClass.Comment }, Classes(line));
         Assert.Equal(new SyntaxSpan(0, 3, SyntaxClass.Keyword), line.Spans[0]);
@@ -81,7 +94,7 @@ public sealed class TextMateLanguageTests
     [Fact]
     public void AConstructThatSpansLinesCarriesItsStateAcrossThem()
     {
-        ISyntaxClassifier classifier = WithTiny().CreateClassifier(Tiny.Language)!;
+        ISyntaxClassifier classifier = Warmed(WithTiny().CreateClassifier(Tiny.Language)!, "let /* begin 1 end */ let");
 
         SyntaxLineResult open = classifier.ClassifyLine("let /* begin", classifier.InitialState);
         SyntaxLineResult inside = classifier.ClassifyLine("let 1", open.EndState);
@@ -116,7 +129,7 @@ public sealed class TextMateLanguageTests
         service.RegisterTextMateLanguage(Tiny.Definition, Tiny.GrammarText);
 
         ISyntaxClassifier classifier = service.CreateClassifier(Tiny.Language)!;
-        Assert.Equal(new[] { SyntaxClass.Comment }, Classes(classifier.ClassifyLine("# only a comment", classifier.InitialState)));
+        Assert.Equal(new[] { SyntaxClass.Comment }, Classes(Warmed(classifier, "# only a comment").ClassifyLine("# only a comment", classifier.InitialState)));
     }
 
     [Fact]
@@ -174,7 +187,7 @@ public sealed class TextMateLanguageTests
         Assert.Throws<InvalidOperationException>(() => service.RegisterTextMateLanguage(Tiny.Definition, impostor));
 
         Assert.Null(service.CreateClassifier(Tiny.Language));
-        ISyntaxClassifier json = service.CreateClassifier(service.DetectLanguage("a.json", null))!;
+        ISyntaxClassifier json = Warmed(service.CreateClassifier(service.DetectLanguage("a.json", null))!, "{\"let\": 1}");
         Assert.Contains(SyntaxClass.Attribute, Classes(json.ClassifyLine("{\"let\": 1}", json.InitialState)));
     }
 

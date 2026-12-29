@@ -67,7 +67,6 @@ public sealed class GpuPostProcessNativeTests
             };
             s.Renderer.Initialize();
             Assert.Equal(!cpuFallback, s.Renderer.ShaderPipelineActive);
-            s.Renderer.StartRenderThread();
             return s;
         }
 
@@ -86,7 +85,7 @@ public sealed class GpuPostProcessNativeTests
             Renderer.DisplayEffect = effect;
             var pending = Renderer.RequestCaptureForTesting(target.W, target.H, TimeSpan.FromSeconds(10));
             Renderer.Render(screen, 0, 0, screen.Width, screen.Height);
-            Assert.True(pending.Wait(TimeSpan.FromSeconds(20)), "capture timed out");
+            Assert.True(Renderer.Completes(pending), "capture timed out");
             LastFramePresented = Renderer.FramesPresented > presented;
             return pending.Result;
         }
@@ -437,11 +436,11 @@ public sealed class GpuPostProcessNativeTests
         using var session = Session.Open();
         ScreenBuffer screen = VariedScreen();
         var target = session.Target();
-        // Warm every path once through the render thread (glyph cache, atlas, lazy pipelines).
+        // Warm every path once by presenting (glyph cache, atlas, lazy pipelines).
         foreach (var e in new[] { GpuDisplayEffect.Default, GpuDisplayEffect.Scanlines, GpuDisplayEffect.Glow })
             session.Capture(screen, e, target);
 
-        // The render thread is idle now (it only wakes on Render); record directly on this thread.
+        // No frame waits now; record directly.
         TerminalGpuPipeline pipeline = session.Renderer.PipelineForTesting!;
         IntPtr device = session.Renderer.DeviceForTesting;
         SDL3.SDL.GPUTextureFormat format = SDL3.SDL.GetGPUSwapchainTextureFormat(device, session.Window);
@@ -462,10 +461,8 @@ public sealed class GpuPostProcessNativeTests
                 for (int warm = 0; warm < 2; warm++)
                     pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
                         GpuPhysicalPalette.Default, e, session.Renderer.Metrics.Density);
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
-                    GpuPhysicalPalette.Default, e, session.Renderer.Metrics.Density);
-                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                long allocated = AllocationMeter.Measure(() => pipeline.RenderFrame(cmd, tex, target.W, target.H, screen, Cols, Rows, -1, -1, 0,
+                    GpuPhysicalPalette.Default, e, session.Renderer.Metrics.Density));
                 Assert.Equal(e, pipeline.LastDrawnEffect);
                 SDL3.SDL.SubmitGPUCommandBuffer(cmd);
                 SDL3.SDL.WaitForGPUIdle(device);

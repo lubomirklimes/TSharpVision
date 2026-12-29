@@ -95,7 +95,10 @@ internal static class Program
         if (check is null) return exit;
         // UTF-8 regardless of the console code page, so the Czech check names survive redirection.
         using (var stdout = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)))
+        {
             check.Report(stdout);
+            stdout.WriteLine($"framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
+        }
         if (options.LogPath is { } log) File.WriteAllText(log, check.ReportText());
         return exit == 0 && check.Passed ? 0 : 1;
     }

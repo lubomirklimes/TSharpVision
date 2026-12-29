@@ -1,0 +1,6 @@
+# The characters the merged synthetic font must have.
+U+0041-U+005A        # capitals
+U+0030..U+0039       # digits
+blank: U+0020 U+00A0 # space and no-break space, expected without ink
+chars: ÁÉÍÓ
+U+00B7, U+2219, U+22C5

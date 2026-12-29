@@ -9,4 +9,16 @@
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
     <None Include="$(MSBuildThisFileDirectory)TSharpVision.png" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
+
+  <!-- A package that uses internals of the core (TSharpVisionExactCore) works with the core it was built with only, so
+       it depends on [version] and not on version or higher, and so for TSharpVision.Graphics: NuGet reports a mixed set at
+       restore, as an error or as warning NU1608. NuGet has no setting for a project reference; pack-local-packages.ps1 checks the ranges in the
+       finished packages. -->
+  <Target Name="DependOnTheExactCore" AfterTargets="_GetProjectReferenceVersions" Condition="'$(TSharpVisionExactCore)' == 'true'">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'TSharpVision' Or '%(Filename)' == 'TSharpVision.Graphics'">
+        <ProjectVersion>[%(_ProjectReferencesWithVersions.ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+  </Target>
 </Project>

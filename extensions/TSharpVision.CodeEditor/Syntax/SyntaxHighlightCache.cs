@@ -30,7 +30,12 @@ namespace TSharpVision.CodeEditor.Syntax;
 /// <para>
 /// Not thread-safe: a cache belongs to the view that draws its document.
 /// </para>
+/// <para>
+/// Part of the highlighter that <see cref="TCodeEditor"/> runs by itself, public for compatibility. An application gives the editor an
+/// <see cref="ISyntaxClassifier"/> and does not use this type.
+/// </para>
 /// </remarks>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
 public sealed class SyntaxHighlightCache
 {
     /// <summary>The default for <see cref="MaxLinesPerRequest"/>.</summary>

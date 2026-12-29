@@ -267,12 +267,16 @@ internal sealed class KittyKeyboardDecoder
             return finalIndex + 1;
 
         string text = fields.Length > 2 ? DecodeText(fields[2]) : string.Empty;
-        int identityKey = (key is not (57360 or >= 57399 and <= 57427) && (modifiers & (Keys.kbCtrlShift | Keys.kbAltShift)) != 0 && baseLayoutKey != 0)
+        // The base layout names the key by its place on a US keyboard. That serves a layout without Latin letters, or with signs
+        // where the digits are. A Latin letter names itself: Ctrl+Z on a German keyboard is not Ctrl+Y.
+        bool namesItself = key < 0x80 && (char.IsAsciiLetter((char)key) || baseLayoutKey < 0x80 && char.IsAsciiLetter((char)baseLayoutKey));
+        int identityKey = (key is not (57360 or >= 57399 and <= 57427) && (modifiers & (Keys.kbCtrlShift | Keys.kbAltShift | Keys.kbMetaShift)) != 0 && baseLayoutKey != 0 && !namesItself)
             ? baseLayoutKey : key;
         // Key codes say which key, never what it typed: text comes only from the associated-text
         // field. With Shift alone the shifted alternate is the key's identity; it is not text either.
         if ((modifiers & (Keys.kbShift | Keys.kbCtrlShift | Keys.kbAltShift)) == (modifiers & Keys.kbShift)
-            && (modifiers & Keys.kbShift) != 0 && shiftedKey != 0)
+            && (modifiers & Keys.kbShift) != 0 && shiftedKey != 0
+            && identityKey == key)   // Super+Shift+Z on a Russian keyboard already has the letter of the base layout
             identityKey = shiftedKey;
         // A key of the active layout without a legacy identity (CSI 283 u for Czech "ě") is still
         // a key press. It is published with neither identity nor text rather than dropped, so its
@@ -541,6 +545,9 @@ internal sealed class TerminalInputDecoder
         _events.Clear();
         return _negotiator.End();
     }
+
+    /// <summary>What gives the keyboard back to the terminal; leaves the input queues to the thread that reads them.</summary>
+    internal string? KeyboardRestoreSequence() => _negotiator.End();
 
     internal void Feed(ReadOnlySpan<byte> bytes, Action<string> controlOutput)
     {

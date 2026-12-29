@@ -5,6 +5,8 @@
     <AssemblyName>svhc</AssemblyName>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>svhc</ToolCommandName>
+    <!-- .NET 10 where it is installed; else the next newer .NET, so that the tool also starts there. -->
+    <RollForward>Major</RollForward>
     <PackageId>TSharpVision.HelpCompiler</PackageId>
     <Description>TSharpVision help compiler (svhc): compiles Turbo Vision-style help source text into .hlp help files and C# help-context constants for TSharpVision applications.</Description>
     <PackageTags>tsharpvision;tui;help;compiler;dotnet-tool</PackageTags>

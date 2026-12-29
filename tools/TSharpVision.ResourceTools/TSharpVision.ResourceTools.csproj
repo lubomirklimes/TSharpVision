@@ -5,6 +5,8 @@
     <AssemblyName>svres</AssemblyName>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>svres</ToolCommandName>
+    <!-- .NET 10 where it is installed; else the next newer .NET, so that the tool also starts there. -->
+    <RollForward>Major</RollForward>
     <PackageId>TSharpVision.ResourceTools</PackageId>
     <Description>TSharpVision resource inspector (svres): lists, shows, dumps and validates the resources in .tvr files.</Description>
     <PackageTags>tsharpvision;tui;resources;inspector;dotnet-tool</PackageTags>

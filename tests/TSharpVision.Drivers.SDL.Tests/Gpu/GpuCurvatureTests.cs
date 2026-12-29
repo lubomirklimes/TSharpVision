@@ -57,16 +57,16 @@ public sealed class GpuCurvatureTests
         var frame = new GpuPostFrame(1440, 900, 2f);
         GpuPostUniforms first = GpuCurvature.BuildUniforms(frame);
         GpuCurvature.MapToSource(10f, 10f, 1440, 900, out _, out _);   // warm
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0;
-        for (int i = 0; i < 1000; i++)
+        Assert.Equal(0, AllocationMeter.Measure(() =>
         {
-            GpuPostUniforms u = GpuCurvature.BuildUniforms(frame);
-            GpuCurvature.MapToSource(i, i * 0.5f, 1440, 900, out float sx, out float sy);
-            sink += u.V1.Y + sx + sy;
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, allocated);
+            for (int i = 0; i < 1000; i++)
+            {
+                GpuPostUniforms u = GpuCurvature.BuildUniforms(frame);
+                GpuCurvature.MapToSource(i, i * 0.5f, 1440, 900, out float sx, out float sy);
+                sink += u.V1.Y + sx + sy;
+            }
+        }));
         Assert.True(sink > 0);
         Assert.Equal(first, GpuCurvature.BuildUniforms(frame));
     }

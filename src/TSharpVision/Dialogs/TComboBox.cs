@@ -43,6 +43,9 @@ public class TComboBox : TGroup
     private int _selectedIndex = -1;
     private int _maxDropDownRows = DefaultMaxDropDownRows;
     private readonly TComboBoxInputLine? _input;
+
+    // The field is a part, but code that walks the group can still mask it; then the text is a secret here too.
+    internal bool HoldsSecret => _input is { HoldsSecret: true };
     private readonly TComboBoxField? _field;
     private readonly TComboBoxButton _button;
     private TComboBoxDropDown? _dropDown;
@@ -351,6 +354,9 @@ public class TComboBox : TGroup
     internal string ItemText(int index) => (uint)index < (uint)_items.Length ? _items[index] : string.Empty;
 
     internal int ItemCount => _items.Length;
+
+    /// <summary>Changes whenever the items are replaced; the items of one version never change.</summary>
+    internal int ItemsVersion => _itemsVersion;
 
     // Called by the input line after a key or paste changed its text.
     internal void OnInputEdited()

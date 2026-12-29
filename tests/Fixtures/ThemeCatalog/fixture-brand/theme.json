@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../../themes/theme.schema.json",
+  "schemaVersion": 1,
+  "id": "fixture-brand",
+  "name": "Brand fixture",
+  "description": "Test fixture: extends Modern Light with brand colours, a named system font and a desktop logo.",
+  "baseTheme": "modern-light",
+  "appearance": "light",
+  "colors": {
+    "desktop": "#E7DCE4",
+    "accent": "#7C2E6B",
+    "accentHover": "#B0609F",
+    "accentPressed": "#5E1F50",
+    "focusRing": "#7C2E6BB0",
+    "selection": "#EBCBE2",
+    "titleActive": "#7C2E6B",
+    "titleText": "#FFFFFF",
+    "barHotkey": "#4F7FC4",
+    "barOpen": "#CFE0F5",
+    "barHover": "#E3EDFA",
+    "menuBar": "#F7F4F6",
+    "statusBar": "#F7F4F6",
+    "icon": "#FFFFFF",
+    "iconOnHover": "#FFFFFF"
+  },
+  "metrics": {
+    "controlRadius": 3,
+    "windowRadius": 6
+  },
+  "typography": {
+    "uiFont": ["system:verdana.ttf", "system:Verdana.ttf", "system:LiberationSans-Regular.ttf", "system:DejaVuSans.ttf"],
+    "uiFontSemibold": ["system:verdanab.ttf", "system:Verdana Bold.ttf", "system:LiberationSans-Bold.ttf", "system:DejaVuSans-Bold.ttf"],
+    "sizeScale": 0.92
+  },
+  "assets": {
+    "logo": {
+      "path": "logo.png",
+      "placement": "bottom-right",
+      "maxWidthCells": 22,
+      "maxHeightCells": 5,
+      "opacity": 0.9
+    }
+  }
+}

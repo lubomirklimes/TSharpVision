@@ -250,7 +250,7 @@ internal sealed class TerminalAtlas : IDisposable
         if (!_dirty || copyPass == IntPtr.Zero) return;
 
         IntPtr mapped = SDL3.SDL.MapGPUTransferBuffer(_device, _transferBuf, true);
-        if (mapped == IntPtr.Zero) return;
+        if (mapped == IntPtr.Zero) throw new InvalidOperationException($"glyph atlas upload: {SDL3.SDL.GetError()}");
         _cpu.AsSpan().CopyTo(new Span<byte>((void*)mapped, _cpu.Length));
         SDL3.SDL.UnmapGPUTransferBuffer(_device, _transferBuf);
 

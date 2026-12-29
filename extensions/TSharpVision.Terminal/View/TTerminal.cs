@@ -869,6 +869,9 @@ public class TTerminal : TView
     /// <inheritdoc />
     public override TPalette GetPalette() => Palette;
 
+    // The content is the running program's own: every cell stays as it is drawn, whatever the theme.
+    internal override void DescribeSemantics(Semantics.SemanticNodeWriter writer) => writer.Role = Semantics.SemanticRole.Terminal;
+
     /// <inheritdoc />
     /// <remarks>Draws the emulator's cells as they are; nothing is parsed while drawing.</remarks>
     public override void Draw()
@@ -1051,6 +1054,7 @@ public class TTerminal : TView
                 return;
 
             case Events.evKeyDown:
+                if (HandleBoundKey(ref ev)) return;
                 if (_inputMode == TerminalInputMode.RawSession) HandleRawKey(ref ev);
                 else if (_inputMode == TerminalInputMode.Command) HandleCommandKey(ref ev);
                 else HandleScrollKey(ref ev);
@@ -1087,6 +1091,31 @@ public class TTerminal : TView
         }
 
         ClearEvent(ref ev);
+    }
+
+    // Keys that the program has given to copy and paste (TProgram.KeyBindings). Such a key never reaches the program in the
+    // terminal, also when there is nothing to copy; only Ctrl+C itself still interrupts then.
+    private bool HandleBoundKey(ref TEvent ev)
+    {
+        switch (BoundCommand(ev.keyDown))
+        {
+            case Views.cmCopy when _hasSelection:
+                CopySelection();
+                ClearSelection();
+                break;
+            case Views.cmCopy when ev.keyDown.keyCode == Keys.kbCtrlC
+                && (ev.keyDown.controlKeyState & (Keys.kbShift | Keys.kbAltShift | Keys.kbMetaShift)) == 0:
+                return false;
+            case Views.cmCopy:
+                break;
+            case Views.cmPaste when _inputMode != TerminalInputMode.None:
+                PasteClipboard();
+                break;
+            default:
+                return false;
+        }
+        ClearEvent(ref ev);
+        return true;
     }
 
     private void HandleRawKey(ref TEvent ev)
@@ -1139,6 +1168,8 @@ public class TTerminal : TView
         lock (_sync) application = _emulator.ApplicationCursorKeys;
         string? encoded = TerminalInputEncoder.EncodeKey(key, application);
         if (encoded is null) return;   // no terminal meaning: left to the host
+        // The encoding has no Meta: Command+N is a key of the host and must not type "n".
+        if ((key.controlKeyState & Keys.kbMetaShift) != 0 && encoded is [>= ' ' and < '\x7F'] or ['\x1b', >= ' ' and < '\x7F']) return;
 
         ClearSelection();
         SendToProgram(encoded);

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    tests/AotProbes/AutomationProbe as a NuGet consumer builds it: package references only. scripts/aot-automation-smoke.ps1
+    copies this file and the probe's sources to a folder outside the repository and restores it from a local feed of freshly
+    packed packages. It does not build where it lies: it has no sources of its own. Not part of TSharpVision.slnx.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The scripts set it to net11.0 to check a .NET 11 application. -->
+    <TSharpVisionTestFramework Condition="'$(TSharpVisionTestFramework)' == ''">net10.0</TSharpVisionTestFramework>
+    <TargetFramework>$(TSharpVisionTestFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>TSharpVision.AutomationProbe</AssemblyName>
+    <RootNamespace>AutomationProbe</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <!-- Opts in to the experimental automation API. Nothing else is suppressed. -->
+    <NoWarn>$(NoWarn);TSVAUTO001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ProbeSource" Value="$(ProbeSource)" />
+  </ItemGroup>
+
+  <!-- The version has no default: the script passes the one it packed. -->
+  <ItemGroup>
+    <PackageReference Include="TSharpVision" Version="[$(TSharpVisionVersion)]" />
+    <PackageReference Include="TSharpVision.TableView" Version="[$(TSharpVisionVersion)]" />
+    <PackageReference Include="TSharpVision.HexView" Version="[$(TSharpVisionVersion)]" />
+  </ItemGroup>
+
+</Project>

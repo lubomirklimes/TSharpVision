@@ -7,7 +7,12 @@ namespace TSharpVision.CodeEditor.Syntax;
 /// <remarks>
 /// It holds copies of the line texts and the (immutable) line states it needs, never the document or the
 /// cache's mutable state, so running it cannot race with editing.
+/// <para>
+/// Part of the highlighter that <see cref="TCodeEditor"/> runs by itself, public for compatibility. An application gives the editor an
+/// <see cref="ISyntaxClassifier"/> and does not use this type.
+/// </para>
 /// </remarks>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
 public sealed class SyntaxClassificationRequest
 {
     private readonly string[] _lines;
@@ -72,6 +77,11 @@ public sealed class SyntaxClassificationRequest
 }
 
 /// <summary>The outcome of a <see cref="SyntaxClassificationRequest"/>, applied with <see cref="SyntaxHighlightCache.Commit"/>.</summary>
+/// <remarks>
+/// Part of the highlighter that <see cref="TCodeEditor"/> runs by itself, public for compatibility. An application gives the editor an
+/// <see cref="ISyntaxClassifier"/> and does not use this type.
+/// </remarks>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
 public sealed class SyntaxClassificationResult
 {
     internal SyntaxClassificationResult(
@@ -120,7 +130,12 @@ public sealed class SyntaxClassificationResult
 /// reached. A classifier that throws stops the work for that cache version rather than being retried in a
 /// loop; the document is simply shown plain.
 /// </para>
+/// <para>
+/// Part of the highlighter that <see cref="TCodeEditor"/> runs by itself, public for compatibility. An application gives the editor an
+/// <see cref="ISyntaxClassifier"/> and does not use this type.
+/// </para>
 /// </remarks>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
 public sealed class SyntaxClassificationWorker : IDisposable
 {
     /// <summary>The default for <see cref="MaxLinesPerRequest"/>.</summary>

@@ -187,7 +187,7 @@ public class TCluster : TView
                         bool asciiMatch = c != '\0'
                             && (owner != null && owner.phase == TView.phaseType.phPostProcess
                                 || (state & Views.sfFocused) != 0)
-                            && char.ToUpperInvariant((char)@event.keyDown.charScan.charCode) == c;
+                            && char.ToUpperInvariant(KeyText.MnemonicCharacter(@event.keyDown)) == c;
                         if (altMatch || asciiMatch)
                         {
                             // A hidden cluster, or one in a hidden group, leaves the key to the other views.
@@ -348,7 +348,7 @@ public class TCluster : TView
     /// <summary>Returns the local character-cell row for an option index.</summary>
     protected int Row(int item) => size.y == 0 ? 0 : item % size.y;
 
-    // Internal access to the cluster's own item geometry for internal geometry queries (one source with drawing and FindSel).
+    // Internal access to the cluster's own item geometry for semantic snapshots (one source with drawing and FindSel).
     internal int ItemColumn(int item) => Column(item);
     internal int ItemRow(int item) => Row(item);
     internal int ItemAt(TPoint local) => FindSel(local);

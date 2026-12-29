@@ -358,6 +358,56 @@ public sealed class OutlineTests : IDisposable
         return ev;
     }
 
+    [Fact]
+    public void FrameworkTraversal_AsksASubclassForEachChild()
+    {
+        // The children are shown in reverse, which the links do not know.
+        TNode root = Tree();
+        var outline = new ReversedOutline(root);
+        Assert.Equal(["root", "second", "first", "grandchild"], Enumerable.Range(0, 4).Select(i => outline.GetNode(i)!.text));
+        Assert.Null(outline.GetNode(4));
+        Assert.Equal(4, outline.limit.y);
+    }
+
+    [Fact]
+    public void ActionOfTheApplication_MayUnlinkTheNodeItIsShown()
+    {
+        var third = new TNode("third");
+        var second = new TNode("second", null, third);
+        var root = new TNode("root", new TNode("first", null, second), null);
+        var outline = new TOutline(new TRect(0, 0, 20, 5), null, null, root);
+        var seen = new List<string>();
+        outline.ForEach((_, node, _, _, _, _) =>
+        {
+            seen.Add(node.text);
+            if (node.text == "second") node.next = null;
+            return false;
+        });
+        Assert.Equal(["root", "first", "second"], seen);
+        outline.Update();
+        Assert.Equal(3, outline.limit.y);
+    }
+
+    [Fact]
+    public void ManySiblings_AreFoundAndReleased()
+    {
+        const int count = 100_000;
+        TNode? first = null;
+        for (int i = count - 1; i >= 0; i--) first = new TNode(i.ToString(), null, first);
+        TNode middle = first!.next!;
+        var outline = new TOutline(new TRect(0, 0, 20, 5), null, null, new TNode("root", first, null));
+        Assert.Equal(count + 1, outline.limit.y);
+        Assert.Equal((count - 1).ToString(), outline.GetNode(count)!.text);
+        outline.ShutDown();
+        Assert.Null(first.next);
+        Assert.Null(middle.next);
+    }
+
+    private sealed class ReversedOutline(TNode root) : TOutline(new TRect(0, 0, 20, 5), null, null, root)
+    {
+        public override TNode? GetChild(TNode node, int i) => base.GetChild(node, GetNumChildren(node) - 1 - i);
+    }
+
     private class SelectionProbe : TOutline
     {
         public SelectionProbe(TNode root) : base(new TRect(0, 0, 20, 5), null, null, root) { }

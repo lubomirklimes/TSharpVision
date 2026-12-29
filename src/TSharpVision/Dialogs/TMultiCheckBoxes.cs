@@ -32,6 +32,9 @@ public class TMultiCheckBoxes : TCluster
     /// <inheritdoc />
     public override ushort DataSize() => sizeof(uint);
 
+    /// <summary>The character that shows a state when there are more than off and on, which a check mark cannot tell apart.</summary>
+    internal string? StateMark(int state) => states.Length <= 2 ? null : state < states.Length ? states.Substring(state, 1) : " ";
+
     /// <inheritdoc />
     public override void Draw() => DrawMultiBox(" [ ] ", states);
 

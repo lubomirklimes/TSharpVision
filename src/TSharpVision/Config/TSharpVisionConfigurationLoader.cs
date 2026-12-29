@@ -11,8 +11,8 @@ namespace TSharpVision.Config;
 ///   3. Environment variables — applied by each driver at runtime
 ///
 /// If neither file exists a default (all-null) configuration is returned.
-/// A configuration assigned in code to <see cref="Drivers.ScreenDriverFactory.Configuration"/>
-/// replaces the loaded one as-is; it is not merged with the files.
+/// A configuration given in code with <see cref="TSharpVisionRuntime.UseConfiguration"/> replaces the loaded one
+/// as-is; it is not merged with the files.
 /// The working directory is never searched. After <see cref="TSharpVisionRuntime.UseConfiguration"/>,
 /// <see cref="TSharpVisionRuntime.Configure"/> does not call this loader at all.
 /// </summary>
@@ -142,6 +142,7 @@ public static class TSharpVisionConfigurationLoader
             {
                 Language = @override.Localization.Language ?? @base.Localization.Language,
             },
+            DriverSections = [.. @base.DriverSections, .. @override.DriverSections],
             RawSections = MergeRawSections(@base.RawSections, @override.RawSections),
         };
 

@@ -112,6 +112,7 @@ public class TGroup : TView
 
         int oldLock = lockFlag;
         bool inserted = false;
+        TProgram? program = FindProgram();
         ModalTopView = p;
         try
         {
@@ -137,6 +138,7 @@ public class TGroup : TView
             p.SetState(Views.sfModal, false);
             p.options = saveOptions;
             ModalTopView = saveTopView;
+            program?.DropPassedOver(p);
             SetCommands(saveCommands);
         }
     }
@@ -160,6 +162,14 @@ public class TGroup : TView
 
     [ThreadStatic] internal static int EventLoopDepth;
 
+    // Set by a loop that dispatches what it reads, right before it reads, and taken by the program's GetEvent. Unset, the
+    // reader waits for something of its own (the release of a button, a key), and the program is not settled meanwhile.
+    [ThreadStatic] internal static bool ReadsToDispatch;
+
+    // Set by a driver that takes the whole program off the screen for a while: every group's loop of this thread ends with
+    // cmCancel, whatever its views say to it. An application that is closed is asked by Valid as ever.
+    [ThreadStatic] internal static bool LeavingLoops;
+
     /// <summary>
     /// Modal entry point reused by <see cref="TProgram"/>. Drains events
     /// through <see cref="HandleEvent"/> until <see cref="EndModal"/> sets
@@ -168,32 +178,67 @@ public class TGroup : TView
     public override ushort Execute()
     {
         EventLoopDepth++;
+        bool dispatching = ReadsToDispatch;   // of the loop whose GetEvent override runs this one before it reads
+        var program = this as TProgram;
         try
         {
+            program?.LoopBegins();
             do
             {
                 endState = 0;
                 do
                 {
                     TEvent e = default;
+                    ReadsToDispatch = true;
                     GetEvent(ref e);
+                    ReadsToDispatch = false;   // an override may not have asked the program
                     HandleEvent(ref e);
+                    if (e.What == Events.evCommand && e.message.command == Views.cmScreenResized)
+                        ResizeProgram(ref e);
                     if (e.What != Events.evNothing)
                         EventError(e);
-                } while (endState == 0);
+                } while (endState == 0 && !LeavingLoops);
                 // The request has reached validation. Clear the pending modal end
                 // while validation runs so GetEvent does not auto-cancel dialogs
                 // opened by Valid (for example, an editor's unsaved-file prompt).
                 ushort command = endState;
                 endState = 0;
-                if (Valid(command))
+                if (!LeavingLoops && Valid(command) && !LeavingLoops)
                 {
                     endState = command;
                     return command;
                 }
+                if (LeavingLoops) return endState = Views.cmCancel;
             } while (true);
         }
-        finally { EventLoopDepth--; }
+        finally
+        {
+            EventLoopDepth--;
+            ReadsToDispatch = dispatching;
+            program?.LoopEnded();
+        }
+    }
+
+    // A modal loop never hands an unhandled command to the program, but a screen resize is the program's: the driver has
+    // already replaced the screen buffer. Unless the program takes the new one, every view keeps drawing into the old
+    // one, and all cell text stays off the screen, also after the modal view has ended. The modal views themselves have
+    // seen the command before (a dropdown closes and puts it back).
+    private void ResizeProgram(ref TEvent @event)
+    {
+        TGroup? root = owner;
+        while (root != null && root is not TProgram) root = root.owner;
+        if (root == null) return; // this is the program, or a group outside one (an embedded surface)
+        root.HandleEvent(ref @event);
+
+        // A dialog keeps its place, which a smaller screen may no longer show: a modal view must stay reachable.
+        if (owner is not { } desk) return; // the application's own handler removed this view
+        desk.ForEachView(view =>
+        {
+            if ((view.state & Views.sfModal) == 0) return;
+            int x = Math.Max(0, Math.Min(view.origin.x, desk.size.x - view.size.x));
+            int y = Math.Max(0, Math.Min(view.origin.y, desk.size.y - view.size.y));
+            if (x != view.origin.x || y != view.origin.y) view.MoveTo(x, y);
+        });
     }
 
     /// <summary>Links a view before the target child without performing the higher-level visibility and selection updates of InsertBefore.</summary>

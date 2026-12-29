@@ -42,6 +42,20 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     private bool   _attached;
     private volatile bool _stopped;
     private IntPtr _savedTermios = IntPtr.Zero;
+    private readonly Lock _savedTermiosLock = new(); // a termination signal arrives on a thread of its own
+    private readonly Lock _transition = new(); // held while the terminal is taken or given back, so a signal finds one or the other
+    private readonly int _inputFd = STDIN_FILENO;
+    private readonly int _outputFd = STDOUT_FILENO;
+    private readonly Func<int, bool>? _isForegroundForTesting;
+    private bool _withoutJobControl; // found at the start: a terminal lost later belongs to somebody else
+    private IDisposable? _terminationSignals;
+    private IDisposable? _continueSignal;
+    private volatile bool _continued; // PumpMessages takes the terminal: after a stop, or because it could not be taken when asked
+    private bool _undecided; // PumpMessages could not take a released terminal yet: its input is that of the shell
+    private Thread? _releasing; // gives the terminal back for a termination signal; until Resume nothing else is written
+    private long _releasedAt;
+    private int _signalsNotAwaited; // counts signals that gave up waiting for _transition; changed under _savedTermiosLock
+    private volatile bool _settingsGivenBack; // by such a signal (in the background nothing is changed), or never taken at the start; until the driver takes the terminal
     private ushort _cols = 80;
     private ushort _rows = 25;
     private ushort _cursorType;
@@ -50,6 +64,16 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     private bool _installedClipboardService;
     private readonly Queue<TEvent> _pendingKeys = new();
     private readonly TerminalInputDecoder _input = new();
+
+    /// <summary>Creates the driver for standard input and output; nothing happens to the terminal before <see cref="Initialize"/>.</summary>
+    public AnsiTerminalDriver() { }
+
+    /// <summary>For tests: a pseudo-terminal that is not the controlling terminal of the test process.</summary>
+    internal AnsiTerminalDriver(int terminal, Func<int, bool> isForeground)
+    {
+        _inputFd = _outputFd = terminal;
+        _isForegroundForTesting = isForeground;
+    }
 
     /// <inheritdoc />
     public bool SupportsMouse    => true;
@@ -70,49 +94,53 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
         _stopped = false;
         if (OperatingSystem.IsWindows()) return;
         if (_attached) return;
+        using Lock.Scope transition = _transition.EnterScope();
+        int signals = Volatile.Read(ref _signalsNotAwaited);
         try
         {
             // Both stdin and stdout must be a real TTY.
-            if (TerminalNative.IsATty(STDIN_FILENO) == 0 || TerminalNative.IsATty(STDOUT_FILENO) == 0) return;
+            if (TerminalNative.IsATty(_inputFd) == 0 || TerminalNative.IsATty(_outputFd) == 0) return;
 
+            _withoutJobControl = TerminalNative.IsWithoutJobControl(_inputFd);
             // Free any previously saved termios (double-call / Resume guard).
-            if (_savedTermios != IntPtr.Zero)
+            IntPtr saved = Marshal.AllocHGlobal(TermiosBytes);
+            bool known = TerminalNative.GetAttributes(_inputFd, saved) == 0;
+            lock (_savedTermiosLock) // a signal may ask for them at any time, but only for complete ones
             {
-                Marshal.FreeHGlobal(_savedTermios);
-                _savedTermios = IntPtr.Zero;
+                if (_savedTermios != IntPtr.Zero) Marshal.FreeHGlobal(_savedTermios);
+                _savedTermios = known ? saved : IntPtr.Zero;
             }
-            _savedTermios = Marshal.AllocHGlobal(TermiosBytes);
-            if (TerminalNative.GetAttributes(STDIN_FILENO, _savedTermios) != 0)
+            if (!known)
             {
-                Marshal.FreeHGlobal(_savedTermios);
-                _savedTermios = IntPtr.Zero;
+                Marshal.FreeHGlobal(saved);
                 return;
             }
 
-            // Apply a raw clone of the saved termios.
-            IntPtr raw = Marshal.AllocHGlobal(TermiosBytes);
-            try
+            // Before raw mode: from here on a signal waits for the end of this method and then gives the terminal back.
+            _terminationSignals ??= TerminationSignals.Register(ReleaseForSignal);
+            // The runtime keeps the settings it finds at the first registration, now those of the shell, and sets them again on
+            // SIGCONT after its handlers. That could undo the raw mode this driver has just taken again, so it is cancelled.
+            _continueSignal ??= PosixSignalRegistration.Create(PosixSignal.SIGCONT, signal =>
             {
-                unsafe
-                {
-                    Buffer.MemoryCopy(
-                        (void*)_savedTermios, (void*)raw,
-                        TermiosBytes, TermiosBytes);
-                }
-                TerminalNative.MakeRaw(raw);
-                if (TerminalNative.SetAttributesNow(STDIN_FILENO, raw) != 0)
-                    throw new IOException($"tcsetattr failed (errno={Marshal.GetLastPInvokeError()}).");
-            }
-            finally { Marshal.FreeHGlobal(raw); }
+                signal.Cancel = true;
+                _continued = true;
+                TEventQueue.Wake();
+            });
 
-            // Enable alternate screen + xterm SGR button-motion mouse + hide cursor.
-            Write("\x1b[?1049h");           // alt screen
-            Write("\x1b[?25l");              // hide cursor
-            Write("\x1b[?7l");               // autowrap off: a cell can never wrap or scroll the screen
-            Write("\x1b[?1002h\x1b[?1006h"); // mouse press/drag + SGR encoding
+            // Not if a signal has given up waiting: the process ends, or PumpMessages takes the terminal later.
+            bool taken = !TerminationSignals.MayStillEndProcess && SetRawMode(signals);
+            if (!taken) _continued = _settingsGivenBack = true; // PumpMessages takes the terminal; nothing is drawn before
+            if (taken)
+            {
+                // Enable alternate screen + xterm SGR button-motion mouse + hide cursor.
+                Write("\x1b[?1049h");           // alt screen
+                Write("\x1b[?25l");              // hide cursor
+                Write("\x1b[?7l");               // autowrap off: a cell can never wrap or scroll the screen
+                Write("\x1b[?1002h\x1b[?1006h"); // mouse press/drag + SGR encoding
+            }
 
             // Query window size.
-            if (TerminalNative.GetWindowSize(STDOUT_FILENO, out var ws) == 0
+            if (TerminalNative.GetWindowSize(_outputFd, out var ws) == 0
                 && ws.Columns > 0 && ws.Rows > 0)
             {
                 _cols = ws.Columns;
@@ -127,7 +155,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
             AppDomain.CurrentDomain.UnhandledException -= OnProcessEnding;
             AppDomain.CurrentDomain.UnhandledException += OnProcessEnding;
 
-            WriteControl(_input.BeginKeyboardNegotiation());
+            if (taken) WriteControl(_input.BeginKeyboardNegotiation());
 
             if (ScreenDriverFactory.WindowTitle is { } title)
                 Write($"\x1b]0;{title}\x07");
@@ -139,11 +167,14 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
         {
             _input.EndKeyboardMode();
             _pendingKeys.Clear();
-            if (_savedTermios != IntPtr.Zero)
+            lock (_savedTermiosLock)
             {
-                TerminalNative.SetAttributesNow(STDIN_FILENO, _savedTermios);
-                Marshal.FreeHGlobal(_savedTermios);
-                _savedTermios = IntPtr.Zero;
+                if (_savedTermios != IntPtr.Zero)
+                {
+                    TerminalNative.SetAttributesNow(_inputFd, _savedTermios);
+                    Marshal.FreeHGlobal(_savedTermios);
+                    _savedTermios = IntPtr.Zero;
+                }
             }
             if (_installedClipboardService)
             {
@@ -151,34 +182,66 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
                 _installedClipboardService = false;
             }
             _attached = false;
+            _terminationSignals?.Dispose();
+            _terminationSignals = null;
+            _continueSignal?.Dispose();
+            _continueSignal = null;
         }
     }
 
     /// <inheritdoc />
     public void Suspend()
     {
-        if (!_attached) return;
+        using Lock.Scope transition = _transition.EnterScope();
+        if (!_attached || Released) return;
         if (_input.EndKeyboardMode() is { } restoreKeyboard)
             WriteControl(restoreKeyboard);
         _pendingKeys.Clear();
         WriteControl(RestoreSequence);
         if (_savedTermios != IntPtr.Zero)
-            TerminalNative.SetAttributesNow(STDIN_FILENO, _savedTermios);
+            TerminalNative.SetAttributesNow(_inputFd, _savedTermios);
+        _settingsGivenBack = _continued = false; // the host decides when the terminal is taken again
     }
 
     /// <inheritdoc />
     public void Resume()
     {
-        if (!_attached) return;
+        using Lock.Scope transition = _transition.EnterScope();
+        if (TerminationSignals.MayStillEndProcess || Volatile.Read(ref _releasing) is { IsAlive: true })
+            _continued = true; // the process may end at any moment; if it goes on, PumpMessages takes the terminal
+        else
+            Resume(Volatile.Read(ref _signalsNotAwaited));
+    }
+
+    private bool Resume(int signals)
+    {
+        using Lock.Scope transition = _transition.EnterScope();
+        if (!_attached) return false;
         // Re-apply raw mode without re-saving termios. _savedTermios still holds
         // the original cooked state captured by Initialize(). The OS may have
         // restored the saved (cooked) termios after SIGTSTP, so we must
         // re-apply cfmakeraw.
-        if (_savedTermios != IntPtr.Zero)
+        _continued = false; // a stop from here on is seen again
+        if (_savedTermios != IntPtr.Zero && !SetRawMode(signals)) return false;
+        Volatile.Write(ref _releasing, null);
+        WriteControl("\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1002h\x1b[?1006h"
+            + _input.BeginKeyboardNegotiation());
+        return true;
+    }
+
+    /// <summary>
+    /// Applies a raw clone of the saved termios, but not if a signal has given the settings back without waiting for
+    /// <see cref="_transition"/> since <paramref name="signals"/> was read: the process may end at any moment, and nobody
+    /// would undo raw mode.
+    /// </summary>
+    private bool SetRawMode(int signals)
+    {
+        IntPtr raw = Marshal.AllocHGlobal(TermiosBytes);
+        try
         {
-            IntPtr raw = Marshal.AllocHGlobal(TermiosBytes);
-            try
+            lock (_savedTermiosLock)
             {
+                if (_signalsNotAwaited != signals) return false;
                 unsafe
                 {
                     Buffer.MemoryCopy(
@@ -186,13 +249,13 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
                         TermiosBytes, TermiosBytes);
                 }
                 TerminalNative.MakeRaw(raw);
-                if (TerminalNative.SetAttributesNow(STDIN_FILENO, raw) != 0)
+                if (TerminalNative.SetAttributesNow(_inputFd, raw) != 0)
                     throw new IOException($"tcsetattr failed (errno={Marshal.GetLastPInvokeError()}).");
+                _settingsGivenBack = false;
+                return true;
             }
-            finally { Marshal.FreeHGlobal(raw); }
         }
-        WriteControl("\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1002h\x1b[?1006h"
-            + _input.BeginKeyboardNegotiation());
+        finally { Marshal.FreeHGlobal(raw); }
     }
 
     /// <inheritdoc />
@@ -201,13 +264,25 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
         _stopped = true;
         TEventQueue.Wake();
         if (!_attached) return;
+        using Lock.Scope transition = _transition.EnterScope();
+        Volatile.Read(ref _releasing)?.Join(ReleaseLimit); // it still needs the saved settings
         Suspend();
         AppDomain.CurrentDomain.ProcessExit -= OnProcessEnding;
         AppDomain.CurrentDomain.UnhandledException -= OnProcessEnding;
-        if (_savedTermios != IntPtr.Zero)
+        _terminationSignals?.Dispose();
+        _terminationSignals = null;
+        _continueSignal?.Dispose();
+        _continueSignal = null;
+        _continued = false;
+        lock (_savedTermiosLock)
         {
-            Marshal.FreeHGlobal(_savedTermios);
-            _savedTermios = IntPtr.Zero;
+            if (_savedTermios != IntPtr.Zero)
+            {
+                // A release that still waits for the terminal to read has not come to the settings.
+                if (Released) TerminalNative.SetAttributesNow(_inputFd, _savedTermios);
+                Marshal.FreeHGlobal(_savedTermios);
+                _savedTermios = IntPtr.Zero;
+            }
         }
         if (_installedClipboardService)
         {
@@ -215,6 +290,8 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
             _installedClipboardService = false;
         }
         _attached = false;
+        _settingsGivenBack = false;
+        Volatile.Write(ref _releasing, null);
     }
 
     /// <inheritdoc />
@@ -231,7 +308,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     /// <inheritdoc />
     public void ClearScreen(ushort cols, ushort rows)
     {
-        if (!_attached) return;
+        if (!_attached || ShellHasTerminal) return;
         Write("\x1b[2J\x1b[H");
         Console.Out.Flush();
     }
@@ -243,7 +320,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     public void SetCursorType(ushort cursorType)
     {
         _cursorType = cursorType;
-        if (!_attached) return;
+        if (!_attached || ShellHasTerminal) return;
         Write(cursorType == 0 ? "\x1b[?25l" : "\x1b[?25h");
         Console.Out.Flush();
     }
@@ -253,7 +330,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     {
         _caretX = x;
         _caretY = y;
-        if (!_attached) return;
+        if (!_attached || ShellHasTerminal) return;
         // CSI rows are 1-based.
         Write($"\x1b[{y + 1};{x + 1}H");
         Console.Out.Flush();
@@ -262,7 +339,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     /// <inheritdoc />
     public void WriteBuf(int x, int y, int w, int h, Span<TScreenChar> buf)
     {
-        if (!_attached || w <= 0 || h <= 0) return;
+        if (!_attached || ShellHasTerminal || w <= 0 || h <= 0) return;
         Write(FormatBuffer(x, y, w, h, buf, _caretX, _caretY, _cols,
             TSharpVision.Text.TextLayout.DefaultProfile == TSharpVision.Text.TextWidthProfile.Legacy));
         Console.Out.Flush();
@@ -328,7 +405,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     /// <inheritdoc />
     public void MakeBeep()
     {
-        if (_attached) Write("\a");
+        if (_attached && !ShellHasTerminal) Write("\a");
     }
 
     /// <inheritdoc />
@@ -337,8 +414,8 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
         ObjectDisposedException.ThrowIf(_stopped, this);
         if (_pendingKeys.Count != 0) return;
         int timeout = ComputeWaitTimeout(timeoutMilliseconds, _input.NextWaitTimeout);
-        if (!_attached) wakeSignal.WaitOne(timeout);
-        else TerminalNative.WaitForInput(STDIN_FILENO, wakeSignal, timeout);
+        if (!_attached || _undecided) wakeSignal.WaitOne(timeout); // a line typed for the shell must not keep the loop awake
+        else TerminalNative.WaitForInput(_inputFd, wakeSignal, timeout);
         ObjectDisposedException.ThrowIf(_stopped, this);
     }
 
@@ -354,15 +431,40 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     public unsafe void PumpMessages()
     {
         if (!_attached) return;
+        int signals = Volatile.Read(ref _signalsNotAwaited); // before the state is looked at: a later signal wins
+        _undecided = true;
+        if (Released)
+        {
+            if (Volatile.Read(ref _releasing) is { IsAlive: true } || Environment.TickCount64 - _releasedAt < ReleaseEndsAfter) return;
+            // Another signal may come now: it is known before it waits for the lock, or it finds the terminal taken.
+            using Lock.Scope transition = _transition.EnterScope();
+            // That the process still runs is no answer: the application may save its files in its handler for any time.
+            if (TerminationSignals.MayStillEndProcess || !IsForeground()) return;
+            if (Resume(signals)) RequestRedraw();
+        }
+        else if (_continued || _settingsGivenBack)
+        {
+            if (_settingsGivenBack && Environment.TickCount64 - Volatile.Read(ref _releasedAt) < ReleaseEndsAfter) return; // as above
+            // A termination signal may come with SIGCONT: it releases the terminal before this or after it, never in between.
+            using Lock.Scope transition = _transition.EnterScope();
+            if (TerminationSignals.MayStillEndProcess) return;
+            if (!Released && IsForeground())
+            {
+                _continued = false;
+                if (_input.EndKeyboardMode() is { } restoreKeyboard) WriteControl(restoreKeyboard); // Resume enters the mode again
+                if (Resume(signals)) RequestRedraw();
+            }
+        }
+        _undecided = false;
         // Non-blocking input drain. poll() with timeout=0 checks whether stdin
         // has data before each read() call, preventing the blocking stall that
         // cfmakeraw VMIN=1 (its default) would otherwise cause on idle frames.
         Span<byte> tmp = stackalloc byte[256];
         fixed (byte* p = tmp)
         {
-            while (TerminalNative.IsInputReady(STDIN_FILENO))
+            while (TerminalNative.IsInputReady(_inputFd))
             {
-                nint n = TerminalNative.Read(STDIN_FILENO, p, (nuint)tmp.Length);
+                nint n = TerminalNative.Read(_inputFd, p, (nuint)tmp.Length);
                 if (n <= 0) break;
                 _input.Feed(tmp[..checked((int)n)], WriteControl);
             }
@@ -379,20 +481,23 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     private void PollResize()
     {
         if (!_attached) return;
-        if (TerminalNative.GetWindowSize(STDOUT_FILENO, out var ws) != 0) return;
+        if (TerminalNative.GetWindowSize(_outputFd, out var ws) != 0) return;
         if (ws.Columns == 0 || ws.Rows == 0) return;
         if (ws.Columns == _cols && ws.Rows == _rows) return;
         _cols = ws.Columns;
         _rows = ws.Rows;
         TScreen.ScreenWidth  = _cols;
         TScreen.ScreenHeight = _rows;
+        RequestRedraw();
+    }
+
+    private void RequestRedraw()
+    {
         TScreen.ScreenBuffer = AllocateScreenBuffer();
-        {
-            TEvent resEv = default;
-            resEv.What = Events.evCommand;
-            resEv.message.command = Views.cmScreenResized;
-            TEventQueue.Enqueue(resEv);
-        }
+        TEvent resEv = default;
+        resEv.What = Events.evCommand;
+        resEv.message.command = Views.cmScreenResized;
+        TEventQueue.Enqueue(resEv);
     }
 
     private void PublishNextInputEvent()
@@ -525,11 +630,65 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     internal const string RestoreSequence = "\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 
     // Autowrap and the alternate screen belong to the terminal the shell keeps using: restore them even when the
-    // process ends without Shutdown (an unhandled exception outside AppLifecycleGuard, Environment.Exit).
-    private void OnProcessEnding(object? sender, EventArgs e)
+    // process ends without Shutdown (an unhandled exception outside AppLifecycleGuard, Environment.Exit, a signal).
+    private void OnProcessEnding(object? sender, EventArgs e) => RestoreTerminal();
+
+    private const int ReleaseLimit = 500;       // ms: a terminal that nobody reads must not keep the process alive
+    private const int ReleaseEndsAfter = 1000;  // ms
+
+    private bool Released => Volatile.Read(ref _releasing) != null;
+
+    // Nothing is drawn: the screen is that of the shell, and PumpMessages asks for a redraw when it takes the terminal.
+    private bool ShellHasTerminal => Released || _settingsGivenBack || _continued;
+
+    private bool IsForeground() => _isForegroundForTesting?.Invoke(_inputFd) ?? (_withoutJobControl || TerminalNative.IsForeground(_inputFd));
+
+    // On the runtime's signal thread. The process ends when all handlers have returned.
+    private void ReleaseForSignal()
+    {
+        if (!_transition.TryEnter(ReleaseLimit))
+        {
+            // The driver itself hangs in a write to a terminal that nobody reads, or gets no processor time. It may still go on
+            // before the process ends, so it must see that the settings are no longer its own.
+            bool foreground = IsForeground();
+            lock (_savedTermiosLock)
+            {
+                Volatile.Write(ref _releasedAt, Environment.TickCount64);
+                _settingsGivenBack = true;
+                Volatile.Write(ref _signalsNotAwaited, _signalsNotAwaited + 1); // last: PumpMessages reads it first, without this lock
+                if (foreground) RestoreSettings();
+            }
+            return;
+        }
+        Thread? releasing;
+        try
+        {
+            if (!_attached || !IsForeground()) return;
+            // Another signal may have begun the release. This one ends the process as well, so it waits for it, too.
+            releasing = Volatile.Read(ref _releasing);
+            if (releasing == null)
+            {
+                releasing = new Thread(RestoreTerminal) { IsBackground = true, Name = "Terminal release" };
+                _releasedAt = Environment.TickCount64;
+                Volatile.Write(ref _releasing, releasing);
+                releasing.Start();
+            }
+        }
+        finally { _transition.Exit(); }
+        if (!releasing.Join(ReleaseLimit)) RestoreSettings(); // nobody reads the terminal: at least its settings
+    }
+
+    private void RestoreTerminal()
     {
         if (!_attached) return;
-        try { WriteControl(RestoreSequence); }
+        try { WriteControl(_input.KeyboardRestoreSequence() + RestoreSequence); }
         catch { /* best effort while the process ends */ }
+        RestoreSettings();
+    }
+
+    private void RestoreSettings()
+    {
+        lock (_savedTermiosLock)
+            if (_savedTermios != IntPtr.Zero) TerminalNative.SetAttributesNow(_inputFd, _savedTermios);
     }
 }

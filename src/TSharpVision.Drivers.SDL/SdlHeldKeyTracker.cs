@@ -15,7 +15,7 @@ internal sealed class SdlHeldKeyTracker
     private readonly List<uint> _order = new();
     // Keys that are down while their press is still left to a text commit.
     private readonly HashSet<uint> _unpublished = new();
-    // Right Alt chords held back until it is known whether the layout turns them into text.
+    // AltGr chords (Right Alt, or on Windows Ctrl and Left Alt) held back until it is known whether the layout turns them into text.
     private readonly Dictionary<uint, KeyDownEvent> _deferred = new();
     // Chords that turned out to be ordinary Alt shortcuts; their repeats are shortcuts too.
     private readonly HashSet<uint> _chords = new();
@@ -23,17 +23,56 @@ internal sealed class SdlHeldKeyTracker
     private uint? _keypadKey;
     private KeyDownEvent _keypadPress;
     private uint? _awaitingText;
+    // The last key press was published as an Alt or Command shortcut of a Mac, and SDL may still send its text.
+    private bool _shortcutMayCommit;
+
+    /// <summary>
+    /// Whether the rules of Windows layouts apply: Ctrl + Left Alt is AltGr, and a chord whose AltGr character is a dead
+    /// accent has no text of its own. Elsewhere SDL reports AltGr as a modifier of its own (Linux) or commits text (macOS).
+    /// </summary>
+    internal bool WindowsLayouts { get; set; } = OperatingSystem.IsWindows();
+    internal Func<SDL3.SDL.Scancode, SDL3.SDL.Keymod, uint>? KeymapForTesting { get; set; }
+
+    /// <summary>On a Mac the modifier bits of the Option keys that are Alt; null on other systems.</summary>
+    internal ushort? MacAltKeys { get; set; } = OperatingSystem.IsMacOS() ? SdlKeyTranslator.SDL_KMOD_LALT : null;
+
+    /// <summary>Asks SDL which Option keys are Alt. Without a window, and for a key without Option, there is nothing to ask.</summary>
+    internal void ReadOptionKeys(ushort modifierState, bool attached)
+    {
+        if (attached && MacAltKeys.HasValue && (modifierState & SdlKeyTranslator.SDL_KMOD_ALT) != 0) MacAltKeys = SdlOptionKeys.Current();
+    }
+
+    /// <summary>
+    /// Whether this text commit belongs to the key press just published as an Alt shortcut. SDL sends the text of a key right
+    /// after its press and, on a Mac, also for Option chords; one key is not to be a shortcut and a character. A press has
+    /// one commit at most, so a later one is typed.
+    /// </summary>
+    public bool TakeTextOfShortcut()
+    {
+        bool taken = _shortcutMayCommit;
+        _shortcutMayCommit = false;
+        return taken;
+    }
+
+    /// <summary>See <see cref="SdlTextInput.HasAltGrSymbol"/>. Without a window there is no layout to ask.</summary>
+    internal bool HasAltGrSymbol(SDL3.SDL.Scancode key, bool attached) =>
+        WindowsLayouts && (attached || KeymapForTesting != null)
+        && SdlTextInput.HasAltGrSymbol(key, KeymapForTesting ?? SdlTextInput.KeyOfLayout);
 
     /// <summary>Whether a keypad press is waiting to learn whether it types.</summary>
     public bool HasPendingKeypadPress => _keypadKey.HasValue;
 
     /// <summary>Records a native key press; returns true when <paramref name="ev"/> is to be published now.</summary>
-    /// <remarks>The caller publishes any waiting keypad press (<see cref="TryTakePendingKeypadPress"/>) first.</remarks>
-    public bool KeyDown(uint keycode, ushort modifierState, out TEvent ev)
+    /// <remarks>
+    /// The caller publishes any waiting keypad press (<see cref="TryTakePendingKeypadPress"/>) first.
+    /// <paramref name="altGrSymbol"/>: the layout has a character for this key with AltGr, which may be a dead accent.
+    /// </remarks>
+    public bool KeyDown(uint keycode, ushort modifierState, out TEvent ev, bool altGrSymbol = false)
     {
+        _shortcutMayCommit = false;
         bool translated = SdlKeyTranslator.TryTranslate(keycode, modifierState, '\0', out ev);
         // A key without a translation can only ever be published by its text.
-        SdlKeyIntent intent = translated ? SdlTextInput.Classify(keycode, modifierState) : SdlKeyIntent.Text;
+        SdlKeyIntent intent = translated ? SdlTextInput.Classify(keycode, modifierState, WindowsLayouts, MacAltKeys) : SdlKeyIntent.Text;
 
         if (intent == SdlKeyIntent.KeypadText)
         {
@@ -46,7 +85,7 @@ internal sealed class SdlHeldKeyTracker
         }
 
         // The pure translator turns Alt plus punctuation into text; only a real shortcut may be deferred.
-        if (intent == SdlKeyIntent.TextOrShortcut && ev.keyDown.text.Length != 0) intent = SdlKeyIntent.Text;
+        if (intent == SdlKeyIntent.TextOrShortcut && (altGrSymbol || ev.keyDown.text.Length != 0)) intent = SdlKeyIntent.Text;
 
         if (intent == SdlKeyIntent.TextOrShortcut)
         {
@@ -57,9 +96,21 @@ internal sealed class SdlHeldKeyTracker
             else if (!_held.ContainsKey(keycode)) _deferred[keycode] = ev.keyDown;
         }
 
+        // On a Mac SDL commits the text of an Option chord, with Shift applied; the translator only knows the key's own character.
+        if (intent == SdlKeyIntent.Shortcut && ev.keyDown.text.Length != 0 && MacAltKeys is ushort alt && (modifierState & alt) != 0
+            && (modifierState & (SdlKeyTranslator.SDL_KMOD_CTRL | SdlKeyTranslator.SDL_KMOD_GUI)) == 0) intent = SdlKeyIntent.Text;
+
         if (intent == SdlKeyIntent.Shortcut)
         {
             _awaitingText = null;
+            bool command = MacAltKeys.HasValue && (modifierState & SdlKeyTranslator.SDL_KMOD_GUI) != 0;
+            if (command && ev.keyDown.text.Length != 0)
+            {
+                // Command+C is the key C with Meta: it types nothing, and its character is no shortcut letter of a control.
+                ev.keyDown.text = string.Empty;
+                ev.keyDown.charScan.charCode = 0;
+            }
+            _shortcutMayCommit = keycode is >= 0x20 and <= 0x7E && MacAltKeys is ushort altKeys && (command || (modifierState & altKeys) != 0);
             _unpublished.Remove(keycode);
             _deferred.Remove(keycode);
             if (!_held.ContainsKey(keycode))
@@ -129,6 +180,7 @@ internal sealed class SdlHeldKeyTracker
     public bool TryKeyUp(uint keycode, ushort modifierState, out TEvent deferredPress, out TEvent ev)
     {
         deferredPress = default;
+        _shortcutMayCommit = false;
         if (_keypadKey == keycode) TryTakePendingKeypadPress(out deferredPress);
         if (_awaitingText == keycode) _awaitingText = null;
         _chords.Remove(keycode);
@@ -153,7 +205,7 @@ internal sealed class SdlHeldKeyTracker
             // carried its translated identity may release with it; a text key's layout keycode
             // is not an identity any press reports.
             if (!SdlKeyTranslator.TryTranslate(keycode, modifierState, '\0', out ev)
-                || SdlTextInput.Classify(keycode, modifierState) is not (SdlKeyIntent.Shortcut or SdlKeyIntent.KeypadText))
+                || SdlTextInput.Classify(keycode, modifierState, WindowsLayouts, MacAltKeys) is not (SdlKeyIntent.Shortcut or SdlKeyIntent.KeypadText))
             {
                 ev = default;
                 return false;
@@ -169,6 +221,7 @@ internal sealed class SdlHeldKeyTracker
 
     public IReadOnlyList<TEvent> ReleaseAll(uint controlKeyState)
     {
+        _shortcutMayCommit = false;
         var releases = new List<TEvent>(_order.Count);
         foreach (uint keycode in _order)
             if (_held.TryGetValue(keycode, out KeyDownEvent pressed))

@@ -107,12 +107,12 @@ public sealed class SdlTextInputAndCursorTests
     // ── Cursor state tracking in SDLDriver (headless) ────────────────────
 
     [Fact]
-    public void SDLDriver_DefaultCursorType_Is100()
+    public void SDLDriver_DefaultCursorType_IsTheLineOfInsertMode()
     {
-        // The startup cursor type must be 100 (block) so TScreen.SetCrtData()
-        // saves a non-zero CursorLines value before hiding the cursor.
-        var d = new SDLDriver();
-        Assert.Equal(100, d.GetCursorType());
+        // TScreen.SetCrtData() keeps the startup value as CursorLines, the caret of insert mode. It was 100 (a block)
+        // until TV20-R3d, so insert and overwrite mode looked the same.
+        Assert.Equal(CursorShape.Line, new SDLDriver().GetCursorType());
+        Assert.Equal(CursorShape.Line, new TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver().GetCursorType());
     }
 
     [Fact]

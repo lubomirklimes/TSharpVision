@@ -74,6 +74,15 @@ internal sealed class TTetrisView : TView
         0x71,  // J – blue
         0x78,  // L – dark gray
     };
+    // The pieces are fixed-colour content, written as explicit RGB foregrounds: the exact VGA colours of the
+    // attributes above, so the classic presentation is pixel-identical and every styled theme shows the same hues (a
+    // theme's cell palette never recolours them; a physical palette still transforms the final frame). The attributes
+    // stay the fallback for drivers that draw only the palette colour (console, terminal). The board, panel and labels
+    // stay palette colours (the window's gray surface role), so a styled theme draws them on its own window surface.
+    internal static readonly TColorRGB[] PieceRgb =
+    {
+        new(0x00AAAA), new(0xAA5500), new(0xAA00AA), new(0x00AA00), new(0xAA0000), new(0x0000AA), new(0x555555),
+    };
     private const byte AttrGameOv = 0x4F;  // white on red        (game-over overlay, Color family only)
     // BlackWhite/Monochrome: the piece type is told apart by its two-cell pattern instead of its hue; every piece
     // uses the board role, so the board stays neutral and readable in both families.
@@ -454,10 +463,17 @@ internal sealed class TTetrisView : TView
         }
     }
 
-    // One two-column cell of the given piece type: hue in Color, pattern in BlackWhite/Monochrome.
+    // One two-column cell of the given piece type: hue in Color (explicit RGB over the classic attribute), pattern in
+    // BlackWhite/Monochrome.
     private void DrawPieceCell(int x, int y, int piece)
     {
-        if (_classic) WriteChar(x, y, PieceChar, PieceAttrs[piece], 2);
+        if (_classic)
+        {
+            Span<TScreenChar> cells = stackalloc TScreenChar[2];
+            var b = new TDrawBuffer(cells);
+            b.moveChar(0, PieceChar, PieceAttrs[piece], 2, PieceRgb[piece], null);
+            WriteLine(x, y, 2, 1, cells);   // the span overload: x is a view column, not a buffer offset
+        }
         else WriteStr(x, y, PieceGlyphs[piece], _attrPanel);
     }
 

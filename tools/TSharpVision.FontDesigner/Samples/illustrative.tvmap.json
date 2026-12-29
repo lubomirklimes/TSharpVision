@@ -1,0 +1,20 @@
+{
+  "$schema": "../MappingProfiles/mapping-profile.schema.json",
+  "schemaVersion": 1,
+  "id": "illustrative",
+  "name": "Illustration: capitals first, then digits",
+  "description": "An invented layout that shows the format: A-Z at glyphs 00-19 (hexadecimal), 0-9 at 1A-23, then a space.",
+  "completeness": { "status": "partial", "note": "An illustration. Position 25 (hexadecimal) is left unresolved on purpose." },
+  "layout": "glyph IDs 00-27, hexadecimal",
+  "source": { "space": "glyphId" },
+  "expected": { "glyphs": 40 },
+  "entries": [
+    { "codes": "00-19", "unicode": "U+0041", "except": ["0F"] },
+    { "codes": "0F", "unicode": "U+0050",
+      "aliases": [{ "unicode": "U+03A1", "intent": "Greek capital Rho, drawn like P in this invented font" }] },
+    { "codes": "1A-23", "unicode": "U+0030" },
+    { "codes": "24", "unicode": "U+0020", "blank": true },
+    { "codes": "25", "status": "unresolved", "reason": "The author of this layout did not say what it is." },
+    { "codes": "26-27", "status": "reserved", "reason": "Kept free for two marks to be drawn later." }
+  ]
+}

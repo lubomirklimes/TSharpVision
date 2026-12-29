@@ -89,6 +89,20 @@ internal readonly record struct SdlCellMetrics(
         return (CeilToWindow(cols * PixelWidth, sx), CeilToWindow(rows * PixelHeight, sy));
     }
 
+    /// <summary>
+    /// The largest grid of at most <paramref name="cols"/> x <paramref name="rows"/> whose window
+    /// (<see cref="WindowSizeForGrid"/>) fits <paramref name="maxWindowWidth"/> x <paramref name="maxWindowHeight"/>
+    /// window coordinates; at least 2 x 1 (the grid floor), even when that does not fit.
+    /// </summary>
+    public (ushort Cols, ushort Rows) GridFittingWindow(int cols, int rows, int maxWindowWidth, int maxWindowHeight,
+        in SdlDisplayScale scale)
+    {
+        int c = Math.Clamp(cols, 2, ushort.MaxValue), r = Math.Clamp(rows, 1, ushort.MaxValue);
+        while (c > 2 && WindowSizeForGrid(c, r, scale).Width > maxWindowWidth) c--;
+        while (r > 1 && WindowSizeForGrid(c, r, scale).Height > maxWindowHeight) r--;
+        return ((ushort)c, (ushort)r);
+    }
+
     // A ratio such as 2880/1440 is exact in float, but 1.25-style ratios are not; shave a hair
     // before rounding up so 1800/1.25 stays 1440 rather than becoming 1441.
     private static int CeilToWindow(int pixels, float scale) =>

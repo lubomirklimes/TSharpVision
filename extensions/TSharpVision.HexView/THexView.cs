@@ -1,5 +1,6 @@
 using System.Globalization;
 using TSharpVision.Constants;
+using TSharpVision.Semantics;
 
 namespace TSharpVision.HexView;
 
@@ -290,6 +291,24 @@ public class THexView : TView
 
     // ── keyboard and scrolling ───────────────────────────────────────────────
 
+    /// <summary>For automation: whether the bytes in sight are there.</summary>
+    internal string DataState
+    {
+        get
+        {
+            long limit = ReadLimit;
+            if (_source is null || limit <= _top) return "Ready";
+            (long first, long last) = VisiblePages(limit, BytesPerRow, size.y);
+            bool loading = false;
+            for (long page = first; page <= last; page++)
+            {
+                if (!_cache.TryGet(page, out HexPage shown)) loading = true;
+                else if (shown.Error is not null) return "Error";
+            }
+            return loading ? "Loading" : "Ready";
+        }
+    }
+
     private bool HandleKey(ushort keyCode)
     {
         long row = BytesPerRow;
@@ -572,6 +591,30 @@ public class THexView : TView
 
     private static void PutOffset(char[] text, long rowOffset, long length)
         => Put(text, 0, rowOffset.ToString(OffsetDigits(length) == 16 ? "X16" : "X8", CultureInfo.InvariantCulture));
+
+    internal override void DescribeSemantics(SemanticNodeWriter w)
+    {
+        w.Role = SemanticRole.HexDump;
+        w.Treatment = CellTreatment.GlyphOnly;
+        long length = DataLength;
+        int bytesPerRow = GetBytesPerRow(size.x, length);
+        w.SetContent(new SemanticContentDraft
+        {
+            ItemCount = (int)Math.Min((length + bytesPerRow - 1) / bytesPerRow, int.MaxValue),
+            TopItem = (int)Math.Min(_top / bytesPerRow, int.MaxValue),
+            Number = bytesPerRow,
+        });
+        if (_source is null || _top >= length) return;
+
+        int rows = (int)Math.Min(size.y, (length - _top + bytesPerRow - 1) / bytesPerRow);
+        int digits = OffsetDigits(length), bytes = digits + 2, hexWidth = HexAreaWidth(bytesPerRow);
+        Column(0, 0, digits);
+        Column(1, bytes, hexWidth);
+        Column(2, bytes + hexWidth + 1, bytesPerRow);
+
+        void Column(int index, int x, int width) =>
+            w.AddPart(SemanticRole.HexColumn, x, 0, width, rows, CellTreatment.GlyphOnly, SemanticState.None, index);
+    }
 
     /// <summary>The hex and character columns of byte <paramref name="i"/> of a row.</summary>
     private static (int Hex, int Ascii) ByteColumns(int i, int bytesPerRow, long length)

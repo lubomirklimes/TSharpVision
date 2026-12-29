@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using TSharpVision.Constants;
+using TSharpVision.Semantics;
 using TSharpVision.Text;
 
 namespace TSharpVision.TableView;
@@ -53,13 +54,14 @@ public class TTableView : TView
     /// <summary>Screen lines above the rows: the header and the line under it.</summary>
     public const int HeaderLines = 2;
 
-    /// <summary>Glyph between columns. Defaults to the frame's vertical line.</summary>
+    /// <summary>Glyph between columns, of every table in the process. Defaults to the frame's vertical line.</summary>
+    /// <remarks>Set the glyphs once, before the first table is drawn; tables that are on the screen are not drawn again.</remarks>
     public static char ColumnSeparator = TSharpVisionGlyphs.FrameVertical;
 
-    /// <summary>Glyph of the line under the header. Defaults to the frame's horizontal line.</summary>
+    /// <summary>Glyph of the line under the header, of every table in the process. Defaults to the frame's horizontal line.</summary>
     public static char HeaderLine = TSharpVisionGlyphs.FrameHorizontal;
 
-    /// <summary>Glyph where the line under the header meets a column separator.</summary>
+    /// <summary>Glyph where the line under the header meets a column separator, of every table in the process.</summary>
     public static char HeaderCrossing = '┼';
 
     // Delivered only to this view through TView.Post; the payload type identifies it.
@@ -90,6 +92,25 @@ public class TTableView : TView
     private bool _widthsSampled;
     private CancellationTokenSource _lifetime = new();
     private int _generation;
+
+    /// <summary>Changes with every <see cref="SetDataSource(ITableDataSource?, TableViewPosition)"/>; the columns stay the same between two changes.</summary>
+    internal int DataGeneration => _generation;
+
+    /// <summary>The columns the view shows: those the source had when it was set.</summary>
+    internal IReadOnlyList<TableColumn> ShownColumns => _columns;
+
+    /// <summary>One past the last row the cursor can reach, for automation. None without columns: nothing is drawn or read then.</summary>
+    internal long ReachableRowEnd => _source is null || _columns.Length == 0 ? 0 : NavigationEnd();
+
+    /// <summary>Why a row has no cells, for automation: null when it has them.</summary>
+    internal string? RowProblem(long row)
+    {
+        if (!_cache.TryGet(row / _blockRows, out TablePage page)) return "loading";
+        if (page.Error is not null) return "error";   // its text comes from the data source and may say anything
+        long at = row - page.Start;
+        return at < page.Rows.Length && page.Rows[at] is not null ? null : "not supplied";
+    }
+
     private long _nextRequestId;
     private long _row;
     private int _column;
@@ -932,6 +953,117 @@ public class TTableView : TView
 
         DrawRowHeader(buffer, text, width, loaded);
         WriteLine(0, y, size.x, 1, buffer);
+    }
+
+    // The same decisions as DrawHeader, DrawHeaderLine and DrawRow, as parts.
+    internal override void DescribeSemantics(SemanticNodeWriter w)
+    {
+        w.Role = SemanticRole.Table;
+        w.Treatment = CellTreatment.GlyphOnly;
+        long? count = RowCount;
+        w.SetContent(new SemanticContentDraft
+        {
+            ItemCount = (int)Math.Min(count ?? KnownRowCount, int.MaxValue),
+            CurrentItem = _source is null ? -1 : (int)Math.Min(_row, int.MaxValue),
+            TopItem = (int)Math.Min(_top, int.MaxValue),
+            Number = _column,
+        });
+        int width = size.x, height = size.y;
+        if (width <= 0 || height <= 0) return;
+
+        SemanticState enabled = w.Enabled ? SemanticState.Enabled : SemanticState.None;
+        bool focused = (state & (Views.sfSelected | Views.sfActive)) == (Views.sfSelected | Views.sfActive);
+        w.AddPart(SemanticRole.TableHeader, 0, 0, width, 1, CellTreatment.GlyphOnly, enabled);
+        if (_source is null || _columns.Length == 0)
+        {
+            if (height > 1) w.AddPart(SemanticRole.TableLine, 0, 1, width, 1, CellTreatment.Replace);
+            return;
+        }
+
+        int labels = Math.Min(_rowHeaderWidth, width);
+        int lineStart = 0, y = HeaderLines;
+        for (; y < height; y++)
+        {
+            long row = _top + (y - HeaderLines);
+            if (count is long known && row >= known)
+            {
+                if (known == 0 && row == 0)
+                    Cell(0, DisplayWidth(Clip(TSharpVisionIntl.Get("List_Empty", "<empty>"), width)), -1, SemanticState.None, ContentTone.Muted);
+                break;
+            }
+
+            bool current = row == _row;
+            bool loaded = _cache.TryGet(row / _blockRows, out TablePage page);
+            TableRow? data = null;
+            if (loaded && page.Error is null)
+            {
+                long at = row - page.Start;
+                data = at < page.Rows.Length ? page.Rows[at] : null;
+                if (data is null && page.ReachedEnd)
+                {
+                    ColumnLines(lineStart, y); // Draw leaves this row blank
+                    lineStart = y + 1;
+                    continue;
+                }
+            }
+
+            w.AddPart(SemanticRole.ListRow, 0, y, width, 1, CellTreatment.GlyphOnly,
+                enabled | (current ? SemanticState.Current : SemanticState.None), (int)Math.Min(row, int.MaxValue));
+            if (labels > 0)
+            {
+                w.AddPart(SemanticRole.TableRowHeader, 0, y, labels, 1, CellTreatment.GlyphOnly, enabled);
+                if (data?.Role == TableRowRole.Warning) Cell(0, labels, -1, SemanticState.None, ContentTone.Alert);
+            }
+
+            if (data is null)
+            {
+                // A whole-row state: its text runs over the columns, so only the label separator is drawn.
+                ColumnLines(lineStart, y);
+                lineStart = y + 1;
+                if (labels > 0) Line(labels, y, y + 1);
+                Cell(DataX, width - DataX, -1, SemanticState.None, loaded ? ContentTone.Alert : ContentTone.Muted);
+            }
+
+            // VisibleColumns, without its iterator object for every row of every capture.
+            for (int index = Math.Max(0, _left), x = DataX; index < _columns.Length && x < width; x += _widths[index++] + 1)
+            {
+                int columnWidth = Math.Min(_widths[index], width - x);
+                if (current && index == _column)
+                {
+                    Cell(x, columnWidth, index, SemanticState.Current | (focused ? SemanticState.Focused : SemanticState.None), ContentTone.Normal);
+                    continue;
+                }
+
+                if (current || data is null) continue;
+                TableCellRole role = index < data.Cells.Count ? data.Cells[index].Role : default;
+                ContentTone tone = role switch
+                {
+                    TableCellRole.Null or TableCellRole.Special => ContentTone.Muted,
+                    TableCellRole.Error => ContentTone.Alert,
+                    _ => data.Role == TableRowRole.Muted ? ContentTone.Muted : ContentTone.Normal,
+                };
+                if (tone != ContentTone.Normal) Cell(x, columnWidth, index, SemanticState.None, tone);
+            }
+
+            void Cell(int x, int cells, int index, SemanticState extra, ContentTone tone) =>
+                w.AddPart(SemanticRole.TableCell, x, y, cells, 1, CellTreatment.GlyphOnly, enabled | extra, index, value: (int)tone);
+        }
+
+        ColumnLines(lineStart, y);
+        if (height > 1) w.AddPart(SemanticRole.TableLine, 0, 1, width, 1, CellTreatment.Replace);
+
+        void ColumnLines(int from, int to)
+        {
+            if (from >= to) return;
+            if (DataX > 0) Line(DataX - 1, from, to);
+            for (int c = Math.Max(0, _left), x = DataX; c < _columns.Length && x < width; x += _widths[c++] + 1)
+                Line(x + Math.Min(_widths[c], width - x), from, to);
+        }
+
+        void Line(int x, int from, int to)
+        {
+            if (x < width) w.AddPart(SemanticRole.TableLine, x, from, 1, Math.Min(to, height) - from, CellTreatment.Replace, SemanticState.Vertical);
+        }
     }
 
     /// <summary>The row header: the row's label (its identity and state mark), clipped, then a separator.</summary>

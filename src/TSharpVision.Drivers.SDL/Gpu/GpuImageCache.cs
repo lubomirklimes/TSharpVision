@@ -39,7 +39,7 @@ internal sealed class GpuImageTexture
 /// its pixels). A texture is created and queued for upload the first time a visible image primitive needs it,
 /// uploaded once, and released as soon as no layer of the current frame holds the image any more (or on
 /// <see cref="ReleaseAll"/>). Limits: each side at most <see cref="MaxTextureDimension"/>, all textures together at
-/// most the byte budget; an image that does not fit draws nothing (the pass logs once). Render thread only;
+/// most the byte budget; an image that does not fit draws nothing (the pass logs once). Window thread only;
 /// allocation-free in the steady state (one entry per new image).
 /// </summary>
 internal sealed class GpuImageCache

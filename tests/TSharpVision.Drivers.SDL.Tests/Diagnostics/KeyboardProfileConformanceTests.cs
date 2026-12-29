@@ -22,10 +22,10 @@ public sealed class KeyboardProfileConformanceTests
 
     private static readonly LayoutProfile Cz = CzechQwertyProfile.Instance;
 
-    private sealed class Rig(bool gpu)
+    private sealed class Rig(bool gpu, bool windows = true)
     {
-        private readonly SDLDriver? _renderer = gpu ? null : new SDLDriver();
-        private readonly SDLGpuDriver? _gpu = gpu ? new SDLGpuDriver() : null;
+        private readonly SDLDriver? _renderer = gpu ? null : new SDLDriver { HeldKeysForTesting = { WindowsLayouts = windows } };
+        private readonly SDLGpuDriver? _gpu = gpu ? new SDLGpuDriver { HeldKeysForTesting = { WindowsLayouts = windows } } : null;
 
         private IDriver Driver => (IDriver?)_gpu ?? _renderer!;
         public KeyboardCapabilities Capabilities => Driver.KeyboardCapabilities;
@@ -535,20 +535,23 @@ public sealed class KeyboardProfileConformanceTests
         Assert.DoesNotContain(rig.Drain(), e => e.What != Events.evModifierChanged);
     }
 
-    // Combinations that are never AltGr are published at once with their legacy identity: Left
-    // Alt, Ctrl alone, both Alts, and Right Ctrl with Right Alt.
+    // Combinations that are never AltGr are published at once with their legacy identity: Left Alt, Ctrl alone, both
+    // Alts, and outside Windows Right Ctrl with Right Alt.
     [Theory]
     [InlineData(false, (uint)'2', LAlt, Keys.kbAlt2)]
     [InlineData(true, (uint)'x', LAlt, Keys.kbAltX)]
     [InlineData(false, (uint)'a', LCtrl, Keys.kbCtrlA)]
     [InlineData(true, (uint)'e', LCtrl, Keys.kbCtrlE)]
     [InlineData(false, (uint)'x', (ushort)(LAlt | RAlt), Keys.kbAltX)]
-    [InlineData(true, (uint)'x', (ushort)(SdlKeyTranslator.SDL_KMOD_RCTRL | RAlt), Keys.kbAltX)]
-    public void RealShortcutsKeepTheirIdentityOnPressAndRelease(bool gpu, uint keycode, ushort mod, ushort expected)
+    [InlineData(true, (uint)'x', (ushort)(SdlKeyTranslator.SDL_KMOD_RCTRL | RAlt), Keys.kbAltX, false)]
+    [InlineData(true, (uint)'x', (ushort)(SdlKeyTranslator.SDL_KMOD_RCTRL | RAlt), Keys.kbAltX, true)]
+    public void RealShortcutsKeepTheirIdentityOnPressAndRelease(bool gpu, uint keycode, ushort mod, ushort expected, bool windows = true)
     {
-        var rig = new Rig(gpu);
+        var rig = new Rig(gpu, windows);
 
-        Assert.True(rig.Down(keycode, mod));
+        // On Windows that chord is AltGr: it waits for text and is the shortcut with the release.
+        bool waits = windows && (mod & SdlKeyTranslator.SDL_KMOD_RCTRL) != 0;
+        Assert.Equal(!waits, rig.Down(keycode, mod));
         Assert.True(rig.Up(keycode, mod));
 
         List<TEvent> events = rig.Drain();

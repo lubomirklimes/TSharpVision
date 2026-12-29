@@ -249,4 +249,5 @@ public static class MsgBox
 }
 
 /// <summary>Empty compatibility placeholder; use TStringCollection to store and stream strings.</summary>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 public class TStringCollectionStub { }

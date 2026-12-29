@@ -51,8 +51,8 @@ public static class TSharpVisionRuntime
     /// <param name="configuration">
     /// The complete configuration. <c>new TSharpVisionConfiguration()</c> gives the defaults: English, the title
     /// passed to <see cref="Configure"/> or <see cref="Run"/> (else the entry assembly name), automatic driver
-    /// selection unless <see cref="UseDriver"/> names one, and default fonts and display settings. Driver-specific
-    /// sections, such as <c>[sdl]</c>, go in <see cref="TSharpVisionConfiguration.RawSections"/>.
+    /// selection unless <see cref="UseDriver"/> names one, and default fonts and display settings. Settings of a
+    /// driver, such as <c>SdlDriverConfiguration</c>, go in <see cref="TSharpVisionConfiguration.DriverSections"/>.
     /// </param>
     /// <remarks>
     /// <para>Call it once at startup, before <see cref="Configure"/> or <see cref="Run"/>; a later call replaces the
@@ -117,14 +117,40 @@ public static class TSharpVisionRuntime
     /// <see cref="UseDriver"/> first. An initialized driver already assigned to <see cref="TDisplay.driver"/> is kept.
     /// Configuration comes from the .cfg files, or only from code after <see cref="UseConfiguration"/>.
     /// Event-loop exceptions are rethrown after application and driver shutdown.
-    /// Configuration, driver-startup and application-construction exceptions propagate to the caller.
+    /// Configuration, driver-startup and application-construction exceptions propagate to the caller; a driver that was
+    /// started for an application whose construction failed is shut down first.
+    /// <para>It may be called again after it returned or threw, for example each time a host opens its TSharpVision
+    /// interface: every call reads the configuration again and starts its own driver, with the factory registered at
+    /// that time, and begins with an empty event queue and the initial set of enabled commands. Only one application
+    /// runs at a time. A driver assigned to <see cref="TDisplay.driver"/> is the caller's: it is shut down when the
+    /// application ends but stays assigned, so the caller initializes it again, or assigns another one or null, before
+    /// the next call.</para>
     /// </remarks>
     /// <returns>0 on clean exit.</returns>
     public static int Run(Func<TApplication> appFactory, string? title = null)
     {
         StreamableRegistration.RegisterAll();
         Configure(title);
-        return AppLifecycleGuard.Run(appFactory());
+        IDriver? before = TDisplay.driver;
+        TProgram? earlier = TProgram.Newest;
+        TApplication app;
+        try
+        {
+            app = appFactory();
+            ArgumentNullException.ThrowIfNull(app);
+        }
+        catch
+        {
+            TProgram.EndUnfinished(earlier);
+            // Nobody else can shut this driver down: there is no application to run. One that was active before stays.
+            if (!ReferenceEquals(before, TDisplay.driver) && TDisplay.IsStartedByFramework(TDisplay.driver))
+            {
+                try { TDisplay.EndDriver(); }
+                catch (Exception ex) { InputTrace.Log("Shutdown", $"the driver refused: {ex.GetType().Name}: {ex.Message}"); }
+            }
+            throw;
+        }
+        return AppLifecycleGuard.Run(app);
     }
 
     /// <summary>
@@ -138,16 +164,17 @@ public static class TSharpVisionRuntime
     /// </param>
     /// <param name="fallback">
     /// Optional. Constructs the driver to start instead when <paramref name="factory"/>'s driver reports that it cannot
-    /// start on this machine but another driver can, as <c>SDLGpuDriver</c> does when no GPU device is available.
-    /// It is used once; no other failure triggers it.
+    /// start on this machine but another driver can (<see cref="DriverStartupFallbackException"/>), as
+    /// <c>SDLGpuDriver</c> does when no GPU device is available. It is used once; no other failure triggers it.
     /// </param>
     /// <remarks>
     /// <para>The framework owns the driver from then on: it calls <see cref="IDriver.Initialize"/>, and when
     /// initialization fails it disposes the driver (if it implements <see cref="IDisposable"/>) and rethrows; the next
-    /// application constructed calls the factory again. A started driver is shut down by
-    /// <see cref="AppLifecycleGuard.Run"/> as a discovered one is. Driver discovery, the TSHARPVISION_DRIVER
-    /// variable, the <c>[driver]</c> configuration section and the driver decorator do not apply to a registered
-    /// factory; read them in the factory if the application wants them.</para>
+    /// application constructed calls the factory again. A started driver is shut down and released by
+    /// <see cref="AppLifecycleGuard.Run"/> as a discovered one is, and the next application calls the factory again.
+    /// A driver that has run is not disposed, so <see cref="IDriver.Shutdown"/> has to release all that it holds.
+    /// Driver discovery, the TSHARPVISION_DRIVER variable, the <c>[driver]</c> configuration section and the driver
+    /// decorator do not apply to a registered factory; read them in the factory if the application wants them.</para>
     /// <para>An initialized driver already assigned to <see cref="TDisplay.driver"/> takes precedence, and the factory
     /// is not called. Call this once at startup, before the application is constructed; a later call replaces the
     /// factory for drivers started after it and does not affect an active driver.</para>

@@ -5,72 +5,72 @@ namespace TSharpVision.Drivers.SDL.Tests.Gpu;
 
 public sealed class GpuShutdownTests
 {
+    // TV20-R3b: there is no worker to join. What replaces the join is the owner thread: nobody else can close the renderer
+    // while it may be drawing, and a refused close leaves everything for the owner.
     [Fact]
-    public void DelayedWorkerPreventsCleanupAndShutdownCanBeRetried()
+    public void AnotherThreadCannotCloseTheRendererAndTheOwnerStillCan()
     {
         var renderer = new SDLGpuRenderer(IntPtr.Zero, new SDLGpuOptions());
-        using var entered = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        var worker = new Thread(() => { entered.Set(); release.Wait(); }) { IsBackground = true };
-        Set(renderer, "_renderThread", worker);
-        worker.Start();
-        try
-        {
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
-            Assert.Throws<TimeoutException>(() => renderer.Dispose(TimeSpan.Zero));
-            Assert.False(Get<bool>(renderer, "_disposed"));
-            Assert.Same(worker, Get<Thread>(renderer, "_renderThread"));
-            Assert.True(Get<CancellationTokenSource>(renderer, "_renderCts").IsCancellationRequested);
-        }
-        finally
-        {
-            release.Set();
-            Assert.True(worker.Join(TimeSpan.FromSeconds(10)));
-            renderer.Dispose(TimeSpan.Zero);
-        }
+        Set(renderer, "_ownerThread", Environment.CurrentManagedThreadId);
+        OnAnotherThread(() => Assert.Throws<InvalidOperationException>(renderer.Dispose));
+        Assert.False(Get<bool>(renderer, "_disposed"));
+        renderer.Dispose();
         Assert.True(Get<bool>(renderer, "_disposed"));
-        Assert.Null(Get<Thread?>(renderer, "_renderThread"));
-        renderer.Dispose(TimeSpan.Zero);
+        renderer.Dispose();
+        OnAnotherThread(renderer.Dispose); // closed already: nothing to refuse
     }
 
     [Fact]
-    public void DriverDoesNotDestroyWindowAfterRendererTimeout()
+    public void DriverKeepsItsWindowWhenAnotherThreadShutsItDown()
     {
         var renderer = new SDLGpuRenderer(IntPtr.Zero, new SDLGpuOptions());
-        using var release = new ManualResetEventSlim();
-        var worker = new Thread(() => release.Wait()) { IsBackground = true };
-        Set(renderer, "_renderThread", worker);
+        Set(renderer, "_ownerThread", Environment.CurrentManagedThreadId);
         var driver = new SDLGpuDriver();
         Set(driver, "_gpuRenderer", renderer);
         Set(driver, "_attached", true);
         Set(driver, "_window", new IntPtr(123));
-        worker.Start();
         try
         {
-            Assert.Throws<TimeoutException>(() => driver.Shutdown());
+            OnAnotherThread(() => Assert.Throws<InvalidOperationException>(driver.Shutdown));
             Assert.Same(renderer, Get<SDLGpuRenderer>(driver, "_gpuRenderer"));
             Assert.Equal(new IntPtr(123), Get<IntPtr>(driver, "_window"));
             Assert.True(Get<bool>(driver, "_attached"));
+            Assert.False(Get<bool>(renderer, "_disposed"));
+            // Not stopped either: the owner's loop goes on (a stopped wait would throw). The frame that is due returns at once.
+            using var signal = new ManualResetEvent(false);
+            driver.WaitForEvent(-1, signal);
         }
         finally
         {
-            release.Set();
-            Assert.True(worker.Join(TimeSpan.FromSeconds(10)));
-            renderer.Dispose(TimeSpan.Zero);
+            Set(driver, "_attached", false);
+            Set(driver, "_window", IntPtr.Zero);
+            renderer.Dispose();
         }
     }
 
     [Fact]
-    public void IdleWorkerStopsNormally()
+    public void AClosedRendererTakesNoFrameAndNoCapture()
     {
         var renderer = new SDLGpuRenderer(IntPtr.Zero, new SDLGpuOptions());
-        var loop = typeof(SDLGpuRenderer).GetMethod("RenderLoop", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var worker = new Thread(() => loop.Invoke(renderer, null)) { IsBackground = true };
-        Set(renderer, "_renderThread", worker);
-        worker.Start();
-        renderer.Dispose(TimeSpan.FromSeconds(1));
-        Assert.False(worker.IsAlive);
-        Assert.True(Get<bool>(renderer, "_disposed"));
+        renderer.Render(new ScreenBuffer(4, 2), 0, 0, 4, 2);
+        renderer.Dispose();
+        int frames = 0;
+        renderer.FrameConsumedForTesting = (_, _) => frames++;
+        renderer.Render(new ScreenBuffer(4, 2), 0, 0, 4, 2);
+        Assert.False(renderer.RenderFrame());
+        Assert.Equal(GpuPresentOutcome.None, renderer.RetryPresentation());
+        Assert.Equal(0, frames);
+        Assert.Equal(-1, renderer.WorkDelayMilliseconds);
+        Assert.Throws<InvalidOperationException>(() => { _ = renderer.RequestCaptureForTesting(8, 8, TimeSpan.FromSeconds(1)); });
+    }
+
+    private static void OnAnotherThread(Action action)
+    {
+        Exception? thrown = null;
+        var thread = new Thread(() => { try { action(); } catch (Exception ex) { thrown = ex; } }) { IsBackground = true };
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)));
+        if (thrown != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(thrown).Throw();
     }
 
     private static void Set(object target, string name, object value)

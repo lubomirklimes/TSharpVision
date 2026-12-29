@@ -15,7 +15,7 @@ namespace TSharpVision.Drivers;
 /// cause an unneeded recapture, never a missed one. A host that writes to <see cref="TDisplay.driver"/> directly,
 /// bypassing core, is not seen; such a host must invalidate its consumer itself.</para>
 /// <para>Classic cost: one interlocked increment per screen row written, and two integer compares per caret
-/// request. Nothing else runs.</para>
+/// request. No semantic code runs.</para>
 /// </remarks>
 internal static class ScreenGeneration
 {

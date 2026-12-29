@@ -27,9 +27,14 @@ public class TEventQueue : IDisposable
     /// <summary>Wakes an event-loop waiter without synthesizing an input event.</summary>
     public static void WakeEventLoop() => Wake();
 
-    internal static void Wake()
+    /// <summary>Wakes the loop. A pass that begins afterwards reads the returned generation or a later one.</summary>
+    internal static long Wake()
     {
-        lock (_lock) { _wakeGeneration++; _wake.Set(); }
+        lock (_lock)
+        {
+            _wake.Set();
+            return ++_wakeGeneration;
+        }
     }
     internal static WaitHandle? PrepareWait(long generation)
     {
@@ -58,6 +63,9 @@ public class TEventQueue : IDisposable
     private static volatile bool _mouseEvents = false;
     private bool disposedValue;
 
+    /// <summary>Whether a mouse button is down, as far as the events read so far tell.</summary>
+    internal static bool MouseHeld => _lastMouse.buttons != 0;
+
     private static int CurrentTick => Environment.TickCount & Int32.MaxValue;
 
     /// <summary>Resumes shared input delivery and resets mouse-click tracking state.</summary>
@@ -76,6 +84,34 @@ public class TEventQueue : IDisposable
         _downTime = CurrentTick;
         _autoTime = CurrentTick;
         Wake();
+    }
+
+    /// <summary>
+    /// Forgets every queued event, commands included, and the buttons taken for held: an application has ended, and what
+    /// it did not read, such as the quit command of a second Ctrl+C, is not the next one's. Posted events are not
+    /// touched; those of the ended application are dropped by <see cref="DropUndeliverablePosts"/>.
+    /// </summary>
+    internal static void DiscardQueued()
+    {
+        lock (_lock) _queue.Clear();
+        _lastMouse = _downMouse = default;
+    }
+
+    /// <summary>
+    /// Forgets the user's input: key and mouse events not read yet and the buttons taken for held. Commands and
+    /// broadcasts stay, in their order.
+    /// </summary>
+    internal static void DiscardInput()
+    {
+        lock (_lock)
+        {
+            for (int n = _queue.Count; n > 0; n--)
+            {
+                TEvent ev = _queue.Dequeue();
+                if ((ev.What & Events.evMessage) != 0) _queue.Enqueue(ev);
+            }
+        }
+        _lastMouse = _downMouse = default;
     }
 
     /// <summary>Suspends queued-event retrieval without removing pending events.</summary>
@@ -246,6 +282,9 @@ public class TEventQueue : IDisposable
     /// simply stays queued until the loop picks it up.
     ///
     /// A post whose target has left the view tree is discarded rather than delivered.
+    ///
+    /// <see cref="TProgram.GetEvent"/> does not call this while an event put with <see cref="TView.PutEvent(ref TEvent)"/> waits to be
+    /// read, because posted work may put one too and there is room for one. A host that calls this itself decides that itself.
     /// </summary>
     /// <returns><c>true</c> when a post was taken off the queue.</returns>
     public static bool DeliverPostedEvent()

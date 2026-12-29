@@ -34,11 +34,11 @@ public sealed class MetaModifierDecoderTests
         return events[0];
     }
 
-    private static TEvent Legacy(string sequence) => Single(ReadAll(new TerminalInputDecoder(), sequence), sequence);
+    private static TEvent Legacy(string sequence) => Single(ReadAll(new TerminalInputDecoder(() => 0), sequence), sequence);
 
     private static TerminalInputDecoder KittyDecoder()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\u001b[?0u"u8, _ => { });
         decoder.Feed("\u001b[?31u"u8, _ => { });
@@ -99,10 +99,24 @@ public sealed class MetaModifierDecoderTests
     public void EscPrefixedTextIsAltNeverMeta(string sequence, ushort keyCode, uint modifiers)
         => AssertKey(Legacy(sequence), sequence, keyCode, modifiers);
 
+    // AltGr+Q types "@" on a German layout; neither the press nor the release may say so in the input trace.
+    [Theory]
+    [InlineData("\u001b[113;7:1;64u\u001b[113;7:3u")]
+    [InlineData("\u001b[113;7:1;64u\u001b[113;1:3u")]
+    [InlineData("\u001b[113;3:1;64u\u001b[113;3:3u")]
+    [InlineData("\u001b[97;1:1;97u\u001b[97;1:3u")]
+    [InlineData("\u001b[283;1:1;283u\u001b[283;1:3u")]
+    public void TheInputTraceDoesNotTellTypedKeys(string sequence)
+    {
+        List<TEvent> events = ReadAll(KittyDecoder(), sequence).ToList();
+        Assert.Equal([Events.evKeyDown, Events.evKeyUp], events.Select(e => e.What));
+        Assert.All(events, ev => Assert.Contains("key=<withheld>", InputTrace.FormatEvent(ev)));
+    }
+
     [Fact]
     public void LegacyModeDoesNotAdvertiseMetaTransitions()
     {
-        var decoder = new TerminalInputDecoder();
+        var decoder = new TerminalInputDecoder(() => 0);
         Assert.Equal(KeyboardCapabilities.None, decoder.KeyboardCapabilities);
         decoder.BeginKeyboardNegotiation();
         decoder.Feed("\u001b[?1;2c"u8, _ => { });
@@ -122,6 +136,10 @@ public sealed class MetaModifierDecoderTests
     [InlineData("\u001b[97;9u", (ushort)'a', Meta)]
     [InlineData("\u001b[97;13u", Keys.kbCtrlA, Ctrl | Meta)]
     [InlineData("\u001b[97;11u", Keys.kbAltA, Alt | Meta)]
+    [InlineData("\u001b[1089::99;9u", (ushort)'c', Meta)]   // Cyrillic layout: the key of the base layout
+    [InlineData("\u001b[122::121;9u", (ushort)'z', Meta)]   // German and Czech: a Latin letter names itself
+    [InlineData("\u001b[97::113;9u", (ushort)'a', Meta)]    // French
+    [InlineData("\u001b[122::121;13u", Keys.kbCtrlZ, Ctrl | Meta)]
     public void KittySuperIsMeta(string sequence, ushort keyCode, uint modifiers)
         => AssertKey(Kitty(sequence), sequence, keyCode, modifiers);
 

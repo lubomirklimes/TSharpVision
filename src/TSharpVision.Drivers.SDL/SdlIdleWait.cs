@@ -13,6 +13,12 @@ internal sealed class SdlIdleWait
     private uint _eventType;
     private string? _wakeError;
 
+    internal delegate bool NativeWait(out NativeSdl.Event ev, int milliseconds);
+
+    /// <summary>Test seam: SDL's wait and the clock it is measured with.</summary>
+    internal NativeWait WaitForTesting { get; init; } = static (out NativeSdl.Event ev, int ms) => NativeSdl.WaitEventTimeout(out ev, ms);
+    internal TimeProvider ClockForTesting { get; init; } = TimeProvider.System;
+
     internal void Initialize()
     {
         lock (_gate)
@@ -50,13 +56,7 @@ internal sealed class SdlIdleWait
             {
                 lock (callbackGate) { if (callbackActive) PushWake(); }
             }, null, -1, true);
-            NativeSdl.ClearError();
-            if (NativeSdl.WaitEventTimeout(out var ev, timeout < 0 ? 1000 : Math.Min(timeout, 1000)))
-            {
-                if (ev.Type != _eventType) accept(ev);
-            }
-            else if (NativeSdl.GetError() is { Length: > 0 } error)
-                throw new InvalidOperationException($"SDL idle wait failed: {error}");
+            if (WaitFully(timeout < 0 ? 1000 : Math.Min(timeout, 1000), out var ev) && ev.Type != _eventType) accept(ev);
         }
         finally
         {
@@ -69,6 +69,39 @@ internal sealed class SdlIdleWait
         }
         if (Volatile.Read(ref _wakeError) is string wakeError) throw new InvalidOperationException(wakeError);
         ObjectDisposedException.ThrowIf(_stopped, this);
+    }
+
+    // True: an event came. False: the whole time has passed. SDL on Windows subtracts the time it has already used and cuts
+    // the rest down to whole milliseconds, so it returns up to one millisecond early and does not wait at all when asked for
+    // one: a loop that waits a millisecond at a time would spin (TV20-R3d). What is missing is therefore waited for again, one
+    // millisecond longer to make up for the cut.
+    private bool WaitFully(int milliseconds, out NativeSdl.Event ev)
+    {
+        long start = ClockForTesting.GetTimestamp();
+        for (int ask = milliseconds; ;)
+        {
+            if (WaitForTesting(out ev, ask)) return true;
+            // False means that the time is over. SDL leaves error texts behind that no call has reported, so its text says
+            // nothing here; only without its event system would this return at once every time.
+            if (NativeSdl.WasInit(NativeSdl.InitFlags.Events) == 0)
+                throw new InvalidOperationException("SDL idle wait failed: SDL's event system is not running.");
+            double left = milliseconds - ClockForTesting.GetElapsedTime(start).TotalMilliseconds;
+            if (left <= 0) return false;
+            ask = (int)Math.Ceiling(left) + 1;
+        }
+    }
+
+    /// <summary>
+    /// Any thread: wakes a pending or the next <see cref="Wait"/> (for a late pixel-face answer). Does nothing
+    /// before <see cref="Initialize"/> or after <see cref="Stop"/>.
+    /// </summary>
+    internal void Wake()
+    {
+        lock (_gate)
+        {
+            if (_stopped || _eventType == 0) return;
+            PushWake();
+        }
     }
 
     internal void ThrowIfStopped() { lock (_gate) ObjectDisposedException.ThrowIf(_stopped, this); }

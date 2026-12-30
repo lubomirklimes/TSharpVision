@@ -30,8 +30,8 @@ public sealed class TVDemoMenuNavigationTests
         using var scope = new DemoTestScope();
         var menu = scope.App.MenuBar!.Menu!;
         var leaves = Walk(menu).ToArray();
-        Assert.Equal(61, leaves.Length); // 1.4: Demo > Controls > Async file scan, Window > Minimize and Window list. Existing actions plus Character Map, the three framework palette modes, Help > Search, STYX graphics, Graphics gallery and Live chart, File > Open in code editor / Save / Save as
-        Assert.Equal(61, leaves.Select(x => x.Item.Command).Distinct().Count());
+        Assert.Equal(62, leaves.Length); // Demo > Views and tools > Custom surfaces; 1.4: Demo > Controls > Async file scan, Window > Minimize and Window list. Existing actions plus Character Map, the three framework palette modes, Help > Search, STYX graphics, Graphics gallery and Live chart, File > Open in code editor / Save / Save as
+        Assert.Equal(62, leaves.Select(x => x.Item.Command).Distinct().Count());
         Assert.Equal("Demo > Controls > Async file scan...", leaves.Single(x => x.Item.Command == ShowcaseCmd.AsyncScan).Path);
         Assert.EndsWith(" > STYX graphics", leaves.Single(x => x.Item.Command == ShowcaseCmd.Styx).Path);
         Assert.Equal($"{TSharpVisionGlyphs.SystemMenu} > Graphics gallery", leaves.Single(x => x.Item.Command == ShowcaseCmd.GraphicsGallery).Path);
@@ -43,6 +43,7 @@ public sealed class TVDemoMenuNavigationTests
         Assert.Equal("Demo > Dialogs > Open file dialog...", leaves.Single(x => x.Item.Command == ShowcaseCmd.FileOpenDialog).Path);
         Assert.Equal("Demo > Controls > Group boxes...", leaves.Single(x => x.Item.Command == ShowcaseCmd.GroupBox).Path);
         Assert.Equal("Demo > Views and tools > Code editor...", leaves.Single(x => x.Item.Command == ShowcaseCmd.CodeEditor).Path);
+        Assert.Equal("Demo > Views and tools > Custom surfaces...", leaves.Single(x => x.Item.Command == ShowcaseCmd.CustomSurfaces).Path);
         Assert.Equal("File > Open file viewer...", leaves.Single(x => x.Item.Command == TVDemoCmd.cmFileViewer).Path);
         Check(menu, true);
 

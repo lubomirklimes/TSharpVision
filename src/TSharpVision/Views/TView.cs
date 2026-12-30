@@ -369,6 +369,28 @@ public partial class TView : TStreamable, IInfo, IDisposable
     internal virtual void DescribeSemantics(Semantics.SemanticNodeWriter writer) { }
 
     /// <summary>
+    /// Override it in a view with its own <see cref="Draw"/> to say what that shows, so that a styled theme can color the
+    /// view. The base implementation describes nothing, and then a styled theme draws the cells of such a view in their own
+    /// colors.
+    /// </summary>
+    /// <remarks>
+    /// <para>Called on the UI thread, only while a styled theme is active, for a frame in which something was drawn. A state
+    /// that changes the description must therefore be followed by <see cref="DrawView"/>, as one that changes the drawing. A
+    /// change of the theme needs nothing. The method may be called often: read the state that <see cref="Draw"/> reads, do not
+    /// change or draw anything and do no slow work.</para>
+    /// <para>The description covers the drawing of the class that overrides this method and of its base classes. When a class
+    /// derived from that one overrides <see cref="Draw"/>, <c>WriteLine</c>, <see cref="GetPalette"/>, <see cref="GetColor"/>
+    /// or <see cref="MapColor"/>, it must override this method too, if only to call the base method; until then the
+    /// description is not used.</para>
+    /// <para>If no role is given, or an exception is thrown, the view is drawn as if this method were not overridden.</para>
+    /// </remarks>
+    /// <param name="surface">The description to fill in; valid only during the call.</param>
+    protected virtual void DescribeSurface(SurfaceDescription surface) { }
+
+    /// <summary><see cref="DescribeSurface"/> as virtual dispatch finds it; its declaring type is who describes the view.</summary>
+    internal Action<SurfaceDescription> SurfaceDescriber => DescribeSurface;
+
+    /// <summary>
     /// Last step of <see cref="CalcBounds"/>: a view that the user moves by itself (a window) may be shifted here so that a
     /// smaller owner does not leave it out of reach. <paramref name="start"/> are the bounds it had in an owner of the
     /// size <paramref name="from"/>. Controls stay where their grow mode puts them.

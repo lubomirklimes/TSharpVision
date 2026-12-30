@@ -46,6 +46,27 @@ internal sealed class DrawingDialog(TRect r) : TDialog(r, "Drawing")
     public override void Draw() => base.Draw();
 }
 
+internal class DescribedView(TRect r) : TView(r)
+{
+    public override void Draw() => base.Draw();
+    protected override void DescribeSurface(SurfaceDescription surface)
+    {
+        surface.SetRole(SurfaceRole.List);
+        surface.AddRegion(SurfaceRegion.Heading, new TRect(0, 0, size.x, 1));
+    }
+}
+
+internal sealed class RedrawnDescribedView(TRect r) : DescribedView(r)
+{
+    public override void Draw() => base.Draw();
+}
+
+internal sealed class DescribedStatusLine(TRect r) : TStatusLine(r, new TStatusDef(0, 0xFFFF, new TStatusItem("~F9~ Go", Keys.kbF9, Views.cmOK)))
+{
+    public override void Draw() => base.Draw();
+    protected override void DescribeSurface(SurfaceDescription surface) => surface.UseBuiltInRole();
+}
+
 internal static class Program
 {
     private static int _failures;
@@ -70,7 +91,10 @@ internal static class Program
             var bar = new DrawPosScrollBar(new TRect(16, 2, 17, 12));
             var paletteMemo = new PaletteMemo(new TRect(20, 2, 50, 6));
             var plainMemo = new PlainMemo(new TRect(20, 8, 50, 12));
-            foreach (TView v in new TView[] { stock, plain, drawing, inherited, hiding, bar, paletteMemo, plainMemo })
+            var described = new DescribedView(new TRect(52, 2, 62, 4));
+            var redrawn = new RedrawnDescribedView(new TRect(52, 5, 62, 7));
+            var status = new DescribedStatusLine(new TRect(52, 8, 68, 9));
+            foreach (TView v in new TView[] { described, redrawn, status, stock, plain, drawing, inherited, hiding, bar, paletteMemo, plainMemo })
                 window.Insert(v);
             app.DeskTop!.Insert(window);
             var plainDialog = new PlainDialog(new TRect(2, 2, 30, 10));
@@ -95,6 +119,9 @@ internal static class Program
             Expect("memo with its own palette", Node(paletteMemo), SemanticRole.Unknown, fallback: true);
             Expect("memo subclass without hooks", Node(plainMemo), SemanticRole.Memo, fallback: false);
             Expect("dialog subclass without Draw", Node(plainDialog), SemanticRole.Dialog, fallback: false);
+            Expect("view that describes itself", Node(described), SemanticRole.CustomList, fallback: false);
+            Expect("later Draw without a description", Node(redrawn), SemanticRole.Unknown, fallback: true);
+            Expect("described status line with Draw", Node(status), SemanticRole.StatusLine, fallback: false);
             Expect("dialog subclass with Draw", Node(drawingDialog), SemanticRole.Unknown, fallback: true);
         }
         finally

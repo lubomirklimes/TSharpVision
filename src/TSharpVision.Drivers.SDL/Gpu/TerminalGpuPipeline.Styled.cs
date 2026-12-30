@@ -205,7 +205,8 @@ internal sealed unsafe partial class TerminalGpuPipeline
         if (caretVisible)
         {
             foreach (CellRect r in state.Input.CaretRegions)
-                if (r.Contains(cursorX, cursorY)) { caretBar = true; break; }
+                // In a region with its own colours the classic caret stays.
+                if (r.Contains(cursorX, cursorY)) { caretBar = state.SceneMask[cursorY * (int)cols + cursorX] != CellTreatmentMask.Keep; break; }
             sceneOwnsCaret = caretBar || state.SceneMask[cursorY * (int)cols + cursorX] == CellTreatmentMask.Replace;
         }
         // A custom view's "text on the gray window surface" cells are drawn on the styled panel (before the

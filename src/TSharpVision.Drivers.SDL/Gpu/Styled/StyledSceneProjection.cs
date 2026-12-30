@@ -128,6 +128,12 @@ internal sealed class StyledProjectionInput
     /// <summary>Output: per-cell glyph colour (straight RGBA) for <c>GlyphOnly</c> cells, 0 = keep the cell's own colour.</summary>
     public uint[] GlyphColors = [];
 
+    /// <summary>
+    /// Output: the background (straight RGBA) of the cells whose ink a part of the node chose, 0 elsewhere. A later part
+    /// that only colours text finds here what its ink must read on, and the per-frame inks leave these cells alone.
+    /// </summary>
+    public uint[] Papers = [];
+
     /// <summary>Output: the cells where a styled caret replaces the classic cursor (focused input fields).</summary>
     public readonly List<CellRect> CaretRegions = new();
 
@@ -137,6 +143,7 @@ internal sealed class StyledProjectionInput
     internal readonly uint[] SyntaxInks = new uint[16];
     internal StyledTheme? SyntaxTheme;
     internal int SyntaxPlain = -1;
+    internal uint SyntaxPaper;
 }
 
 /// <summary>
@@ -186,6 +193,8 @@ internal static class StyledSceneProjection
         int cols = snapshot.Columns, rows = snapshot.Rows;
         if (input.GlyphColors.Length != cols * rows) input.GlyphColors = new uint[cols * rows];
         else Array.Clear(input.GlyphColors);
+        if (input.Papers.Length != cols * rows) input.Papers = new uint[cols * rows];
+        else Array.Clear(input.Papers);
         ReadOnlySpan<SemanticNode> nodes = snapshot.Nodes;
         if (input.PainterClips.Length < nodes.Length) input.PainterClips = new CellRect[Math.Max(nodes.Length, 2 * input.PainterClips.Length)];
         var ctx = new Ctx(snapshot, cellWidth, cellHeight, Math.Max(1f, density), theme, input, batch);
@@ -309,8 +318,116 @@ internal static class StyledSceneProjection
                         B.AddUnderlay(Pattern(pc, pc, StyledPattern.Checker, Dp, T.Desktop, T.DesktopPattern));
                     Logo(node);
                     break;
+                case SemanticRole.CustomPanel:
+                case SemanticRole.CustomList:
+                case SemanticRole.CustomDocument: CustomSurface(node); break;
+            }
+            CustomRegions(n, node, parts, pc);
+        }
+
+        // ── Views that an application describes ──────────────────────────────
+
+        // The surface itself is there already (SurfaceOf). No border: the view's own characters fill all its cells.
+        private void CustomSurface(in SemanticNode node)
+        {
+            ReadOnlySpan<CellRect> visible = S.VisibleOf(node);
+            GlyphColor(visible, Enabled(node) ? TextOf(node.Role, T) : T.TextDisabled);
+            if (Enabled(node) && (node.State & SemanticState.Focused) != 0)
+                foreach (CellRect r in visible) In.CaretRegions.Add(r);
+        }
+
+        /// <summary>
+        /// The regions of a view that describes itself (<see cref="SemanticRole.CustomRegion"/>), in their order: over its
+        /// surface, or over the parts of the framework control it still is.
+        /// </summary>
+        private void CustomRegions(int n, in SemanticNode node, ReadOnlySpan<SemanticPart> parts, PxRect pc)
+        {
+            uint surface = 0;
+            foreach (ref readonly SemanticPart part in parts)
+            {
+                if (part.Role != SemanticRole.CustomRegion || part.Treatment == CellTreatment.Keep) continue;
+                if (surface == 0) surface = PaperOf(n);
+                bool enabled = (part.State & SemanticState.Enabled) != 0;
+                bool bar = node.Role is SemanticRole.MenuBar or SemanticRole.StatusLine;
+                switch ((SurfaceRegion)part.Value)
+                {
+                    case SurfaceRegion.Item: CustomItem(part, pc, surface, enabled, bar); break;
+                    case SurfaceRegion.Heading: Band(part, pc, T.Panel, enabled ? T.Text : T.TextDisabled); break;
+                    case SurfaceRegion.Selection: Band(part, pc, T.Selection, enabled ? T.SelectionText : T.TextDisabled); break;
+                    case SurfaceRegion.Separator: Ink(part, surface, enabled: true, T.Separator, decoration: true); break;
+                    case SurfaceRegion.SecondaryText: Ink(part, surface, enabled, T.TextSecondary); break;
+                    case SurfaceRegion.Hotkey: Ink(part, surface, enabled, bar ? T.BarHotkey : T.Hotkey, T.HotkeyOnAccent); break;
+                    case SurfaceRegion.Alert: Ink(part, surface, enabled, 0); break;
+                }
             }
         }
+
+        // Current and active: the accent, as in a focused list. Current only: neutral, as in one without the focus. In a bar
+        // both look like the open title of a menu bar. A mark is a colour of its own, so it shows together with either.
+        private void CustomItem(in SemanticPart part, PxRect pc, uint surface, bool enabled, bool bar)
+        {
+            bool current = (part.State & SemanticState.Current) != 0, marked = (part.State & SemanticState.Selected) != 0;
+            bool accent = current && enabled
+                && (bar ? Deco.BarHighlight == StyledBarHighlightStyle.Inverse : (part.State & SemanticState.Focused) != 0);
+            if (current)
+            {
+                (uint fill, uint ink) = accent ? (T.Accent, T.OnAccent) : bar ? (T.BarOpen, T.BarText) : (T.ListSelected, T.ListSelectedText);
+                PxRect cell = Px(part.Bounds);
+                B.AddUnderlay(Rounded(cell with { Y0 = cell.Y0 + D, Y1 = cell.Y1 - D }, pc, ControlRadius * 0.8f, 0f, fill, 0));
+                Put(S.VisibleOf(part), enabled ? ink : T.TextDisabled, fill);
+            }
+            else if (marked) Band(part, pc, bar ? T.BarHover : T.ListHover, enabled ? bar ? T.BarText : T.ListText : T.TextDisabled);
+            else if (!enabled) Ink(part, surface, enabled, T.TextDisabled);
+            if (marked && enabled) Ink(part, surface, enabled, T.Link, T.HotkeyOnAccent);
+        }
+
+        private void Band(in SemanticPart part, PxRect pc, uint fill, uint ink)
+        {
+            B.AddUnderlay(Rect(Px(part.Bounds), pc, fill));
+            Put(S.VisibleOf(part), ink, fill);
+        }
+
+        // Ink on whatever the cells lie on now; it moves towards their present text colour until it reads there.
+        // 0: the alert colour of the theme's cell palette. onAccent: the colour for cells on the accent.
+        // decoration: nothing to read, the colour stays as it is, like the lines that the theme draws itself.
+        private void Ink(in SemanticPart part, uint surface, bool enabled, uint ink, uint onAccent = 0, bool decoration = false)
+        {
+            int cols = S.Columns;
+            uint lastPaper = 0, lastText = 0, color = 0;
+            foreach (CellRect r in S.VisibleOf(part))
+                for (int y = r.Y; y < r.Bottom; y++)
+                    for (int x = r.X; x < r.Right; x++)
+                    {
+                        int at = y * cols + x;
+                        uint paper = In.Papers[at] != 0 ? In.Papers[at] : surface, text = In.GlyphColors[at];
+                        if (paper != lastPaper || text != lastText)
+                        {
+                            (lastPaper, lastText) = (paper, text);
+                            color = decoration ? ink
+                                : !enabled ? T.TextDisabled
+                                : ink == 0 ? StyledContentInk.For(T, paper, text, StyledContentInk.LightRed)
+                                : StyledContentInk.Readable(paper == T.Accent && onAccent != 0 ? onAccent : ink, paper, text);
+                        }
+                        In.GlyphColors[at] = color;
+                        In.Papers[at] = paper;
+                    }
+        }
+
+        // The colour and background of cells whose looks a part decides.
+        private void Put(ReadOnlySpan<CellRect> visible, uint ink, uint paper)
+        {
+            GlyphColor(visible, ink);
+            foreach (CellRect r in visible)
+                for (int y = r.Y; y < r.Bottom; y++) In.Papers.AsSpan(y * S.Columns + r.X, r.Width).Fill(paper);
+        }
+
+        // What the text of a node lies on where none of its parts says otherwise.
+        private uint PaperOf(int n) => S.Nodes[n].Role switch
+        {
+            SemanticRole.ListBox or SemanticRole.Table or SemanticRole.HexDump => T.List,
+            SemanticRole.InputLine or SemanticRole.ComboBoxField or SemanticRole.Memo or SemanticRole.CodeText => T.Field,
+            _ => SurfaceOf(S, n, T) ?? T.Panel,
+        };
 
         private static bool Enabled(in SemanticNode node) => (node.State & SemanticState.Enabled) != 0;
 
@@ -1604,7 +1721,7 @@ internal static class StyledSceneProjection
             {
                 if (part.Role != SemanticRole.TextSelection) continue;
                 B.AddUnderlay(Rect(Px(part.Bounds), pc, T.Selection));
-                GlyphColor(S.VisibleOf(part), T.SelectionText);
+                Put(S.VisibleOf(part), T.SelectionText, T.Selection); // not a syntax colour
             }
         }
 
@@ -1662,11 +1779,11 @@ internal static class StyledSceneProjection
                         case StyledFill.Disabled: GlyphColor(visible, T.TextDisabled); break;
                         case StyledFill.SelectedFocused:
                             B.AddUnderlay(Rounded(pill, pc, ControlRadius * 0.8f, 0f, T.Accent, 0));
-                            GlyphColor(visible, T.OnAccent);
+                            Put(visible, T.OnAccent, T.Accent);
                             break;
                         case StyledFill.Selected:
                             B.AddUnderlay(Rounded(pill, pc, ControlRadius * 0.8f, 0f, T.ListSelected, 0));
-                            GlyphColor(visible, T.ListSelectedText);
+                            Put(visible, T.ListSelectedText, T.ListSelected);
                             break;
                         case StyledFill.Hover:
                             B.AddUnderlay(Rounded(pill, pc, ControlRadius * 0.8f, 0f, T.ListHover, 0));
@@ -1806,6 +1923,9 @@ internal static class StyledSceneProjection
         private void MenuBar(in SemanticNode node, ReadOnlySpan<SemanticPart> parts, PxRect pc)
         {
             BarEdge(node, pc, bottom: true);
+            // A bar that draws its own characters (a described subclass): the pills are the same, the text is in the cells.
+            bool glyphs = node.Treatment == CellTreatment.GlyphOnly;
+            if (glyphs) GlyphColor(S.VisibleOf(node), Enabled(node) ? T.BarText : T.TextDisabled);
             foreach (ref readonly SemanticPart part in parts)
             {
                 if (part.Role != SemanticRole.MenuItem) continue;
@@ -1827,6 +1947,9 @@ internal static class StyledSceneProjection
                 }
                 else if (current) BarPill(cell, pc, T.BarOpen);
                 else if (vs.Fill == StyledFill.Hover) BarPill(cell, pc, T.BarHover);
+                // The other cells get the inks of the bar's own attributes on every frame (StyledContentInk.ApplySyntax).
+                if (glyphs && !enabled) Put(visible, T.TextDisabled, current ? T.BarOpen : T.MenuBar);
+                else if (glyphs && current && Deco.BarHighlight == StyledBarHighlightStyle.Inverse) Put(visible, T.OnAccent, T.Accent);
                 if (part.Text is { Length: > 0 } text)
                     Text(visible, text, StyledFontWeight.Regular, cell.X0, cell.Width, cell.Y0, cell.Height, Align.Center,
                         textColor, part.HotkeyOffset, part.HotkeyLength, hotkeyColor);
@@ -1884,6 +2007,8 @@ internal static class StyledSceneProjection
         private void StatusLine(in SemanticNode node, ReadOnlySpan<SemanticPart> parts, PxRect pc)
         {
             BarEdge(node, pc, bottom: false);
+            bool glyphs = node.Treatment == CellTreatment.GlyphOnly; // as in MenuBar
+            if (glyphs) GlyphColor(S.VisibleOf(node), Enabled(node) ? T.BarText : T.TextDisabled);
             foreach (ref readonly SemanticPart part in parts)
             {
                 if (part.Role == SemanticRole.Label && part.Text is { } hint)
@@ -1894,15 +2019,20 @@ internal static class StyledSceneProjection
                     Text(S.VisibleOf(part), hint, StyledFontWeight.Regular, area.X0, area.Width, area.Y0, area.Height, Align.Left, T.BarText, -1, 0, T.BarText);
                     continue;
                 }
-                if (part.Role != SemanticRole.StatusItem || part.Text is not { Length: > 0 } text) continue;
+                if (part.Role != SemanticRole.StatusItem || !glyphs && string.IsNullOrEmpty(part.Text)) continue;
                 ReadOnlySpan<CellRect> visible = S.VisibleOf(part);
                 bool enabled = (part.State & SemanticState.Enabled) != 0;
                 PxRect cell = Px(part.Bounds);
                 if (StyledStates.Resolve(enabled, false, false, false, Hovered(visible), false).Fill == StyledFill.Hover)
                     BarPill(cell, pc, T.BarHover);
+                if (glyphs)
+                {
+                    if (!enabled) Put(visible, T.TextDisabled, T.StatusBar);
+                    continue;
+                }
                 // The key (hotkey run) emphasised in the bar key colour (≥ 4.5:1, as TV highlights it), the
                 // action in the bar text colour; disabled items are wholly disabled-coloured.
-                Text(visible, text, StyledFontWeight.Regular, cell.X0, cell.Width, cell.Y0, cell.Height, Align.Center,
+                Text(visible, part.Text!, StyledFontWeight.Regular, cell.X0, cell.Width, cell.Y0, cell.Height, Align.Center,
                     enabled ? T.BarText : T.TextDisabled, part.HotkeyOffset, part.HotkeyLength, enabled ? T.BarHotkey : T.TextDisabled);
             }
         }
@@ -2295,6 +2425,14 @@ internal static class StyledSceneProjection
         return false;
     }
 
+    /// <summary>The text colour of a surface that an application describes.</summary>
+    internal static uint TextOf(SemanticRole role, StyledTheme theme) => role switch
+    {
+        SemanticRole.CustomList => theme.ListText,
+        SemanticRole.CustomPanel => theme.Text,
+        _ => theme.FieldText,
+    };
+
     /// <summary>
     /// The colour a node's suppressed cells get: its container's surface; null for window frames and menu boxes, which
     /// are transparent outside their rounded panels (painter order shows what lies below).
@@ -2317,6 +2455,9 @@ internal static class StyledSceneProjection
                 case SemanticRole.Menu: return theme.Menu;
                 case SemanticRole.MenuBar: return theme.MenuBar;
                 case SemanticRole.StatusLine: return theme.StatusBar;
+                case SemanticRole.CustomPanel: return theme.Panel;
+                case SemanticRole.CustomList: return theme.List;
+                case SemanticRole.CustomDocument: return theme.Field;
             }
             if (nodes[i].Parent == i) break;
         }

@@ -4,7 +4,7 @@ A general bitmap-font editor for TSharpVision Font files (`.tvf`), built with TS
 format is specified in [docs/tvf-format.md](../../docs/tvf-format.md). A program reads and writes TVF files with the [package TSharpVision.Graphics](../../docs/tvf-format.md#using-a-tvf-font-from-net).
 
 ```shell
-dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.1
+dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.2
 svfd [path/to/font.tvf]
 ```
 

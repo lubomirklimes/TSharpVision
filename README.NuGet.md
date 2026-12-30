@@ -17,7 +17,7 @@ dotnet add package TSharpVision.Drivers.Console
 This installs the latest stable version. A preview is installed only when it is named:
 
 ```shell
-dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.1
+dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.2
 ```
 
 Use the same version for all TSharpVision packages of a project. The core package `TSharpVision` alone is enough for an application without a screen, such as a test.
@@ -99,8 +99,8 @@ The resource compiler, help compiler, resource inspector and the designers are .
 dotnet tool install --global TSharpVision.ResourceCompiler
 svrc compile app_en.trc app_en.tvr
 
-dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.1
-dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.1
+dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.2
+dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.2
 ```
 
 `svtd` and `svfd` contain the SDL3 libraries. Their windows need a desktop, on Windows the Microsoft Visual C++ Redistributable and on Linux glibc 2.38 or newer.

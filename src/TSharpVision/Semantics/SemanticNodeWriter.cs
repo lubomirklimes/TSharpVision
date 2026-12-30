@@ -54,6 +54,12 @@ internal sealed class SemanticNodeWriter
         View = view;
         _abs = abs;
         Enabled = enabled;
+        Restart();
+    }
+
+    /// <summary>Drops what was described so far of the same view.</summary>
+    internal void Restart()
+    {
         Role = SemanticRole.Unknown;
         ExtraState = SemanticState.None;
         Treatment = CellTreatment.Keep;
@@ -77,6 +83,22 @@ internal sealed class SemanticNodeWriter
         Role = SemanticRole.Unknown;
         Treatment = CellTreatment.Keep;
         ExtraState |= SemanticState.Fallback;
+    }
+
+    /// <summary>
+    /// Turns the description of a bar, whose text the scene draws from the model, into one over the view's own characters:
+    /// its items stay as places without text. <paramref name="colors"/> are the attributes of its normal, shortcut and
+    /// disabled text and of a shortcut in the selected item (bytes 0 to 3).
+    /// </summary>
+    internal void KeepBarGlyphs(int colors)
+    {
+        Treatment = CellTreatment.GlyphOnly;
+        int kept = 0;
+        foreach (PendingPart p in _pending.ToArray())
+            if (p.Role is SemanticRole.MenuItem or SemanticRole.StatusItem)
+                _pending[kept++] = new PendingPart(p.Role, p.Local, CellTreatment.GlyphOnly, p.State, p.Index, null, -1, 0, null, p.Command, p.Value);
+        _pending.RemoveRange(kept, _pending.Count - kept);
+        SetContent(new SemanticContentDraft { Number = colors });
     }
 
     /// <summary>The id another view of the tree has (or gets) in this capture's table, e.g. a label's link.</summary>

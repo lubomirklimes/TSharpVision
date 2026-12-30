@@ -8,7 +8,7 @@ cd HelloTSharpVision
 dotnet add package TSharpVision.Drivers.Console
 ```
 
-This installs the latest stable version. A preview has to be named, and then for every TSharpVision package of the project: `dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.1`. These pages describe 2.0; the [changelog](../CHANGELOG.md) says what 1.5.0 does not have.
+This installs the latest stable version. A preview has to be named, and then for every TSharpVision package of the project: `dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.2`. These pages describe 2.0; the [changelog](../CHANGELOG.md) says what 1.5.0 does not have.
 
 Use `TSharpVision.Drivers.Console` for Windows, `TSharpVision.Drivers.Terminal` for Linux/macOS terminals, or `TSharpVision.Drivers.SDL` for a desktop window. Each driver brings in the core of its own version. The SDL drivers also need the Visual C++ Redistributable on Windows and glibc 2.38 or newer on Linux; [platform support](platform-support.md) says which systems are supported and which are a preview.
 

@@ -86,6 +86,33 @@ TSharpVision.Drivers.PresentationThemeResult.Success.get -> bool
 TSharpVision.Drivers.PresentationThemeSource
 TSharpVision.Drivers.PresentationThemeSource.BuiltIn = 0 -> TSharpVision.Drivers.PresentationThemeSource
 TSharpVision.Drivers.PresentationThemeSource.External = 1 -> TSharpVision.Drivers.PresentationThemeSource
+TSharpVision.SurfaceDescription
+TSharpVision.SurfaceDescription.AddRegion(TSharpVision.SurfaceRegion region, TSharpVision.TRect bounds, TSharpVision.SurfaceItemState state = TSharpVision.SurfaceItemState.None) -> void
+TSharpVision.SurfaceDescription.IsEnabled.get -> bool
+TSharpVision.SurfaceDescription.KeepTextColors(ushort plainText) -> void
+TSharpVision.SurfaceDescription.SetRole(TSharpVision.SurfaceRole role) -> void
+TSharpVision.SurfaceDescription.UseBuiltInRole() -> bool
+TSharpVision.SurfaceItemState
+TSharpVision.SurfaceItemState.Active = 2 -> TSharpVision.SurfaceItemState
+TSharpVision.SurfaceItemState.Current = 1 -> TSharpVision.SurfaceItemState
+TSharpVision.SurfaceItemState.Disabled = 8 -> TSharpVision.SurfaceItemState
+TSharpVision.SurfaceItemState.Marked = 4 -> TSharpVision.SurfaceItemState
+TSharpVision.SurfaceItemState.None = 0 -> TSharpVision.SurfaceItemState
+TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.Alert = 6 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.Heading = 1 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.Hotkey = 5 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.Item = 0 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.OriginalColors = 7 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.SecondaryText = 4 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.Selection = 3 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRegion.Separator = 2 -> TSharpVision.SurfaceRegion
+TSharpVision.SurfaceRole
+TSharpVision.SurfaceRole.Document = 2 -> TSharpVision.SurfaceRole
+TSharpVision.SurfaceRole.List = 1 -> TSharpVision.SurfaceRole
+TSharpVision.SurfaceRole.MenuBar = 3 -> TSharpVision.SurfaceRole
+TSharpVision.SurfaceRole.Panel = 0 -> TSharpVision.SurfaceRole
+TSharpVision.SurfaceRole.StatusLine = 4 -> TSharpVision.SurfaceRole
 TSharpVision.TColorRGB
 TSharpVision.TColorRGB.B.get -> byte
 TSharpVision.TColorRGB.Equals(TSharpVision.TColorRGB other) -> bool
@@ -296,6 +323,7 @@ TSharpVision.TDrawBuffer.putRgbColors(int indent, TSharpVision.TColorRGB? foregr
 [TSVAUTO001]static TSharpVision.Automation.AutomationResult.operator !=(TSharpVision.Automation.AutomationResult left, TSharpVision.Automation.AutomationResult right) -> bool
 [TSVAUTO001]static TSharpVision.Automation.AutomationResult.operator ==(TSharpVision.Automation.AutomationResult left, TSharpVision.Automation.AutomationResult right) -> bool
 [TSVAUTO001]virtual TSharpVision.Automation.AutomationProvider.Perform(TSharpVision.TView! view, string? item, TSharpVision.Automation.AutomationActions action, string? text) -> TSharpVision.Automation.AutomationResult
+virtual TSharpVision.TView.DescribeSurface(TSharpVision.SurfaceDescription! surface) -> void
 ~[TSVAUTO001]override TSharpVision.Automation.AutomationId.Equals(object obj) -> bool
 ~[TSVAUTO001]override TSharpVision.Automation.AutomationResult.Equals(object obj) -> bool
 ~[TSVAUTO001]override TSharpVision.Automation.AutomationResult.ToString() -> string

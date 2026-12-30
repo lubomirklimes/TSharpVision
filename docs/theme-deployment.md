@@ -119,7 +119,7 @@ again after its files changed. When an operation fails, the last good theme stay
 The designer is a [.NET tool](tools.md#theme-designer-and-font-designer):
 
 ```powershell
-dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.1
+dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.2
 svtd C:\MyThemes\my-theme\theme.json
 ```
 

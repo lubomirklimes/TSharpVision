@@ -16,7 +16,8 @@ internal static class ShowcaseCmd
 
     // Not in 500..599: those are the editor commands (Views.cmCharLeft ...), which an active editor takes for itself.
     public const ushort FileOpenDialog = 460, FileSaveDialog = 461, ChangeDirectory = 462,
-        MessageBoxes = 463, InputBox = 464, ValidatedInput = 465, Memo = 466;
+        MessageBoxes = 463, InputBox = 464, ValidatedInput = 465, Memo = 466,
+        CustomSurfaces = 467, CustomSurfacesClose = 468, CustomSurfacesNext = 469;
 }
 
 public partial class TVDemoApp
@@ -109,7 +110,8 @@ public partial class TVDemoApp
                     new TMenuItem("Code ~e~ditor...", ShowcaseCmd.CodeEditor, Keys.kbNoKey),
                     new TMenuItem("He~x~ viewer...", ShowcaseCmd.HexView, Keys.kbNoKey),
                     new TMenuItem("~T~able viewer...", ShowcaseCmd.TableView, Keys.kbNoKey),
-                    new TMenuItem("Ter~m~inal...", ShowcaseCmd.Terminal, Keys.kbNoKey)) +
+                    new TMenuItem("Ter~m~inal...", ShowcaseCmd.Terminal, Keys.kbNoKey),
+                    new TMenuItem("~C~ustom surfaces...", ShowcaseCmd.CustomSurfaces, Keys.kbNoKey)) +
             new TSubMenu("D~i~agnostics", Keys.kbAltI) +
                 new TMenuItem("~C~haracter Map...", ShowcaseCmd.CharacterMap, Keys.kbNoKey) +
                 new TMenuItem("~K~eyboard...", TVDemoCmd.cmKeyboardDlg, Keys.kbNoKey) +
@@ -168,6 +170,7 @@ public partial class TVDemoApp
             case ShowcaseCmd.HexView: OpenHexViewDemo(); break;
             case ShowcaseCmd.TableView: OpenTableViewDemo(); break;
             case ShowcaseCmd.Terminal: OpenTerminalDemo(); break;
+            case ShowcaseCmd.CustomSurfaces: OpenCustomSurfacesDemo(); break;
             case ShowcaseCmd.History: OpenHistoryDemoDialog(); break;
             case ShowcaseCmd.ComboBox: OpenComboBoxDemoDialog(); break;
             case ShowcaseCmd.Progress: OpenProgressDemoDialog(); break;

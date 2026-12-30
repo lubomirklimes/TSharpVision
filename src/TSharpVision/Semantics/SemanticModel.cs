@@ -179,6 +179,30 @@ internal enum SemanticRole : byte
     /// <see cref="TextSelection"/> part per selected run of cells on a row.
     /// </summary>
     CodeText,
+    /// <summary>
+    /// An application's view that describes itself (<see cref="TView.DescribeSurface"/>) as text on a window surface.
+    /// <c>GlyphOnly</c>, like <see cref="CustomList"/> and <see cref="CustomDocument"/>; content <c>Number</c>: the attribute
+    /// of plain text when colored text keeps its hue, no content otherwise.
+    /// </summary>
+    CustomPanel,
+    /// <summary>As <see cref="CustomPanel"/>, a list of items.</summary>
+    CustomList,
+    /// <summary>As <see cref="CustomPanel"/>, the text of a viewer or editor.</summary>
+    CustomDocument,
+    /// <summary>
+    /// Cells that an application described (<see cref="SurfaceDescription.AddRegion"/>), a part of any node; value = the
+    /// <see cref="SurfaceRegion"/>. <c>GlyphOnly</c>, or <c>Keep</c> for <see cref="SurfaceRegion.OriginalColors"/>. Of an
+    /// item, <see cref="SemanticState.Current"/>, <see cref="SemanticState.Focused"/> (active) and
+    /// <see cref="SemanticState.Selected"/> (marked).
+    /// </summary>
+    CustomRegion,
+}
+
+internal static class SemanticRoles
+{
+    /// <summary>The roles that only <see cref="SurfaceDescription.SetRole"/> gives.</summary>
+    public static bool IsCustomSurface(this SemanticRole role) =>
+        role is SemanticRole.CustomPanel or SemanticRole.CustomList or SemanticRole.CustomDocument;
 }
 
 /// <summary>How the text of a <see cref="SemanticRole.TableCell"/> part stands out from ordinary text.</summary>

@@ -32,15 +32,24 @@ internal static class StyledContentInk
             uint twin = theme.CellPalette[index ^ 8] << 8 | 0xFF;
             if (Reads(twin)) return twin;
         }
+        return Readable(ink, paper, text);
+
+        bool Reads(uint color) => StyledContentInk.Reads(color, paper);
+    }
+
+    /// <summary><paramref name="ink"/>, mixed with <paramref name="text"/> as far as it takes to read on <paramref name="paper"/>.</summary>
+    public static uint Readable(uint ink, uint paper, uint text)
+    {
+        if (Reads(ink, paper)) return ink;
         for (uint part = 64; part < 256; part += 64)
         {
             uint mixed = Mix(ink, text, part);
-            if (Reads(mixed)) return mixed;
+            if (Reads(mixed, paper)) return mixed;
         }
         return text;
-
-        bool Reads(uint color) => StyledThemeCatalog.Contrast(color, paper) >= StyledContrastRules.Text;
     }
+
+    private static bool Reads(uint color, uint paper) => StyledThemeCatalog.Contrast(color, paper) >= StyledContrastRules.Text;
 
     private static uint Mix(uint ink, uint text, uint part)
     {
@@ -51,25 +60,25 @@ internal static class StyledContentInk
     }
 
     /// <summary>
-    /// Gives the unselected cells of every enabled <see cref="SemanticRole.CodeText"/> node the ink of their foreground
-    /// index. Runs on every frame against the pinned cells; allocates only when the theme or the editor's text colour
-    /// changes. A cell under a classic shadow takes the index its own window holds there.
+    /// Gives the cells of every enabled node whose text colours have a meaning the ink of their foreground index: the
+    /// unselected cells of a <see cref="SemanticRole.CodeText"/> and of an application's surface that keeps its text
+    /// colours, and the cells of a bar that draws itself. Cells whose ink a part chose
+    /// (<see cref="StyledProjectionInput.Papers"/>) stay. Runs on every frame against the pinned cells and allocates
+    /// nothing. A cell under a classic shadow takes the index its own window holds there.
     /// </summary>
     public static void ApplySyntax(SemanticSnapshot scene, StyledTheme theme, ScreenBuffer cells, StyledProjectionInput input)
     {
         ReadOnlySpan<SemanticNode> nodes = scene.Nodes;
         bool any = false;
-        for (int n = 0; n < nodes.Length; n++)
+        foreach (ref readonly SemanticNode node in nodes)
         {
-            ref readonly SemanticNode node = ref nodes[n];
-            if (!IsCode(node)) continue;
+            if (!HasInks(node)) continue;
             any = true;
-            int normal = node.Content?.Number ?? 0;
-            uint[] inks = Table(input, theme, normal & 15);
+            uint[]? inks = InksOf(node, input, theme);
             foreach (CellRect r in scene.VisibleOf(node))
                 for (int y = r.Y; y < r.Bottom; y++)
                     for (int x = r.X; x < r.Right; x++)
-                        Put(input, scene.Columns, x, y, (byte)cells.GetChar((uint)x, (uint)y).Attr, normal, inks, theme);
+                        Put(input, y * scene.Columns + x, (byte)cells.GetChar((uint)x, (uint)y).Attr, node, inks, theme);
         }
         if (!any) return;
 
@@ -78,36 +87,49 @@ internal static class StyledContentInk
             int at = c.Y * scene.Columns + c.X;
             if ((uint)c.X >= (uint)scene.Columns || (uint)at >= (uint)input.Owners.Length || input.Owners[at] < 0) continue;
             ref readonly SemanticNode node = ref nodes[input.Owners[at]];
-            if (!IsCode(node)) continue;
-            int normal = node.Content?.Number ?? 0;
-            Put(input, scene.Columns, c.X, c.Y, c.Attr, normal, Table(input, theme, normal & 15), theme);
-        }
-
-        for (int n = 0; n < nodes.Length; n++)
-        {
-            if (!IsCode(nodes[n])) continue;
-            foreach (ref readonly SemanticPart part in scene.PartsOf(nodes[n]))
-                if (part.Role == SemanticRole.TextSelection)
-                    foreach (CellRect r in scene.VisibleOf(part))
-                        for (int y = r.Y; y < r.Bottom; y++)
-                            input.GlyphColors.AsSpan(y * scene.Columns + r.X, r.Width).Fill(theme.SelectionText);
+            if (HasInks(node)) Put(input, at, c.Attr, node, InksOf(node, input, theme), theme);
         }
     }
 
-    private static bool IsCode(in SemanticNode node) =>
-        node.Role == SemanticRole.CodeText && (node.State & SemanticState.Enabled) != 0;
-
-    // A syntax colour keeps the background of the normal text; anything else is not one.
-    private static void Put(StyledProjectionInput input, int columns, int x, int y, byte attr, int normal, uint[] inks, StyledTheme theme) =>
-        input.GlyphColors[y * columns + x] = (attr & 0xF0) == (normal & 0xF0) ? inks[attr & 15] : theme.FieldText;
-
-    private static uint[] Table(StyledProjectionInput input, StyledTheme theme, int plain)
+    private static bool HasInks(in SemanticNode node) => (node.State & SemanticState.Enabled) != 0 && node.Role switch
     {
-        if (ReferenceEquals(input.SyntaxTheme, theme) && input.SyntaxPlain == plain) return input.SyntaxInks;
+        SemanticRole.CodeText => true,
+        SemanticRole.MenuBar or SemanticRole.StatusLine => node.Treatment == CellTreatment.GlyphOnly && node.Content != null,
+        _ => node.Role.IsCustomSurface() && node.Content != null,
+    };
+
+    // Null for a bar, whose attributes are few and known.
+    private static uint[]? InksOf(in SemanticNode node, StyledProjectionInput input, StyledTheme theme) => node.Role switch
+    {
+        SemanticRole.MenuBar or SemanticRole.StatusLine => null,
+        SemanticRole.CustomPanel => Table(input, theme, Normal(node) & 15, theme.Panel, theme.Text),
+        SemanticRole.CustomList => Table(input, theme, Normal(node) & 15, theme.List, theme.ListText),
+        _ => Table(input, theme, Normal(node) & 15, theme.Field, theme.FieldText),
+    };
+
+    private static int Normal(in SemanticNode node) => node.Content?.Number ?? 0;
+
+    private static void Put(StyledProjectionInput input, int at, byte attr, in SemanticNode node, uint[]? inks, StyledTheme theme)
+    {
+        if (input.Papers[at] != 0) return;
+        int normal = Normal(node);
+        // A syntax colour keeps the background of the normal text; anything else is not one.
+        if (inks != null) input.GlyphColors[at] = inks[(attr & 0xF0) == (normal & 0xF0) ? attr & 15 : normal & 15];
+        // SemanticNodeWriter.KeepBarGlyphs: normal, shortcut and disabled text, selected shortcut.
+        else input.GlyphColors[at] = attr == (byte)normal ? theme.BarText
+            : attr == (byte)(normal >> 16) ? theme.TextDisabled
+            : attr == (byte)(normal >> 8) || attr == (byte)(normal >> 24) ? theme.BarHotkey : theme.BarText;
+    }
+
+    // The table holds the last surface only: it is made again, without allocating, when a frame shows another one.
+    private static uint[] Table(StyledProjectionInput input, StyledTheme theme, int plain, uint paper, uint text)
+    {
+        if (ReferenceEquals(input.SyntaxTheme, theme) && input.SyntaxPlain == plain && input.SyntaxPaper == paper) return input.SyntaxInks;
         for (int i = 0; i < 16; i++)
-            input.SyntaxInks[i] = i == plain ? theme.FieldText : For(theme, theme.Field, theme.FieldText, i);
+            input.SyntaxInks[i] = i == plain ? text : For(theme, paper, text, i);
         input.SyntaxTheme = theme;
         input.SyntaxPlain = plain;
+        input.SyntaxPaper = paper;
         return input.SyntaxInks;
     }
 }

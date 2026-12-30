@@ -20,7 +20,7 @@ A diagnostic is an error until the project suppresses it, for example with `<NoW
 ## Packages
 
 - Update all TSharpVision packages together. The drivers, CodeEditor, HexView, TableView and Terminal now require exactly
-  the TSharpVision version they were built with (`[2.0.0-preview.1]`), because they use internals of the core. An older core
+  the TSharpVision version they were built with (`[2.0.0-preview.2]`), because they use internals of the core. An older core
   with them is an error (NU1605, NU1107); a newer one is only the warning NU1608 and can fail at run time. **NuGet does not
   report a 1.5 driver or extension that is left in the project**, as those packages accept any newer core: look for them.
   `TSharpVision.Graphics` uses only public API of the core and keeps a minimum version.
@@ -30,7 +30,7 @@ A diagnostic is an error until the project suppresses it, for example with `<NoW
   package the project references:
 
   ```shell
-  dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.1
+  dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.2
   ```
 
 - Recompile code that was built against 1.5, such as an own control library: `TScreenChar` grew from 8 to 16 bytes. Code
@@ -62,6 +62,7 @@ A diagnostic is an error until the project suppresses it, for example with `<NoW
 - The packages and the TVDemo archives have only these three themes. Any other theme is part of the application that uses it.
 - In a styled theme, a view that draws itself keeps its cells, in the cell palette of the theme. Look at custom views in both
   modern themes once; the contrast of their colours can differ. See [Cell palette](styled-themes.md#cell-palette).
+- Such a view can override `TView.DescribeSurface` to take the colors of the theme. See [Custom views in styled themes](views/custom-surfaces.md).
 - The caret of insert mode is now a line at the bottom of the cell on both SDL drivers and the Windows console, and
   overwrite mode has the block. An own `IDriver.SetCursorType` gets the same values as before.
 

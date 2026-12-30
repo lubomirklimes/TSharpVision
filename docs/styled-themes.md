@@ -184,8 +184,8 @@ the other pairs the renderer draws.
 
 ### Cell palette
 
-Content that has no styled adapter — a game grid, an editor subclass that draws itself, any custom `TView.Draw()` — is drawn from its
-cells (`Keep`). In a styled frame those cells take the theme's **cell palette**: one colour for each of the 16 classic
+Content that has no styled adapter — a game grid, an editor subclass that draws itself, any custom `TView.Draw()` that does not
+[describe itself](views/custom-surfaces.md) — is drawn from its cells (`Keep`). In a styled frame those cells take the theme's **cell palette**: one colour for each of the 16 classic
 colour indices, used for both the foreground and the background channel (a set high bit is a bright background; there
 is no blink). Classic presentation keeps the VGA colours, unchanged.
 
@@ -225,7 +225,8 @@ in its cell, in the cell font:
 | `TCodeEditor` | Text on `list`, selection as in memos. Each syntax class keeps the hue of its classic colour, moved toward `listText` until it reads at 4.5:1; white (keywords) takes the accent or the link colour. |
 | `TTerminal` | The window and its scroll bar are styled. The content is the program's own: its cells and colours are kept and go through the cell palette. |
 
-A subclass that draws itself, or that returns another palette, is drawn from its cells like any custom view.
+A subclass that draws itself, or that returns another palette, is drawn from its cells like any custom view, unless it
+[says that it is still that control](views/custom-surfaces.md#a-framework-control-with-its-own-draw).
 
 **Memos**: a stock `TMemo` has a styled adapter. A theme whose cell palette reads both of a memo's
 pairs at 4.5:1 (`0x30` text, `0x2F` selection) keeps those colours. Any other theme draws the memo as a multi-line input
@@ -240,7 +241,7 @@ own `Draw`, `GetPalette`, `GetColor`, `MapColor` or `WriteLine` keeps its cells,
 window), the cells of a custom `Draw()` view that are exactly the classic "text on the window surface" pair — palette
 background light grey with a black or explicit RGB foreground and no explicit background — are drawn on the window's
 styled surface in the theme `text` colour (an explicit foreground keeps its colour). Every other cell keeps its own
-colours, so deliberate highlights stay visible. Blue and cyan windows are not affected (their interior colour is the
+colours, so deliberate highlights stay visible. A view that [describes itself](views/custom-surfaces.md) does not need this rule. Blue and cyan windows are not affected (their interior colour is the
 classic document colour).
 
 Cells can also carry **explicit RGB** colours (`TScreenChar.ForegroundRgb` / `BackgroundRgb`, see

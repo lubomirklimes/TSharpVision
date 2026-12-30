@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0-preview.2
+
+The second preview of 2.0. It lets views that draw themselves take part in the Light and Dark themes. Applications and controls written for 2.0.0-preview.1 need no change; update all TSharpVision packages together.
+
+### Added
+
+- Custom views in styled themes: a view with its own `Draw` can override `TView.DescribeSurface` to say what it shows (`SurfaceDescription`: a role for the view, and regions such as items with cursor and mark, headings, selections and shortcuts), and the Light and Dark themes color it. A subclass of a framework control that draws itself, such as a menu bar or status line, keeps the look of that control with `UseBuiltInRole`. Views without the override, the classic look and the other drivers are unchanged. See [Custom views in styled themes](docs/views/custom-surfaces.md).
+- TVDemo: **Demo > Views and tools > Custom surfaces**.
+
 ## 2.0.0-preview.1
 
 The first preview of 2.0. A preview is installed only when its version is named; see [Migrating from 1.5 to 2.0](docs/migration-1.5-to-2.0.md).

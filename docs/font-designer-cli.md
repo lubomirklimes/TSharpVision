@@ -21,7 +21,7 @@ the options: every argument after it is a file or other positional argument, eve
 (`--inspect -- --odd.tvf`). Messages and reports use invariant formatting whatever the system's language: numbers
 never take a local minus sign or digits.
 
-Install it with `dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.1`; see
+Install it with `dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.2`; see
 [Command-line tools](tools.md#theme-designer-and-font-designer). In a clone of the repository,
 `dotnet run --project tools/TSharpVision.FontDesigner -- <arguments>` runs it from the source.
 

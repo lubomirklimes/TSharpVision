@@ -13,7 +13,7 @@ application on the SDL GPU driver, and its preview is drawn by that driver's sty
 The designer is the [.NET tool](tools.md#theme-designer-and-font-designer) `svtd`:
 
 ```shell
-dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.1
+dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.2
 svtd
 svtd path/to/themes/my-theme/theme.json
 svtd --themes path/to/themes

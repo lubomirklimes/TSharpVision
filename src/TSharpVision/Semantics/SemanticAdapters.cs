@@ -17,8 +17,8 @@ namespace TSharpVision.Semantics;
 /// <see cref="TScrollBar.PartCodeAt"/>, <see cref="TCluster.ItemAt"/> and its column/row functions,
 /// <see cref="TListViewer.ItemAtLocal"/>, <see cref="TMenuView.GetItemRect"/>, <see cref="TStatusLine.StatusItemAtLocal"/>.
 /// Tests compare each part with that function cell by cell. The extension packages describe their own views through the
-/// internal <see cref="TView.DescribeSemantics"/>; a future public <c>ISemanticProvider</c> for custom views would plug in
-/// here too and is intentionally not defined.
+/// internal <see cref="TView.DescribeSemantics"/>, applications through the public <see cref="TView.DescribeSurface"/>. That
+/// one comes first; when it gives no role, the view is described as if it were not there.
 /// </remarks>
 internal sealed class SemanticAdapters
 {
@@ -44,7 +44,15 @@ internal sealed class SemanticAdapters
 
     private readonly Dictionary<Type, Entry> _registered = new();
     // Per builder, not process-wide: the resolution of each runtime type, or null for Unknown.
-    private readonly Dictionary<Type, (Entry? Entry, bool Fallback)> _resolved = new();
+    private readonly Dictionary<Type, Resolution> _resolved = new();
+
+    /// <param name="Entry">Who describes the type, or null.</param>
+    /// <param name="Fallback">Nobody may, although a base type is described.</param>
+    /// <param name="Surface">The application's own description comes first.</param>
+    private readonly record struct Resolution(Entry? Entry, bool Fallback, bool Surface);
+
+    private readonly SurfaceDescription _surface = new();
+    private HashSet<Type>? _failed; // types whose failing description was reported
 
     public SemanticAdapters()
     {
@@ -99,7 +107,8 @@ internal sealed class SemanticAdapters
 
     public void Describe(TView view, SemanticNodeWriter writer)
     {
-        (Entry? entry, bool fallback) = Resolve(view);
+        (Entry? entry, bool fallback, bool surface) = Resolve(view);
+        if (surface && DescribeSurface(view, writer)) return;
         if (entry == null)
         {
             writer.Role = SemanticRole.Unknown;
@@ -114,31 +123,80 @@ internal sealed class SemanticAdapters
         if (view is not TGroup && OnGrayWindowSurface(view)) writer.ExtraState |= SemanticState.PanelSurface;
     }
 
+    // The application's description of the view. An exception in it must not end the application or lose the frame: the
+    // view is then drawn as if it had no description, and the first one of each type is reported. Without its message, which
+    // may quote what the view shows.
+    private bool DescribeSurface(TView view, SemanticNodeWriter writer)
+    {
+        try
+        {
+            if (_surface.Describe(view, this, writer)) return true;
+        }
+        catch (Exception ex)
+        {
+            if ((_failed ??= []).Add(view.GetType()))
+                Console.Error.WriteLine($"Warning: {view.GetType().FullName}.DescribeSurface failed " +
+                    $"({ex.GetType().Name}); the view is drawn without its description.");
+        }
+        writer.Restart();
+        return false;
+    }
+
+    /// <summary>
+    /// The description of the framework control <paramref name="view"/> derives from, over the characters the view draws
+    /// itself (<see cref="SurfaceDescription.UseBuiltInRole"/>). False when there is none that keeps the characters.
+    /// </summary>
+    internal bool DescribeBuiltIn(TView view, SemanticNodeWriter writer)
+    {
+        writer.Restart();
+        if (SemanticsDescriber(view) != typeof(TView)) view.DescribeSemantics(writer);
+        else RegisteredBase(view.GetType())?.Describe(view, writer);
+        if (writer.Role is SemanticRole.MenuBar or SemanticRole.StatusLine)
+            // Both palettes: normal, disabled and shortcut text, then the same in the selected item.
+            writer.KeepBarGlyphs(view.GetColor(0x0301) | (byte)view.GetColor(0x02) << 16 | (byte)view.GetColor(0x06) << 24);
+        if (writer.Role != SemanticRole.Unknown && writer.Treatment != CellTreatment.Replace) return true;
+        writer.Restart();
+        return false;
+    }
+
     // The answer depends only on the view's runtime type, so it is cached per type.
-    private (Entry? Entry, bool Fallback) Resolve(TView view)
+    private Resolution Resolve(TView view)
     {
         Type type = view.GetType();
-        if (_resolved.TryGetValue(type, out var known)) return known;
-        (Entry?, bool) result = (null, false);
-        Type describer = ((Action<SemanticNodeWriter>)view.DescribeSemantics).Method.DeclaringType!;
+        if (_resolved.TryGetValue(type, out Resolution known)) return known;
+        Type surface = view.SurfaceDescriber.Method.DeclaringType!;
+        bool described = surface != typeof(TView);
+        bool covers = described && KnowsDrawing(surface, view);
+        Entry? entry = null;
+        bool fallback = described && !covers;
+        Type describer = SemanticsDescriber(view);
         if (describer != typeof(TView))
         {
-            result = Knows(describer, (Action)view.Draw) && Knows(describer, (Func<TPalette>)view.GetPalette)
-                && Knows(describer, (Func<ushort, ushort>)view.GetColor) && Knows(describer, (Func<int, byte>)view.MapColor)
-                && Knows(describer, (RowWriter)view.WriteLine) && Knows(describer, (BufferWriter)view.WriteLine)
-                ? (SelfDescribed, false) : (null, true);
-            _resolved[type] = result;
-            return result;
+            if (KnowsDrawing(describer, view)) (entry, fallback) = (SelfDescribed, false);
+            else fallback = true;
         }
-        for (Type? t = type; t != null && t != typeof(object); t = t.BaseType)
+        else if (RegisteredBase(type) is { } registered)
         {
-            if (!_registered.TryGetValue(t, out Entry? entry)) continue;
-            result = Trusts(entry, view) ? (entry, false) : (null, true);
-            break;
+            if (Trusts(registered, view)) (entry, fallback) = (registered, false);
+            else fallback = true;
         }
-        _resolved[type] = result;
-        return result;
+        return _resolved[type] = new Resolution(entry, fallback, covers);
     }
+
+    private static Type SemanticsDescriber(TView view) =>
+        ((Action<SemanticNodeWriter>)view.DescribeSemantics).Method.DeclaringType!;
+
+    private Entry? RegisteredBase(Type type)
+    {
+        for (Type? t = type; t != null && t != typeof(object); t = t.BaseType)
+            if (_registered.TryGetValue(t, out Entry? entry)) return entry;
+        return null;
+    }
+
+    private static bool KnowsDrawing(Type describer, TView view) =>
+        Knows(describer, (Action)view.Draw) && Knows(describer, (Func<TPalette>)view.GetPalette)
+        && Knows(describer, (Func<ushort, ushort>)view.GetColor) && Knows(describer, (Func<int, byte>)view.MapColor)
+        && Knows(describer, (RowWriter)view.WriteLine) && Knows(describer, (BufferWriter)view.WriteLine);
 
     // A view that describes itself (TView.DescribeSemantics).
     private static readonly Entry SelfDescribed = new(typeof(TView), static (view, w) => view.DescribeSemantics(w), [], []);

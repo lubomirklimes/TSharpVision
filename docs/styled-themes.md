@@ -7,9 +7,10 @@
 > `[sdl] style` and `themesDirectory`, and the driver-neutral `IPresentationThemeService`
 > ([below](#using-themes-in-your-application)).
 >
-> **[Preview API](migration-1.5-to-2.0.md#preview-apis):** the contents of a theme. The format of `theme.json` may still change before the final 2.0 release, and
-> an own theme may then have to be adapted. The API that edits it (`StyledThemeDocument`, diagnostic `TSVTHEME001`) may change after 2.0.0, too. Details of the look of the two
-> modern themes may change, too.
+> **Supported as well:** the format of `theme.json`, `schemaVersion` 1. See the [version policy](#version-policy).
+>
+> **[Preview API](migration-1.5-to-2.0.md#preview-apis):** the API that edits a theme (`StyledThemeDocument`, diagnostic `TSVTHEME001`). Details of
+> the look of the two modern themes may change, too.
 
 A theme decides how the SDL GPU driver *presents* the application's views: colours, metrics, a closed set of
 decoration styles, the UI font and an optional desktop logo. It never changes the views themselves: the cell buffer,
@@ -759,6 +760,15 @@ A JSON Schema cannot express a few rules of the loader: duplicate keys
 (base theme existence, cycles, depth), duplicate ids across folders, `name` trimming and platform-specific file-name
 rules. `schemaVersion` must be written as the integer `1`: the loader refuses `1.0` and `1e0`, which JSON Schema's
 `const: 1` treats as equal.
+
+### Version policy
+
+- A `theme.json` with `schemaVersion` 1 that is valid in 2.0.0 stays valid in every later 2.x version.
+- A later 2.x version may add optional keys and values. An older version reports them as errors, so a theme that uses them needs
+  the version that brought them, or a newer one.
+- What a theme inherits is not frozen: colours and details that it takes from `modern-light` or `modern-dark` may be refined. Set
+  what must not change in the theme itself.
+- The policy is about the file. The API that edits it is a [preview](migration-1.5-to-2.0.md#preview-apis).
 
 ### Logo
 

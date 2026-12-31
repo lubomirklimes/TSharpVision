@@ -7,12 +7,12 @@ can need attention is behaviour. The full list is in the [changelog](../CHANGELO
 ## Preview APIs
 
 Everything public that is not in this table is supported, stable API of 2.0, the parts that are new in 2.0 included. The three
-parts with a compiler diagnostic are marked as experimental in the code (`[Experimental]`). They keep that mark in the final
+parts with a compiler diagnostic are marked as experimental in the code (`[Experimental]`). They keep that mark in
 2.0.0, and any later version may change or remove them.
 
 | Part | What may change | Compiler diagnostic |
 |---|---|---|
-| The contents of a [theme](styled-themes.md): the format of `theme.json` and the look of the modern themes. Choosing a theme is stable | before the final 2.0.0: the keys of the file; at any time: details of the look | none |
+| The look of the [modern themes](styled-themes.md). Choosing a theme and the [format of `theme.json`](styled-themes.md#version-policy) are stable | details of the look | none |
 | `StyledThemeDocument`, `StyledThemePreviewView` | the API | `TSVTHEME001` |
 | [UI automation](architecture/automation.md) | the API | `TSVAUTO001` |
 | [`THelpColors`](views/help-search.md#page-colors) | the API | `TSVHELP001` |
@@ -22,17 +22,16 @@ A diagnostic is an error until the project suppresses it, for example with `<NoW
 ## Packages
 
 - Update all TSharpVision packages together. The drivers, CodeEditor, HexView, TableView and Terminal now require exactly
-  the TSharpVision version they were built with (`[2.0.0-rc.1]`), because they use internals of the core. An older core
+  the TSharpVision version they were built with (`[2.0.0]`), because they use internals of the core. An older core
   with them is an error (NU1605, NU1107); a newer one is only the warning NU1608 and can fail at run time. **NuGet does not
   report a 1.5 driver or extension that is left in the project**, as those packages accept any newer core: look for them.
   `TSharpVision.Graphics` uses only public API of the core and keeps a minimum version.
 - `TSharpVision.Drivers.SDL` now brings in `TSharpVision.Graphics`, in exactly its own version, because the reader of
   [TVF fonts](tvf-format.md) is there. An application that references both packages updates both.
-- 2.0.0-rc.1 is a prerelease: name the version, or use `--prerelease`. In the project directory, for each TSharpVision
-  package the project references:
+- In the project directory, for each TSharpVision package the project references:
 
   ```shell
-  dotnet add package TSharpVision.Drivers.Console --version 2.0.0-rc.1
+  dotnet add package TSharpVision.Drivers.Console --version 2.0.0
   ```
 
 - Recompile code that was built against 1.5, such as an own control library: `TScreenChar` grew from 8 to 16 bytes. Code

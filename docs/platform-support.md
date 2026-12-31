@@ -7,7 +7,7 @@ All nine library packages target `net10.0`: core, the Console, SDL and Terminal 
 | Your application | Support |
 |---|---|
 | `net10.0` | Yes. .NET 10 is the long-term support release and the baseline of the packages |
-| `net11.0` | Yes on Windows; preview on Linux and macOS. On macOS arm64 the same tests ran as for `net10.0`; on Linux it is less tested. The same packages: NuGet takes `lib/net10.0` for a `net11.0` project. There are no separate `net11.0` assets |
+| `net11.0` | Yes on Windows and macOS arm64, where the same tests ran as for `net10.0`; preview on Linux, where it is less tested. The same packages: NuGet takes `lib/net10.0` for a `net11.0` project. There are no separate `net11.0` assets |
 | `net9.0` or older | No |
 
 ## Supported platforms
@@ -15,14 +15,14 @@ All nine library packages target `net10.0`: core, the Console, SDL and Terminal 
 | Platform | SDL drivers | Core, Console and Terminal drivers |
 |---|---|---|
 | Windows x64 | Supported, with Direct3D 12 or Vulkan | Supported |
-| macOS arm64 (Apple Silicon) | Preview, with Metal. See [macOS](#macos) for the known limits | Preview |
+| macOS arm64 (Apple Silicon) | Supported, with Metal, within the [tested scope](#macos) | Supported within the [tested scope](#macos) |
 | Linux x64, glibc 2.38 or newer | Preview, with Vulkan. Tested with software rendering only, not with graphics hardware or on Wayland | Preview |
 | Linux x64 with an older glibc | No: the native libraries do not load | Preview |
 | Windows arm64, Linux arm64, macOS x64 (Intel) | Untested. The SDL packages supply native libraries | Untested |
 | Linux with musl (Alpine) | No native libraries | Untested |
 
-*Preview* means that the platform is meant to work and is tested less than Windows x64. 2.0 claims native desktop
-support for Windows x64 only.
+*Preview* means that the platform is meant to work and is tested less than a supported one. 2.0 claims native desktop
+support for Windows x64 and macOS arm64 only.
 
 ## Intended support
 
@@ -36,13 +36,13 @@ Tested in WSL and in a container, not yet on a real Linux desktop. Display serve
 
 ### macOS
 
-2.0.0-rc.1 was tested on one Mac with Apple Silicon and macOS 27, with .NET 10 and .NET 11, both as managed programs and as Native AOT:
+The support covers Apple Silicon and what was tested, not every macOS version, display or keyboard. 2.0 was tested on one Mac with Apple Silicon and macOS 27, with .NET 10 and .NET 11, both as managed programs and as Native AOT. That was 2.0.0-rc.1; the libraries and tools of 2.0.0 have the same code:
 
 - `SDLGpuDriver` with Metal and `SDLDriver`, on Retina displays (pixel density 2). By hand with `SDLGpuDriver`: the physical keyboard, held and dead keys, the emoji panel, sleep and wake.
 - The Terminal driver in Terminal.app and in pseudo-terminals, with resizing, job control and termination signals. For Alt shortcuts Terminal.app needs a setting; see [Option as Alt in Terminal.app](drivers.md#option-as-alt-in-terminalapp).
 - The six tools as installed from nuget.org. The Theme Designer and the Font Designer were used in their windows, `svdlgdsn` in a pseudo-terminal.
 
-Untested are older macOS versions, Intel Macs, displays with a pixel density of 1, other terminal programs such as Kitty and Ghostty, keyboard layouts other than U.S. and Czech, input methods and dictation.
+Untested are older macOS versions, Intel Macs, displays with a pixel density of 1, other terminal programs such as Kitty and Ghostty, keyboard layouts other than U.S. and Czech, input methods and dictation, and how the window icon looks in the Dock. Dragging files out of the window does not work on macOS.
 
 Known limits of the SDL drivers on macOS:
 
@@ -101,7 +101,7 @@ The libraries are built with the trim, AOT and single-file analyzers. All but `T
 |---|---|---|---|
 | `win-x64` | Supported | Supported | Supported; tested without a window, CodeEditor with the analyzers only |
 | `linux-x64` | Preview | Preview, tested with software Vulkan on X11 only | Untested |
-| `osx-arm64` | Preview | Preview | Untested |
+| `osx-arm64` | Supported within the [tested scope](#macos) | Supported within the [tested scope](#macos) | Untested |
 | `win-arm64`, `linux-arm64`, `osx-x64` | Untested | Untested | Untested |
 
 [AotDemo](../samples/TSharpVision.Samples.AotDemo) is the reference application, with publish commands and a self-check. `scripts/aot-smoke.ps1` publishes it as Native AOT and runs the self-check; `scripts/aot-styled-smoke.ps1` presents styled frames and names the GPU backend that was used. Both need PowerShell 7 and the platform's C toolchain, and publish only for the system they run on. TVDemo is not a Native AOT application.

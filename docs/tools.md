@@ -1,6 +1,6 @@
 # Command-line tools
 
-Six tools ship as .NET tool packages with the same version as the libraries: four for the terminal and, new in 2.0, two designers with a window. The commands below install the stable version where there is one; for a prerelease name it, for example `--version 2.0.0-rc.1`. The tools use the .NET 10 runtime. From 2.0 they also start on a computer that has only a newer one, such as .NET 11; versions after 11 are untested. For 1.5.0 and older, install with `dotnet tool install --allow-roll-forward` there.
+Six tools ship as .NET tool packages with the same version as the libraries: four for the terminal and, new in 2.0, two designers with a window. The commands below install the latest stable version; to get another one, name it with `--version`. The tools use the .NET 10 runtime. From 2.0 they also start on a computer that has only a newer one, such as .NET 11; versions after 11 are untested. For 1.5.0 and older, install with `dotnet tool install --allow-roll-forward` there.
 
 | Package | Command | Purpose |
 |---|---|---|
@@ -16,27 +16,27 @@ Six tools ship as .NET tool packages with the same version as the libraries: fou
 Global installation puts the commands on your `PATH`:
 
 ```shell
-dotnet tool install --global TSharpVision.ResourceCompiler --version 1.5.0
-dotnet tool install --global TSharpVision.HelpCompiler --version 1.5.0
-dotnet tool install --global TSharpVision.ResourceTools --version 1.5.0
-dotnet tool install --global TSharpVision.DialogDesigner --version 1.5.0
-dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-rc.1
-dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-rc.1
+dotnet tool install --global TSharpVision.ResourceCompiler
+dotnet tool install --global TSharpVision.HelpCompiler
+dotnet tool install --global TSharpVision.ResourceTools
+dotnet tool install --global TSharpVision.DialogDesigner
+dotnet tool install --global TSharpVision.ThemeDesigner
+dotnet tool install --global TSharpVision.FontDesigner
 ```
 
 To pin the tools to one project, install them into a local tool manifest instead. Run the commands with `dotnet`, for example `dotnet svrc`; after a clone, `dotnet tool restore` installs the versions recorded in `.config/dotnet-tools.json`:
 
 ```shell
 dotnet new tool-manifest
-dotnet tool install TSharpVision.ResourceCompiler --version 1.5.0
-dotnet tool install TSharpVision.HelpCompiler --version 1.5.0
-dotnet tool install TSharpVision.ResourceTools --version 1.5.0
-dotnet tool install TSharpVision.DialogDesigner --version 1.5.0
-dotnet tool install TSharpVision.ThemeDesigner --version 2.0.0-rc.1
-dotnet tool install TSharpVision.FontDesigner --version 2.0.0-rc.1
+dotnet tool install TSharpVision.ResourceCompiler
+dotnet tool install TSharpVision.HelpCompiler
+dotnet tool install TSharpVision.ResourceTools
+dotnet tool install TSharpVision.DialogDesigner
+dotnet tool install TSharpVision.ThemeDesigner
+dotnet tool install TSharpVision.FontDesigner
 ```
 
-Each tool prints its usage with `--help` or `-h`, and its name and version with `--version`; for example `svrc --version` prints `TSharpVision ResourceCompiler 1.5.0`.
+Each tool prints its usage with `--help` or `-h`, and its name and version with `--version`; for example `svrc --version` prints `TSharpVision ResourceCompiler 2.0.0`.
 
 ## Theme Designer and Font Designer
 

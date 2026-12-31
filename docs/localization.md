@@ -187,7 +187,7 @@ The consumer needs nothing beyond the package reference and its `.cfg` file:
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <!-- 1.2.0 or newer. -->
-    <TSharpVisionVersion>1.5.0</TSharpVisionVersion>
+    <TSharpVisionVersion>2.0.0</TSharpVisionVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TSharpVision" Version="$(TSharpVisionVersion)" />

@@ -3,7 +3,7 @@
 Standalone editor for schema-v1 styled themes (`theme.json`), built with TSharpVision on the SDL GPU driver.
 
 ```shell
-dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-rc.1
+dotnet tool install --global TSharpVision.ThemeDesigner
 svtd [path/to/theme.json] [--themes <directory>]
 ```
 

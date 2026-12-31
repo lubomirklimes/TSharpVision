@@ -1,6 +1,6 @@
 # Theme Designer
 
-> The [format of the themes](styled-themes.md) that the designer edits may still change before the final 2.0 release. Themes
+> The [format of the themes](styled-themes.md#version-policy) that the designer edits is stable in 2.x. Themes
 > are not packages: an application gets a theme by copying its folder.
 
 The Theme Designer creates and edits schema-v1 `theme.json` files: the theme's name, description, parent and
@@ -13,7 +13,7 @@ application on the SDL GPU driver, and its preview is drawn by that driver's sty
 The designer is the [.NET tool](tools.md#theme-designer-and-font-designer) `svtd`:
 
 ```shell
-dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-rc.1
+dotnet tool install --global TSharpVision.ThemeDesigner
 svtd
 svtd path/to/themes/my-theme/theme.json
 svtd --themes path/to/themes

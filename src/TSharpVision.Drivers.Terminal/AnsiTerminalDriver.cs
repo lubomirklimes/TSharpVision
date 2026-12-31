@@ -61,7 +61,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
     private ushort _cursorType;
     private int _caretX;
     private int _caretY;
-    private bool _installedClipboardService;
+    private IClipboardService? _clipboardService; // the one this driver offers while it runs
     private readonly Queue<TEvent> _pendingKeys = new();
     private readonly TerminalInputDecoder _input = new();
 
@@ -160,8 +160,7 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
             if (ScreenDriverFactory.WindowTitle is { } title)
                 Write($"\x1b]0;{title}\x07");
 
-            ClipboardService.Current = new TerminalClipboardService();
-            _installedClipboardService = true;
+            ClipboardService.InstallForDriver(_clipboardService = new TerminalClipboardService());
         }
         catch
         {
@@ -176,11 +175,8 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
                     _savedTermios = IntPtr.Zero;
                 }
             }
-            if (_installedClipboardService)
-            {
-                ClipboardService.Reset();
-                _installedClipboardService = false;
-            }
+            ClipboardService.RemoveForDriver(_clipboardService);
+            _clipboardService = null;
             _attached = false;
             _terminationSignals?.Dispose();
             _terminationSignals = null;
@@ -284,11 +280,8 @@ public sealed class AnsiTerminalDriver : IDriver, IIdleWaitDriver, IDisposable
                 _savedTermios = IntPtr.Zero;
             }
         }
-        if (_installedClipboardService)
-        {
-            ClipboardService.Reset();
-            _installedClipboardService = false;
-        }
+        ClipboardService.RemoveForDriver(_clipboardService);
+        _clipboardService = null;
         _attached = false;
         _settingsGivenBack = false;
         Volatile.Write(ref _releasing, null);

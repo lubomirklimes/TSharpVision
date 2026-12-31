@@ -21,7 +21,7 @@ All nine library packages target `net10.0`: core, the Console, SDL and Terminal 
 | Windows arm64, Linux arm64, macOS x64 (Intel) | Untested. The SDL packages supply native libraries | Untested |
 | Linux with musl (Alpine) | No native libraries | Untested |
 
-*Preview* means that the platform is meant to work and is tested less than Windows x64. The 2.0 preview claims native desktop
+*Preview* means that the platform is meant to work and is tested less than Windows x64. 2.0 claims native desktop
 support for Windows x64 only.
 
 ## Intended support
@@ -44,6 +44,11 @@ Known limits of the SDL drivers on macOS:
 - Start and run the application on the main thread, the one that runs `Main`; macOS allows windows only there.
 - While a window edge is dragged the content is stretched, and drawn again after the release (see [Drivers](drivers.md#resizing-on-macos)).
 - Command+C, X, V, A, Z and Shift+Command+Z work in editors, input lines and terminal views (see [Key bindings](architecture/event-model.md#key-bindings)). Other Command chords have no command until the application gives them one. These bindings are new in 2.0 and untested on a Mac.
+
+### Files dropped on the window
+
+Dragging files out of the window works on Windows only. Receiving them uses what SDL supports on each system: Windows is tested;
+X11, Wayland and macOS are not. The [icon of the window](application-icon.md) was tried on Windows only, too. See [Files dragged to and from other applications](drag-and-drop.md).
 
 ### Clipboard on Linux
 

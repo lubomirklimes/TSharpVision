@@ -116,17 +116,17 @@ Use the **.NET 10 SDK** or a newer one to build your application and the matchin
 | `TSharpVision.Terminal` | A terminal inside a window of the application: widget, emulator and byte-stream sessions, including ConPTY and POSIX PTY |
 | `TSharpVision.Graphics` | Pixel graphics views, shapes and decoded RGBA images, drawn by the SDL drivers; and [TVF bitmap fonts](docs/tvf-format.md): read, create, check and save them, without SDL |
 
-The command-line tools are .NET tool packages: `TSharpVision.ResourceCompiler` (`svrc`, `.trc` to `.tvr`), `TSharpVision.HelpCompiler` (`svhc`, help text to `.hlp`), `TSharpVision.ResourceTools` (`svres`, `.tvr` inspection) and `TSharpVision.DialogDesigner` (`svdlgdsn`, a visual designer for `.trc` resources in the terminal). New in the 2.0 preview are two designers with a window: `TSharpVision.ThemeDesigner` (`svtd`, [themes](docs/theme-designer.md)) and `TSharpVision.FontDesigner` (`svfd`, [TVF bitmap fonts](docs/tvf-format.md), also from the command line). Install one with `dotnet tool install --global TSharpVision.ResourceCompiler --version 1.5.0` (the two new ones with `--version 2.0.0-preview.2`), or into a local tool manifest; see [Command-line tools](docs/tools.md).
+The command-line tools are .NET tool packages: `TSharpVision.ResourceCompiler` (`svrc`, `.trc` to `.tvr`), `TSharpVision.HelpCompiler` (`svhc`, help text to `.hlp`), `TSharpVision.ResourceTools` (`svres`, `.tvr` inspection) and `TSharpVision.DialogDesigner` (`svdlgdsn`, a visual designer for `.trc` resources in the terminal). New in 2.0 are two designers with a window: `TSharpVision.ThemeDesigner` (`svtd`, [themes](docs/theme-designer.md)) and `TSharpVision.FontDesigner` (`svfd`, [TVF bitmap fonts](docs/tvf-format.md), also from the command line). Install one with `dotnet tool install --global TSharpVision.ResourceCompiler --version 1.5.0` (the two new ones with `--version 2.0.0-rc.1`), or into a local tool manifest; see [Command-line tools](docs/tools.md).
 
 Install one driver package; it brings in `TSharpVision` transitively, including the public core APIs used in the Quick Start. A separate core reference is only needed for a core-only/headless application or when intentionally managing its version directly.
 
-Stable version: **1.5.0**. Preview: **2.0.0-preview.2**. All fifteen packages (nine libraries and six .NET tools) share one version, and an application uses the same one for all of them. NuGet installs the stable version unless a preview is named:
+Stable version: **1.5.0**. Release candidate: **2.0.0-rc.1**. All fifteen packages (nine libraries and six .NET tools) share one version, and an application uses the same one for all of them. NuGet installs the stable version unless a prerelease is named:
 
 ```shell
-dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.2
+dotnet add package TSharpVision.Drivers.Console --version 2.0.0-rc.1
 ```
 
-2.0 adds key bindings, exact RGB cell colours, TVF bitmap fonts and the themes Modern Light and Modern Dark beside the classic look. UI automation and the format of own themes are preview APIs. An application for 1.5 normally compiles without a change; [Migrating from 1.5 to 2.0](docs/migration-1.5-to-2.0.md) says what to look at and [which APIs may still change](docs/migration-1.5-to-2.0.md#preview-apis). See the [changelog](CHANGELOG.md) for all changes.
+2.0 adds key bindings, exact RGB cell colours, TVF bitmap fonts and the themes Modern Light and Modern Dark beside the classic look. The SDL drivers can also [exchange files with other applications by drag and drop](docs/drag-and-drop.md) and show [an icon of the application](docs/application-icon.md). UI automation and the format of own themes are preview APIs. An application for 1.5 normally compiles without a change; [Migrating from 1.5 to 2.0](docs/migration-1.5-to-2.0.md) says what to look at and [which APIs may still change](docs/migration-1.5-to-2.0.md#preview-apis). See the [changelog](CHANGELOG.md) for all changes.
 
 ## Documentation
 

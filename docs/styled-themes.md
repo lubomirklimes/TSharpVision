@@ -7,8 +7,8 @@
 > `[sdl] style` and `themesDirectory`, and the driver-neutral `IPresentationThemeService`
 > ([below](#using-themes-in-your-application)).
 >
-> **[Preview API](migration-1.5-to-2.0.md#preview-apis):** the contents of a theme. The format of `theme.json` and the API that edits it (`StyledThemeDocument`,
-> diagnostic `TSVTHEME001`) may still change before the final 2.0 release, and an own theme may then have to be adapted. Details of the look of the two
+> **[Preview API](migration-1.5-to-2.0.md#preview-apis):** the contents of a theme. The format of `theme.json` may still change before the final 2.0 release, and
+> an own theme may then have to be adapted. The API that edits it (`StyledThemeDocument`, diagnostic `TSVTHEME001`) may change after 2.0.0, too. Details of the look of the two
 > modern themes may change, too.
 
 A theme decides how the SDL GPU driver *presents* the application's views: colours, metrics, a closed set of

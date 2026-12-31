@@ -6,11 +6,13 @@ can need attention is behaviour. The full list is in the [changelog](../CHANGELO
 
 ## Preview APIs
 
-These parts are subject to change before the final 2.0 release. Everything else that is new is meant to stay as it is.
+Everything public that is not in this table is supported, stable API of 2.0, the parts that are new in 2.0 included. The three
+parts with a compiler diagnostic are marked as experimental in the code (`[Experimental]`). They keep that mark in the final
+2.0.0, and any later version may change or remove them.
 
 | Part | What may change | Compiler diagnostic |
 |---|---|---|
-| The contents of a [theme](styled-themes.md): the format of `theme.json` and the look of the modern themes. Choosing a theme is stable | the keys of the file, details of the look | none |
+| The contents of a [theme](styled-themes.md): the format of `theme.json` and the look of the modern themes. Choosing a theme is stable | before the final 2.0.0: the keys of the file; at any time: details of the look | none |
 | `StyledThemeDocument`, `StyledThemePreviewView` | the API | `TSVTHEME001` |
 | [UI automation](architecture/automation.md) | the API | `TSVAUTO001` |
 | [`THelpColors`](views/help-search.md#page-colors) | the API | `TSVHELP001` |
@@ -20,17 +22,17 @@ A diagnostic is an error until the project suppresses it, for example with `<NoW
 ## Packages
 
 - Update all TSharpVision packages together. The drivers, CodeEditor, HexView, TableView and Terminal now require exactly
-  the TSharpVision version they were built with (`[2.0.0-preview.2]`), because they use internals of the core. An older core
+  the TSharpVision version they were built with (`[2.0.0-rc.1]`), because they use internals of the core. An older core
   with them is an error (NU1605, NU1107); a newer one is only the warning NU1608 and can fail at run time. **NuGet does not
   report a 1.5 driver or extension that is left in the project**, as those packages accept any newer core: look for them.
   `TSharpVision.Graphics` uses only public API of the core and keeps a minimum version.
 - `TSharpVision.Drivers.SDL` now brings in `TSharpVision.Graphics`, in exactly its own version, because the reader of
   [TVF fonts](tvf-format.md) is there. An application that references both packages updates both.
-- A preview is a prerelease: name the version, or use `--prerelease`. In the project directory, for each TSharpVision
+- 2.0.0-rc.1 is a prerelease: name the version, or use `--prerelease`. In the project directory, for each TSharpVision
   package the project references:
 
   ```shell
-  dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.2
+  dotnet add package TSharpVision.Drivers.Console --version 2.0.0-rc.1
   ```
 
 - Recompile code that was built against 1.5, such as an own control library: `TScreenChar` grew from 8 to 16 bytes. Code
@@ -66,6 +68,13 @@ A diagnostic is an error until the project suppresses it, for example with `<NoW
 - The caret of insert mode is now a line at the bottom of the cell on both SDL drivers and the Windows console, and
   overwrite mode has the block. An own `IDriver.SetCursorType` gets the same values as before.
 
+## Files and icons in SDL windows
+
+New and optional; an application that uses neither need not do anything.
+
+- [Files dragged to and from other applications](drag-and-drop.md). Dragging out works on Windows only and needs `[STAThread]` on `Main`.
+- [An icon for the window](application-icon.md). It is not the icon of the `.exe`, which `<ApplicationIcon>` sets as before.
+
 ## Automation
 
 `TSharpVision.Automation` is new, and a [preview API](#preview-apis). Using it needs an opt-in to the diagnostic `TSVAUTO001`. An application
@@ -87,6 +96,9 @@ itself on macOS is in [Drivers](drivers.md#hosting-in-another-sdl-program).
   commands `cmCut`, `cmCopy` and `cmPaste`.
 - A clipboard service that throws no longer ends the application on paste.
 - Selected text with a NUL character is not copied from an input line.
+- A clipboard service that the application sets before `Run` is no longer replaced by the driver, and one that it sets while a
+  driver runs is no longer removed at the end. An application that sets a service and wants that of the system back calls
+  `ClipboardService.Reset()`.
 
 ## Keys and key bindings
 
@@ -123,6 +135,7 @@ itself on macOS is in [Drivers](drivers.md#hosting-in-another-sdl-program).
 
 ## Other behaviour
 
+- `Dispose` of an SDL driver closes its window and SDL, as that of the other drivers restores the terminal. Before, it did nothing.
 - Several resizes in a row no longer distort layouts, and a window is not left out of reach. Code that repaired positions
   after a resize may be unnecessary.
 - An object of a `GView` that moves with time has to override `GraphProd`; without one, the view no longer runs a timer.

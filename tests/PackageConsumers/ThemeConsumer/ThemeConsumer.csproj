@@ -13,7 +13,7 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <TSharpVisionVersion Condition="'$(TSharpVisionVersion)' == ''">2.0.0-preview.2</TSharpVisionVersion>
+    <TSharpVisionVersion Condition="'$(TSharpVisionVersion)' == ''">2.0.0-rc.1</TSharpVisionVersion>
   </PropertyGroup>
 
   <ItemGroup>

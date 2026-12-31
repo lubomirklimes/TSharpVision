@@ -71,7 +71,20 @@ public sealed class SdlDriverConfiguration : IConfigurationSection
     /// <summary>Diagnostics output: "1" | "verbose". Null/empty = off.</summary>
     public string? Diagnostics { get; set; }
 
-    /// <summary>Loads SDL option values from the supplied section; missing keys reset their corresponding values to null.</summary>
+    /// <summary>
+    /// The icon of the window. Default: none is set, and the window looks as before. Both drivers; a window that belongs to a host is
+    /// never changed, and themes have no influence.
+    /// </summary>
+    /// <remarks>
+    /// Only code can set it. An application that reads its settings from a <c>.cfg</c> file sets it there where it is constructed,
+    /// before <see cref="TApplication"/>: <c>ScreenDriverFactory.RegisterConfigSection&lt;SdlDriverConfiguration&gt;().WindowIcon = icon;</c>
+    /// </remarks>
+    public SdlWindowIcon? WindowIcon { get; set; }
+
+    /// <summary>
+    /// Loads SDL option values from the supplied section; missing keys reset their corresponding values to null.
+    /// <see cref="WindowIcon"/> is no value of a file and stays.
+    /// </summary>
     public void Bind(IReadOnlyDictionary<string, string> rawValues)
     {
         PresentMode   = rawValues.GetValueOrDefault("presentMode");

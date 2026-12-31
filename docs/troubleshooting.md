@@ -42,4 +42,4 @@ Use NuGet restore/publish to supply matching files. Avoid absolute paths into a 
 
 ## Package version cannot be found
 
-Confirm the version exists on your configured feed; NuGet.org carries published releases only, and local or prerelease builds may exist only on your own feed. A preview is found only when its version is named or `--prerelease` is given. If using local nupkg files, register their directory and keep nuget.org available for SDL3-CS dependencies.
+Confirm the version exists on your configured feed; NuGet.org carries published releases only, and local or prerelease builds may exist only on your own feed. A prerelease is found only when its version is named or `--prerelease` is given. If using local nupkg files, register their directory and keep nuget.org available for SDL3-CS dependencies.

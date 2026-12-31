@@ -129,3 +129,19 @@ TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.Style.get -> string?
 TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.Style.set -> void
 TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.ThemesDirectory.get -> string?
 TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.ThemesDirectory.set -> void
+TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.WindowIcon.get -> TSharpVision.Drivers.SDL.SdlWindowIcon?
+TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.WindowIcon.set -> void
+TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.FileDragAvailability.get -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.FilesDropped -> System.EventHandler<TSharpVision.Drivers.FilesDroppedEventArgs!>?
+TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.StartFileDrag(System.Collections.Generic.IReadOnlyList<string!>! paths, TSharpVision.Drivers.FileDragEffects allowedEffects = TSharpVision.Drivers.FileDragEffects.Copy) -> TSharpVision.Drivers.FileDragResult
+TSharpVision.Drivers.SDL.SDLDriver.FileDragAvailability.get -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.SDL.SDLDriver.FilesDropped -> System.EventHandler<TSharpVision.Drivers.FilesDroppedEventArgs!>?
+TSharpVision.Drivers.SDL.SDLDriver.StartFileDrag(System.Collections.Generic.IReadOnlyList<string!>! paths, TSharpVision.Drivers.FileDragEffects allowedEffects = TSharpVision.Drivers.FileDragEffects.Copy) -> TSharpVision.Drivers.FileDragResult
+TSharpVision.Drivers.SDL.SdlWindowIcon
+TSharpVision.Drivers.SDL.SdlWindowIcon.Images.get -> System.Collections.Generic.IReadOnlyList<TSharpVision.Drivers.PixelImage!>!
+const TSharpVision.Drivers.SDL.SdlWindowIcon.MaxImages = 16 -> int
+const TSharpVision.Drivers.SDL.SdlWindowIcon.MaxSize = 1024 -> int
+static TSharpVision.Drivers.SDL.SdlWindowIcon.FromFiles(params string![]! paths) -> TSharpVision.Drivers.SDL.SdlWindowIcon!
+static TSharpVision.Drivers.SDL.SdlWindowIcon.FromImages(params TSharpVision.Drivers.PixelImage![]! images) -> TSharpVision.Drivers.SDL.SdlWindowIcon!
+static TSharpVision.Drivers.SDL.SdlWindowIcon.FromPng(params byte[]![]! images) -> TSharpVision.Drivers.SDL.SdlWindowIcon!
+static TSharpVision.Drivers.SDL.SdlWindowIcon.FromResources(System.Reflection.Assembly! assembly, params string![]! names) -> TSharpVision.Drivers.SDL.SdlWindowIcon!

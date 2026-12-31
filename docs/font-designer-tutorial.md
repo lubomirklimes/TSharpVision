@@ -15,7 +15,7 @@ copy <repo>\tools\TSharpVision.FontDesigner\Samples\tsharpvision-sample.tvf .
 ```
 
 `svfd` is the Font Designer, a [.NET tool](tools.md#theme-designer-and-font-designer):
-`dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.2`. `<repo>` is a clone of the repository;
+`dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-rc.1`. `<repo>` is a clone of the repository;
 the [sample font](../tools/TSharpVision.FontDesigner/Samples/tsharpvision-sample.tvf) can also be downloaded alone. Exit code `0` means success; `3` means the
 command ran and found what you asked it to check missing (see [Exit codes](font-designer-cli.md#exit-codes)).
 

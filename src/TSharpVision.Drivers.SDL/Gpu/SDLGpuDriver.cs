@@ -32,7 +32,8 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
 
     private bool _attached;
     private bool _dirty = true;
-    private bool _disposedValue;
+    private bool _sdlStarted; // by this instance, which then also ends it
+    private IClipboardService? _clipboardService;
     private bool _diagnosticsEnabled;
 
     // Dirty-rect tracking (cell coordinates, inclusive bounds).
@@ -177,14 +178,13 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             return;
         }
 
-        bool sdlInitialized = false;
         try
         {
             // The typed [graphics] fontFit; the configuration loader already rejected invalid values.
             FontFit = ScreenDriverFactory.Configuration?.Graphics.FontFit ?? FontFitMode.Condense;
 
             initializeVideo();
-            sdlInitialized = true;
+            _sdlStarted = true;
 
             // HighPixelDensity: on a Retina / HiDPI display the swapchain gets the native backing
             // resolution instead of a 1× surface the compositor would magnify.
@@ -204,6 +204,9 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 throw new InvalidOperationException($"SDL window creation failed: {SDL3.SDL.GetError()}");
             }
 
+            _windowId = SDL3.SDL.GetWindowID(_window);
+            ScreenDriverFactory.RegisterConfigSection<SdlDriverConfiguration>().WindowIcon?.Apply(_window);
+
             SDLGpuOptions options = CreateRenderer();
 
             // Size the window so its drawable holds exactly the default grid of drawable cells.
@@ -222,9 +225,10 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
 
             _textInputArea.Forget();
             SDL3.SDL.StartTextInput(_window);
-            ClipboardService.Current = new SdlClipboardService();
+            ClipboardService.InstallForDriver(_clipboardService = new SdlClipboardService());
 
             _idleWait.Initialize();
+            _ownerThread = Environment.CurrentManagedThreadId;
             _attached = true;
             TScreen.ScreenWidth  = _cols;
             TScreen.ScreenHeight = _rows;
@@ -236,7 +240,10 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             _gpuRenderer?.Dispose();
             _gpuRenderer = null;
             if (_window != IntPtr.Zero) { try { SDL3.SDL.DestroyWindow(_window); } catch { } _window = IntPtr.Zero; }
-            if (sdlInitialized) { try { SdlVideoStartup.QuitAfterFailedStart(); } catch { } }
+            if (_sdlStarted) { try { SdlVideoStartup.QuitAfterFailedStart(); } catch { } _sdlStarted = false; }
+            RemoveClipboard();
+            _windowId = 0;
+            _ownerThread = 0;
             _attached = false;
             string message = $"{GetType().Name} initialization failed: {SdlNativeLibraryFailure.Describe(ex)}";
             // Everything this attempt started is released above, so a missing GPU device or swapchain lets automatic
@@ -442,6 +449,8 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             {
                 var kind = type == SDL3.SDL.EventType.MouseButtonDown
                     ? SdlMouseEventKind.Down : SdlMouseEventKind.Up;
+                byte changedButton = SdlMouseTranslator.TranslateButton(e.Button.Button);
+                if (_fileDrag.Takes(changedButton, kind == SdlMouseEventKind.Down)) break;
                 var (bx, by) = _scale.WindowToPixel(e.Button.X, e.Button.Y);
                 // Styled pointer routing (a no-op in classic mode): the first press picks the offset from the
                 // drawn gadget geometry, every event of the press uses it (capture).
@@ -449,7 +458,6 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 var mev = SdlMouseTranslator.MakeEvent(
                     kind, e.Button.Button, cell.x, cell.y, e.Button.Clicks,
                     controlKeyState: _modifierTranslator.LogicalState);
-                byte changedButton = SdlMouseTranslator.TranslateButton(e.Button.Button);
                 if (kind == SdlMouseEventKind.Down)
                     _heldButtons |= changedButton;
                 else
@@ -515,6 +523,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 break;
 
             default:
+                if (ProcessDropEvent(e)) break;
                 if (_diagnosticsEnabled)
                     Console.Error.WriteLine(
                         $"[SDLGpu] unhandled SDL event type=0x{e.Type:X8} ({type})");
@@ -766,6 +775,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         // From another thread than the window's, or while a frame is drawn: refused before anything is stopped, so that it
         // can still be done properly.
         _gpuRenderer?.AssertCanClose();
+        _fileDrag.ThrowIfRunning();
         _idleWait.Stop();
         TEventQueue.Wake();
         _graphicsLayers.Clear();
@@ -783,10 +793,27 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         if (_window != IntPtr.Zero) SDL3.SDL.StopTextInput(_window);
         SdlNativeCalls.Record("SDL_DestroyWindow");
         if (_window != IntPtr.Zero) { SDL3.SDL.DestroyWindow(_window); _window = IntPtr.Zero; }
-        SdlNativeCalls.Record("SDL_Quit");
-        SDL3.SDL.Quit();
+        if (_sdlStarted)
+        {
+            SdlNativeCalls.Record("SDL_Quit");
+            SDL3.SDL.Quit();
+            _sdlStarted = false;
+        }
         _attached = false;
-        ClipboardService.Reset();
+        _ownerThread = 0;
+        _windowId = 0;
+        _heldButtons = 0;
+        _pointerCaptured = false;
+        _captureDx = _captureDy = 0;
+        _fileDrag.Reset();
+        _fileDrops.Discard();
+        RemoveClipboard();
+    }
+
+    private void RemoveClipboard()
+    {
+        ClipboardService.RemoveForDriver(_clipboardService);
+        _clipboardService = null;
     }
 
     /// <summary>Accepts a logical screen-mode request without changing this backend's display mode.</summary>
@@ -912,6 +939,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         // A keypad press whose drain brought no text commit types nothing.
         PublishPendingKeypadPress();
         FlushPendingMotion();
+        _fileDrag.EventsRead(_window);
     }
 
     /// <summary>
@@ -936,17 +964,16 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         return true;
     }
 
-    /// <summary>Shuts down the backend during resource disposal.</summary>
+    /// <summary>Shuts the backend down when <paramref name="disposing"/>; nothing can be done from a finalizer's thread.</summary>
     protected virtual void Dispose(bool disposing)
     {
-        if (!_disposedValue)
-        {
-            if (disposing) { /* managed state disposed via Shutdown */ }
-            _disposedValue = true;
-        }
+        if (disposing) Shutdown();
     }
 
-    /// <summary>Shuts down the backend and releases its display and input resources.</summary>
+    /// <summary>
+    /// Shuts the driver down (<see cref="Shutdown"/>) if it still runs. It can be called again, and the driver can be started
+    /// again afterwards. Like <see cref="Shutdown"/> it belongs to the thread of the window.
+    /// </summary>
     public void Dispose()
     {
         Dispose(disposing: true);

@@ -24,6 +24,8 @@ A modal `cmClose` follows modal semantics by ending with cancellation; it does n
 
 Program/runtime shutdown also restores the selected host driver, console/terminal state, and registered services where supported.
 
+`Dispose` of a screen driver is the same as its `Shutdown`: it closes the window or restores the terminal. It may be called in any state and any number of times, a driver that never started included, and a driver may be initialized again afterwards. The SDL drivers have to be shut down on the thread that started them, and not from within a file drag; both throw `InvalidOperationException`. A driver in the window of a host never releases what belongs to the host. The framework calls `Shutdown` itself; only an application that initializes a driver on its own has to.
+
 ## One run after another
 
 `TSharpVisionRuntime.Run` may be called again after it has returned or thrown. There is still one active user interface in a process: a second `Run` while the first is running is not supported.

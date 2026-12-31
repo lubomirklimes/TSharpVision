@@ -18,9 +18,22 @@
 // them only through Core's public TDisplay.PresentationThemes capability.
 //   set TSHARPVISION_DRIVER=SDLGpuDriver
 //   set TSHARPVISION_SDLGPU_STYLE=modern-dark         (optional startup theme)
+// Dragging files to other applications (Demo > Views and tools > File drag and drop) needs the [STAThread] below on Windows.
 using TSharpVision;
+using TSharpVision.Drivers;
+using TSharpVision.Drivers.SDL;
+using TSharpVision.Drivers.SDL.Config;
 using TSharpVision.Samples.TVDemo;
 
-TVDemoApp.ThemeControllerFactory = PresentationThemeController.TryCreate;
-return TSharpVisionRuntime.Run(() => new TVDemoApp());
-
+internal static class Program
+{
+    [STAThread]
+    private static int Main()
+    {
+        // The icon of an SDL window. That of TVDemo.exe and its shortcuts is <ApplicationIcon> in the project file.
+        ScreenDriverFactory.RegisterConfigSection<SdlDriverConfiguration>().WindowIcon = SdlWindowIcon.FromResources(
+            typeof(Program).Assembly, "TVDemo-16.png", "TVDemo-32.png", "TVDemo-48.png", "TVDemo-64.png", "TVDemo-128.png", "TVDemo-256.png");
+        TVDemoApp.ThemeControllerFactory = PresentationThemeController.TryCreate;
+        return TSharpVisionRuntime.Run(() => new TVDemoApp());
+    }
+}

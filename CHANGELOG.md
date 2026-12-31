@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.0-rc.1
+
+The release candidate of 2.0. Applications written for 2.0.0-preview.2 need no change; update all TSharpVision packages together. The public API is complete: until 2.0.0 only defects are corrected. UI automation (`TSVAUTO001`), theme documents (`TSVTHEME001`) and help page colours (`TSVHELP001`) stay preview APIs in 2.0.0 as well; see [Preview APIs](docs/migration-1.5-to-2.0.md#preview-apis).
+
+Windows x64 is the supported desktop platform. macOS and Linux desktops stay a preview: dropping files and the window icon have not been tried on a real one; see [Platform support](docs/platform-support.md).
+
+### Added
+
+- Files dragged to and from other applications in both SDL drivers, through two optional driver interfaces: `IFileDragDriver` drags local files out of the window, and `IFileDropDriver` reports files dropped on it, all of one drop together and with the cell where the system tells it. Dragging out works on Windows, needs `[STAThread]` on `Main` and starts while the left button is held; it offers to copy and optionally to link, never to move. A driver inside the window of another program has neither. See [Files dragged to and from other applications](docs/drag-and-drop.md).
+- `SdlDriverConfiguration.WindowIcon` and `SdlWindowIcon`: an icon for the SDL window, from PNG files or embedded resources in several sizes. The icon of the Windows executable is set with `<ApplicationIcon>` in the project of the application, as before. See [The icon of an application](docs/application-icon.md).
+- TVDemo: **Demo > Views and tools > File drag and drop**, and an icon for its window and its Windows executable.
+
+### Changed
+
+- A clipboard service that the application sets before `Run` stays: a driver no longer replaces it when it starts, nor removes one that the application set meanwhile. `ClipboardService.Reset()` gives the choice back to the driver. See [Clipboard](docs/drivers.md#clipboard).
+
+### Fixed
+
+- `Dispose` of `SDLDriver` and `SDLGpuDriver` shuts the driver down, as that of the console and terminal drivers does. Before, it left the window and SDL open.
+
 ## 2.0.0-preview.2
 
 The second preview of 2.0. It lets views that draw themselves take part in the Light and Dark themes. Applications and controls written for 2.0.0-preview.1 need no change; update all TSharpVision packages together.

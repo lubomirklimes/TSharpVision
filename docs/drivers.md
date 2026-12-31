@@ -164,6 +164,10 @@ A program that uses it all the same owns SDL and its hints; the driver sets none
 - Set `SDL_MAC_PRESS_AND_HOLD` to `0` before `SDL_Init` if held letters should repeat.
 - A program that draws its own picture only on demand should present it once more after a window edge was dragged.
 
+### Files and the icon of the window
+
+Both SDL drivers can exchange files with other applications by dragging; see [Files dragged to and from other applications](drag-and-drop.md). `SdlDriverConfiguration.WindowIcon` gives the window an icon; see [The icon of an application](application-icon.md).
+
 ### Display presets and pixel graphics
 
 `SDLGpuDriver` can also recolour its output with a physical palette (`Default`, the classic VGA mapping, or a green, amber or grayscale monitor) and apply one display effect (`Scanlines`, `Glow`, `Curvature` or `ShadowMask`), selected with `[graphics] palette=` and `effect=` or at run time; see [physical palettes and display effects](views/display-presets.md).
@@ -406,7 +410,7 @@ To test an application without a screen, run it with `NullDriver` and drive it w
 
 ## Clipboard
 
-Each driver sets `ClipboardService.Current` when it starts:
+Each driver has a clipboard service of its own. It becomes `ClipboardService.Current` when the driver starts and goes away when it ends:
 
 | Driver | Clipboard |
 |---|---|
@@ -415,7 +419,7 @@ Each driver sets `ClipboardService.Current` when it starts:
 | `SDLDriver`, `SDLGpuDriver` | that of the system, through SDL |
 | `NullDriver` | none |
 
-An application can use another one, for example `InMemoryClipboardService` in a test or its own `IClipboardService`. The driver replaces a service that was set before it started, so set it in the constructor of the application: `ClipboardService.Current = new InMemoryClipboardService();`. How editors use it is in [Editors](editors/editor-architecture.md#clipboard).
+An application can use another one, for example `InMemoryClipboardService` in a test or its own `IClipboardService`. Set it before `Run` or at any time later: `ClipboardService.Current = new InMemoryClipboardService();`. A service that the application has set stays, whatever drivers start and end, until the application sets another one. `ClipboardService.Reset()` leaves the choice to the driver again; that takes effect when the next driver starts. To have no clipboard at all, set a `NullClipboardService` of your own. How editors use it is in [Editors](editors/editor-architecture.md#clipboard).
 
 ## Idle wait and application deadlines
 

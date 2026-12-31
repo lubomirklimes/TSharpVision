@@ -332,3 +332,38 @@ TSharpVision.Config.TSharpVisionConfiguration.DriverSections.init -> void
 TSharpVision.Drivers.DriverStartupFallbackException
 TSharpVision.Drivers.DriverStartupFallbackException.DriverStartupFallbackException(string! message, string? fallbackDriver = null, System.Exception? innerException = null) -> void
 TSharpVision.Drivers.DriverStartupFallbackException.FallbackDriver.get -> string?
+TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragAvailability.Available = 0 -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragAvailability.Busy = 5 -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragAvailability.NoPressedButton = 6 -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragAvailability.NotInitialized = 2 -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragAvailability.NotSupported = 1 -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragAvailability.RequiresSta = 4 -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragAvailability.WrongThread = 3 -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragEffects
+TSharpVision.Drivers.FileDragEffects.Copy = 1 -> TSharpVision.Drivers.FileDragEffects
+TSharpVision.Drivers.FileDragEffects.Link = 2 -> TSharpVision.Drivers.FileDragEffects
+TSharpVision.Drivers.FileDragEffects.None = 0 -> TSharpVision.Drivers.FileDragEffects
+TSharpVision.Drivers.FileDragResult
+TSharpVision.Drivers.FileDragResult.Availability.get -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.FileDragResult.Effect.get -> TSharpVision.Drivers.FileDragEffects
+TSharpVision.Drivers.FileDragResult.FileDragResult() -> void
+TSharpVision.Drivers.FileDragResult.FileDragResult(TSharpVision.Drivers.FileDragStatus status, TSharpVision.Drivers.FileDragEffects effect = TSharpVision.Drivers.FileDragEffects.None, TSharpVision.Drivers.FileDragAvailability availability = TSharpVision.Drivers.FileDragAvailability.Available) -> void
+TSharpVision.Drivers.FileDragResult.Status.get -> TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FileDragStatus.Cancelled = 4 -> TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FileDragStatus.Dropped = 2 -> TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FileDragStatus.Failed = 5 -> TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FileDragStatus.InvalidFiles = 1 -> TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FileDragStatus.NotAccepted = 3 -> TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FileDragStatus.Unavailable = 0 -> TSharpVision.Drivers.FileDragStatus
+TSharpVision.Drivers.FilesDroppedEventArgs
+TSharpVision.Drivers.FilesDroppedEventArgs.FilesDroppedEventArgs(System.Collections.Generic.IEnumerable<string!>! paths, TSharpVision.TPoint? position) -> void
+TSharpVision.Drivers.FilesDroppedEventArgs.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+TSharpVision.Drivers.FilesDroppedEventArgs.Position.get -> TSharpVision.TPoint?
+TSharpVision.Drivers.IFileDragDriver
+TSharpVision.Drivers.IFileDragDriver.FileDragAvailability.get -> TSharpVision.Drivers.FileDragAvailability
+TSharpVision.Drivers.IFileDragDriver.StartFileDrag(System.Collections.Generic.IReadOnlyList<string!>! paths, TSharpVision.Drivers.FileDragEffects allowedEffects = TSharpVision.Drivers.FileDragEffects.Copy) -> TSharpVision.Drivers.FileDragResult
+TSharpVision.Drivers.IFileDropDriver
+TSharpVision.Drivers.IFileDropDriver.FilesDropped -> System.EventHandler<TSharpVision.Drivers.FilesDroppedEventArgs!>?
+override TSharpVision.Drivers.FileDragResult.ToString() -> string!

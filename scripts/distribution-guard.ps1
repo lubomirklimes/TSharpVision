@@ -27,7 +27,7 @@ $script:RepositoryBinaries = @(
     'tools/TSharpVision.FontDesigner/Samples/Production/tall.tvf'
     'tools/TSharpVision.FontDesigner/Samples/tsharpvision-sample.tvf')
 
-# Every embedded resource of the assemblies built here, and the folder of the file it is made from.
+# Every embedded resource of the assemblies built here, and the folder of the file it is made from. Others are named one by one.
 $script:EmbeddedResources = @{
     'TSharpVision' = @{ Prefix = 'TSharpVision.Localization.'; Folder = 'resources/localization'; Files = @(
         'tsharpvision_cs.tvr', 'tsharpvision_de.tvr', 'tsharpvision_en.tvr', 'tsharpvision_es.tvr'
@@ -39,7 +39,15 @@ $script:EmbeddedResources = @{
     'TSharpVision.CodeEditor' = @{ Prefix = 'TSharpVision.CodeEditor.Syntax.TextMate.Grammars.'
         Folder = 'extensions/TSharpVision.CodeEditor/Syntax/TextMate/Grammars'; Files = @('toml.tmLanguage.json') }
     'TSharpVision.Samples.TVDemo' = @{ Prefix = 'TSharpVision.Samples.TVDemo.'
-        Folder = 'samples/TSharpVision.Samples.TVDemo/Unicode'; Files = @('CharacterNames.txt.gz') }
+        Folder = 'samples/TSharpVision.Samples.TVDemo/Unicode'; Files = @('CharacterNames.txt.gz')
+        Others = @{
+            'TVDemo-16.png' = 'samples/TSharpVision.Samples.TVDemo/Assets/TVDemo-16.png'
+            'TVDemo-32.png' = 'samples/TSharpVision.Samples.TVDemo/Assets/TVDemo-32.png'
+            'TVDemo-48.png' = 'samples/TSharpVision.Samples.TVDemo/Assets/TVDemo-48.png'
+            'TVDemo-64.png' = 'samples/TSharpVision.Samples.TVDemo/Assets/TVDemo-64.png'
+            'TVDemo-128.png' = 'samples/TSharpVision.Samples.TVDemo/Assets/TVDemo-128.png'
+            'TVDemo-256.png' = 'samples/TSharpVision.Samples.TVDemo/Assets/TVDemo-256.png'
+        } }
 }
 
 # A version that may be published: a release, or a numbered alpha, beta, preview or rc. Never a development version
@@ -65,7 +73,11 @@ function Test-RepositoryCopy([byte[]] $Bytes, [string] $File) {
 function Get-AssemblyProblems([string] $Name, [byte[]] $Bytes) {
     $assembly = [IO.Path]::GetFileNameWithoutExtension($Name)
     $table = $script:EmbeddedResources[$assembly]
-    $missing = [Collections.Generic.HashSet[string]]::new([string[]] @(if ($table) { $table.Files | ForEach-Object { $table.Prefix + $_ } }))
+    $missing = [Collections.Generic.Dictionary[string, string]]::new() # the resource and its file
+    if ($table) {
+        foreach ($file in $table.Files) { $missing[$table.Prefix + $file] = "$($table.Folder)/$file" }
+        if ($table.Contains('Others')) { foreach ($resourceName in $table.Others.Keys) { $missing[$resourceName] = $table.Others[$resourceName] } }
+    }
     $pe = [System.Reflection.PortableExecutable.PEReader]::new([IO.MemoryStream]::new($Bytes))
     try {
         $reader = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
@@ -75,17 +87,18 @@ function Get-AssemblyProblems([string] $Name, [byte[]] $Bytes) {
         foreach ($handle in $reader.ManifestResources) {
             $resource = $reader.GetManifestResource($handle)
             $resourceName = $reader.GetString($resource.Name)
-            if (-not $missing.Remove($resourceName)) { $problem = 'is not expected' }
+            $source = $null
+            if (-not $missing.Remove($resourceName, [ref] $source)) { $problem = 'is not expected' }
             elseif (-not $resource.Implementation.IsNil) { $problem = 'is in another file' }
             else {
                 $blob = $section.GetReader([int] $resource.Offset, $section.Length - [int] $resource.Offset)
                 $data = $blob.ReadBytes($blob.ReadInt32())
-                if (Test-RepositoryCopy $data "$($table.Folder)/$($resourceName.Substring($table.Prefix.Length))") { continue }
+                if (Test-RepositoryCopy $data $source) { continue }
                 $problem = 'differs from the repository'
             }
             "${Name}: the embedded $resourceName $problem"
         }
-        foreach ($resourceName in $missing) { "$Name does not embed $resourceName" }
+        foreach ($resourceName in $missing.Keys) { "$Name does not embed $resourceName" }
     }
     finally { $pe.Dispose() }
 }

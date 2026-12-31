@@ -14,7 +14,6 @@ public partial class SDLGpuDriver
 
     private bool _hostedActive, _hostedPointerInside, _hostTextInput;
     private IntPtr _hostCursor;
-    private IClipboardService? _hostClipboard;
     private readonly HashSet<SDL3.SDL.Scancode> _hostedKeys = []; // pressed for the interface
     private (SDL3.SDL.Rect Area, int Cursor)? _hostTextInputArea;
     private bool _hostsRepeat; // the last key press was the repeat of a key held for the host
@@ -31,8 +30,7 @@ public partial class SDLGpuDriver
             _scale = HostedScale(host);
             (_cols, _rows) = _metrics.GridForDrawable(_scale.PixelWidth, _scale.PixelHeight);
             _gpuRenderer.HostedSize = (_scale.PixelWidth, _scale.PixelHeight);
-            _hostClipboard = ClipboardService.Current;
-            ClipboardService.Current = new SdlClipboardService();
+            ClipboardService.InstallForDriver(_clipboardService = new SdlClipboardService());
             _attached = true;
             TScreen.ScreenWidth = _cols;
             TScreen.ScreenHeight = _rows;
@@ -44,7 +42,7 @@ public partial class SDLGpuDriver
             _gpuRenderer = null;
             _window = IntPtr.Zero;
             _attached = false;
-            RestoreClipboard();
+            RemoveClipboard();
             throw new InvalidOperationException($"{GetType().Name} could not start in its host: {ex.Message}", ex);
         }
     }
@@ -203,12 +201,6 @@ public partial class SDLGpuDriver
         _gpuRenderer = null;
         _window = IntPtr.Zero; // the host's, and so are SDL and the device
         _attached = false;
-        RestoreClipboard();
-    }
-
-    private void RestoreClipboard()
-    {
-        if (_hostClipboard != null) ClipboardService.Current = _hostClipboard;
-        _hostClipboard = null;
+        RemoveClipboard();
     }
 }

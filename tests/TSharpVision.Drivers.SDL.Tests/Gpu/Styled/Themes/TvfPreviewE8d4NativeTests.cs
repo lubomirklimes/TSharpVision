@@ -18,7 +18,7 @@ public sealed class TvfPreviewE8d4NativeTests
     private sealed record Shot(GpuFrameCapture Frame, GpuEmbeddedFrame? Preview, int FaceBuilds, long FontBuilds);
 
     [NativeGpuFact]
-    public void An_unsaved_tvf_at_1x() => Run(160, 48, 1);
+    public void An_unsaved_tvf_at_the_density_of_the_window() => Run(160, 48, 0);
 
     [NativeGpuFact] // 26 rows: the capture limit is 16 MiB
     public void An_unsaved_tvf_at_2x() => Run(120, 26, 2);
@@ -38,7 +38,7 @@ public sealed class TvfPreviewE8d4NativeTests
             driver.Initialize();
             driver.SetGridSize(columns, rows);
             SDLGpuRenderer renderer = driver.RendererForTesting!;
-            if (density != 1) renderer.RequestPixelDensity(density);
+            density = renderer.UseDensity(density);
             string file = Path.Combine(files.Theme(Path.Combine("themes", "brand"),
                 ThemeTestFiles.Json("brand", "modern-dark", name: "Brand")), "theme.json");
 
@@ -105,8 +105,7 @@ public sealed class TvfPreviewE8d4NativeTests
                 {
                     h.Do(() =>
                     {
-                        pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * columns),
-                            (uint)(renderer.CellHeight * rows), TimeSpan.FromSeconds(10));
+                        pending = renderer.RequestGridCapture(columns, rows);
                         h.App.Redraw();
                     }, "request " + name);
                     h.Do(() =>
@@ -144,8 +143,8 @@ public sealed class TvfPreviewE8d4NativeTests
         Assert.Equal(0, outside);
         Assert.True(inside > 500, $"{inside} changed pixels");
 
-        AssertIsThatFont(shots["candidate"], font, density);
-        AssertIsThatFont(shots["unsaved"], font, density);
+        AssertIsThatFont(shots["candidate"], font);
+        AssertIsThatFont(shots["unsaved"], font);
     }
 
     private static (long Inside, long Outside) Changed(Shot from, Shot to, int columns, int rows)
@@ -165,12 +164,11 @@ public sealed class TvfPreviewE8d4NativeTests
     }
 
     // The surface is what an application in that theme draws with the font as a file.
-    private static void AssertIsThatFont(Shot shot, string font, int density)
+    private static void AssertIsThatFont(Shot shot, string font)
     {
         GpuEmbeddedFrame preview = shot.Preview!;
         GpuEmbeddedContent content = preview.Content;
-        using var alone = NativeThemeSession.Open();
-        if (density != 1) alone.Renderer.RequestPixelDensity(density);
+        using var alone = NativeThemeSession.Open(content.Geometry.Density);
         alone.Renderer.SetCursor(content.CaretX, content.CaretY, content.CaretType);
         alone.Renderer.SetStyledHover(-1, -1);
         alone.Renderer.StyledEnabled = true;

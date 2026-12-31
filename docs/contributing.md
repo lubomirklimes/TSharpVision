@@ -20,6 +20,8 @@ pwsh ./scripts/run-tests.ps1 -Framework net11.0 -BuildDirectory artifacts/build-
 
 `aot-smoke.ps1`, `aot-styled-smoke.ps1`, `aot-automation-smoke.ps1` and `portable-consumer-smoke.ps1` take the same `-Framework`.
 
+`portable-consumer-smoke.ps1 -PackageDirectory <folder>` also takes the signed packages of a release, downloaded from nuget.org. It compares the content hash that NuGet resolved, which leaves the signature out, and checks the signature with `dotnet nuget verify`. `scripts/package-identity-tests.ps1` tests that comparison.
+
 `scripts/validate-doc-snippets.ps1` compiles the C# examples of the README files and of `docs`. A block that starts with a `using` directive counts as a complete example and must compile; other blocks are listed as skipped. By default the examples use the projects; `-PackageDirectory <folder>` uses packages.
 
 ## Tests
@@ -27,6 +29,16 @@ pwsh ./scripts/run-tests.ps1 -Framework net11.0 -BuildDirectory artifacts/build-
 `tests/TSharpVision.Tests` covers the framework. It references only the framework, the extensions and
 `TSharpVision.TestSupport`. The drivers, the other extensions and the tools have test projects of their own beside it. The tests that open
 real GPU windows are skipped unless `TSV_NATIVE_GPU_TESTS` is `1`.
+
+macOS allows windows on the main thread only, and xUnit runs tests on others, so `dotnet test` skips these tests there in any case. A
+console program runs the same tests one after another on its main thread, in the density of the display:
+
+```shell
+dotnet run --project tests/TSharpVision.Drivers.SDL.NativeRunner -c Release
+dotnet run --project tests/TSharpVision.Drivers.SDL.NativeRunner -c Release -- --filter IdleWindow --repeat 5
+```
+
+It needs a signed-in desktop, opens windows, and ends with exit code 1 when a test failed. `--list` names the tests.
 
 ```shell
 dotnet test tests/TSharpVision.Tests/TSharpVision.Tests.csproj -c Release --results-directory TestResults/framework/<run-id>

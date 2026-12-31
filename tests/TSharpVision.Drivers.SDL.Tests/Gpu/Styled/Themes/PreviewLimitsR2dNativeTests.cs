@@ -438,7 +438,7 @@ public sealed class PreviewLimitsR2dNativeTests(ITestOutputHelper output)
             if (done?.Invoke() == true) return;
             driver.ServiceGridState();
             PixelGraphicsSynchronization.BeforePresent(h.App);
-            pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * Columns), (uint)(renderer.CellHeight * Rows), TimeSpan.FromSeconds(10));
+            pending = renderer.RequestGridCapture(Columns, Rows);
             h.App.Redraw();
         }, "request a frame");
         h.Do(() =>

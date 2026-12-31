@@ -12,12 +12,18 @@ public sealed class NativeGpuFactAttribute : FactAttribute
 {
     public const string EnvironmentVariable = "TSV_NATIVE_GPU_TESTS";
 
-    public NativeGpuFactAttribute() => Skip = SkipReason(OperatingSystem.IsMacOS(), Environment.GetEnvironmentVariable(EnvironmentVariable))!;
+    public NativeGpuFactAttribute() => Skip = SkipReason(OperatingSystem.IsMacOS(), Environment.GetEnvironmentVariable(EnvironmentVariable), OnMainThread)!;
 
-    /// <summary>Why native window tests do not run here, or null. macOS: never, whatever the variable says.</summary>
-    internal static string? SkipReason(bool macOS, string? value) =>
-        macOS ? "Native window test: xUnit runs tests on worker threads, and Cocoa refuses windows and events outside the process's main " +
-                "thread. Use the probes instead: scripts/aot-styled-smoke.ps1 and scripts/aot-smoke.ps1 -Sdl -Driver sdlgpu."
+    /// <summary>Set by TSharpVision.Drivers.SDL.NativeRunner, which runs these tests on the main thread. Never under xUnit.</summary>
+    internal static bool OnMainThread { get; set; }
+
+    /// <summary>
+    /// Why native window tests do not run here, or null. macOS: only in the native runner, whatever the variable says.
+    /// </summary>
+    internal static string? SkipReason(bool macOS, string? value, bool onMainThread = false) =>
+        macOS && !onMainThread
+            ? "Native window test: xUnit runs tests on worker threads, and Cocoa refuses windows and events outside the process's main " +
+              "thread. Run them with: dotnet run --project tests/TSharpVision.Drivers.SDL.NativeRunner."
         : value != "1" ? $"Native SDL_GPU test: set {EnvironmentVariable}=1 on a machine with a GPU."
         : null;
 }

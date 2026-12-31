@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs the native window tests of TSharpVision.Drivers.SDL.Tests on the main thread of the process, which macOS wants
+       and xUnit cannot give. Not a test project of its own: dotnet test passes it over. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TSharpVision.Drivers.SDL.Tests\TSharpVision.Drivers.SDL.Tests.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -73,7 +73,7 @@ public sealed class StyledDriverNativeTests
 
             // Capture what the loop presents next: styled, real backend.
             uint cols = TScreen.ScreenWidth, rows = TScreen.ScreenHeight;
-            var pending = r.RequestCaptureForTesting((uint)(r.CellWidth * cols), (uint)(r.CellHeight * rows), TimeSpan.FromSeconds(10));
+            var pending = r.RequestGridCapture(cols, rows);
             driver.SetStyledTheme(StyledTheme.Dark);   // scene-only change: invalidate + present
             Pass(app, 3);
             Assert.True(r.Completes(pending), "capture timed out");

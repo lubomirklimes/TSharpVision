@@ -24,23 +24,25 @@ public sealed class ThemeLivePreviewE8cNativeTests
     private sealed record Shot(string Name, GpuFrameCapture Frame, GpuEmbeddedFrame? Preview, long Renders, long FontBuilds);
 
     [NativeGpuFact]
-    public void Preview_120x37_at_1x() => Run(120, 37, 1, "modern-light");
+    public void Preview_120x37() => Run(120, 37, 0, "modern-light");
 
     [NativeGpuTheory]
     [AtariInlineData("atari-8")]
-    public void Preview_120x37_at_1x_with_an_Atari_font(string font) => Run(120, 37, 1, "modern-light", font);
-
-    [NativeGpuFact] // 26 rows: the capture limit is 16 MiB
-    public void Preview_120x26_at_2x() => Run(120, 26, 2, "modern-light");
+    public void Preview_120x37_with_an_Atari_font(string font) => Run(120, 37, 0, "modern-light", font);
 
     [NativeGpuFact]
-    public void Preview_80x25_at_1x_from_a_dark_editor() => Run(80, 25, 1, "modern-dark");
+    public void Preview_120x26_at_2x() => Run(120, 26, 2, "modern-light");
+
+    [NativeGpuTheory]
+    [InlineData(0)]
+    [InlineData(1)] // also on a display of another density
+    public void Preview_80x25_from_a_dark_editor(int density) => Run(80, 25, density, "modern-dark");
 
     [NativeGpuFact]
     public void Preview_80x25_at_2x() => Run(80, 25, 2, "modern-light");
 
     [NativeGpuFact]
-    public void Preview_120x26_at_1x_from_a_classic_editor() => Run(120, 26, 1, "classic");
+    public void Preview_120x26_from_a_classic_editor() => Run(120, 26, 0, "classic");
 
     [NativeGpuFact]
     public void A_font_that_will_not_open_is_reported_and_reopening_leaks_no_surface()
@@ -103,8 +105,7 @@ public sealed class ThemeLivePreviewE8cNativeTests
                 Task<GpuFrameCapture>? pending = null;
                 h.Do(() =>
                 {
-                    pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * TScreen.ScreenWidth),
-                        (uint)(renderer.CellHeight * TScreen.ScreenHeight), TimeSpan.FromSeconds(10));
+                    pending = renderer.RequestGridCapture(TScreen.ScreenWidth, TScreen.ScreenHeight);
                     h.App.Redraw();
                 });
                 h.Do(() => Assert.True(renderer.Completes(pending!)));
@@ -133,7 +134,7 @@ public sealed class ThemeLivePreviewE8cNativeTests
             driver.Initialize();
             driver.SetGridSize(columns, rows);
             SDLGpuRenderer renderer = driver.RendererForTesting!;
-            if (density != 1) renderer.RequestPixelDensity(density);
+            density = renderer.UseDensity(density);
             string file = Path.Combine(files.Theme(Path.Combine("themes", "brand"),
                 ThemeTestFiles.Json("brand", "modern-dark", name: "Brand")), "theme.json");
             files.WriteFile("downloads", "mark.png", ThemeTestFiles.Png(48, 48, 0xFFC000FF));
@@ -231,13 +232,11 @@ public sealed class ThemeLivePreviewE8cNativeTests
             void Take(DesignerHarness h, string name)
             {
                 Task<GpuFrameCapture>? pending = null;
-                uint width = 0, height = 0;
                 for (int attempt = 0; attempt < 2; attempt++) // a density change applies with the first frame after it
                 {
                     h.Do(() =>
                     {
-                        (width, height) = ((uint)(renderer.CellWidth * columns), (uint)(renderer.CellHeight * rows));
-                        pending = renderer.RequestCaptureForTesting(width, height, TimeSpan.FromSeconds(10));
+                        pending = renderer.RequestGridCapture(columns, rows);
                         h.App.Redraw(); // a frame to present
                     }, "request " + name);
                     h.Do(() =>
@@ -310,12 +309,12 @@ public sealed class ThemeLivePreviewE8cNativeTests
         Assert.Equal(0, outside);
         Assert.True(inside > 1000, $"{inside} hostile pixels");
 
-        int compared = AssertSameAsAnApplicationInThatTheme(shots.Values, density);
+        int compared = AssertSameAsAnApplicationInThatTheme(shots.Values);
         _output.WriteLine($"E8C {backend} {look} {columns}x{rows} {density}x: {shots.Count} frames, {compared} surfaces equal a whole screen in that theme");
     }
 
     // The same renderer code path: the surface's cells and scene as a whole screen in the snapshot's theme.
-    private static int AssertSameAsAnApplicationInThatTheme(IEnumerable<Shot> shots, int density)
+    private static int AssertSameAsAnApplicationInThatTheme(IEnumerable<Shot> shots)
     {
         int compared = 0;
         foreach (Shot shot in shots)
@@ -338,8 +337,7 @@ public sealed class ThemeLivePreviewE8cNativeTests
                     SemiboldPath = File_(content.Theme.Typography.SemiboldPath),
                 },
             };
-            using var alone = NativeThemeSession.Open();
-            if (density != 1) alone.Renderer.RequestPixelDensity(density);
+            using var alone = NativeThemeSession.Open(content.Geometry.Density);
             alone.Renderer.SetCursor(content.CaretX, content.CaretY, content.CaretType);
             alone.Renderer.SetStyledHover(-1, -1);
             alone.Renderer.StyledEnabled = true;

@@ -78,8 +78,10 @@ public sealed class DriverPresentationNativeTests
         Assert.Equal((presented, skipped), (run.Renderer.FramesPresented, run.Renderer.FramesSkipped));
         Assert.True(run.Renderer.FrameWaiting);
         Assert.Equal(-1, run.Renderer.WorkDelayMilliseconds);
-        // No wake-ups for the waiting frame. A stray window event may end one sleep early, not all of them.
-        Assert.True(Enumerable.Range(0, 5).Max(_ => run.Sleep(150)) >= 120);
+        // No wake-ups for the waiting frame.
+        IdleLoop.AssertSleeps(run.Driver);
+        Assert.Equal((presented, skipped), (run.Renderer.FramesPresented, run.Renderer.FramesSkipped));
+        Assert.True(run.Renderer.FrameWaiting);
 
         char newest = '\0';
         run.Renderer.FrameConsumedForTesting = (cells, _) => newest = cells.GetChar(0, 0).Character;

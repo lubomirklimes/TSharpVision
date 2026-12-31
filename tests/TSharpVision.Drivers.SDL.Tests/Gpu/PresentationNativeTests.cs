@@ -24,10 +24,12 @@ public sealed class PresentationNativeTests(ITestOutputHelper output)
         public string? ErrorText, DeviceError;
         private IntPtr _open;
         private bool _openHoldsImage;
+        private static int s_rigs;
 
         public Rig(bool cpu = false, SDLGpuOptions? options = null, int failurePause = 100)
         {
             Assert.True(SDL3.SDL.Init(SDL3.SDL.InitFlags.Video), SDL3.SDL.GetError());
+            s_rigs++;
             _window = SDL3.SDL.CreateWindow("TV20-R3b presentation", 640, 320, 0);
             Assert.NotEqual(IntPtr.Zero, _window);
             GpuFrameCalls sdl = GpuFrameCalls.Sdl;
@@ -121,7 +123,11 @@ public sealed class PresentationNativeTests(ITestOutputHelper output)
                 SDL3.SDL.DestroyGPUDevice(device);
             }
             SDL3.SDL.DestroyWindow(_window);
-            SDL3.SDL.QuitSubSystem(SDL3.SDL.InitFlags.Video); // counted: another rig may be open
+            // The last rig ends SDL as the drivers do. SDL_QuitSubSystem alone, which is right while another rig is open, leaves
+            // the hint callback of Cocoa's keyboard behind (SDL 3.4.10): the next SDL_MAC_OPTION_AS_ALT then crashes in
+            // SDL_MacOptionAsAltChanged, and every driver sets that hint when it starts.
+            if (--s_rigs > 0) SDL3.SDL.QuitSubSystem(SDL3.SDL.InitFlags.Video);
+            else SDL3.SDL.Quit();
         }
     }
 
@@ -143,6 +149,22 @@ public sealed class PresentationNativeTests(ITestOutputHelper output)
         try { action(); }
         finally { Console.SetError(previous); }
         return log.ToString();
+    }
+
+    [NativeGpuFact]
+    public void The_last_rig_ends_SDL_and_its_hint_callbacks_so_that_a_driver_starts_after_it()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            using (new Rig())
+            {
+                using (new Rig()) { }
+                Assert.True(SDL3.SDL.SetHint(SDL3.SDL.Hints.MacOptionAsAlt, "both")); // only SDL_Quit forgets it
+                Assert.NotEqual((SDL3.SDL.InitFlags)0, SDL3.SDL.WasInit(SDL3.SDL.InitFlags.Video)); // the other one still draws
+            }
+            SdlLifetimeNativeTests.AssertEnded();
+            SdlLifetimeNativeTests.StartAndEnd(i % 2 == 0 ? new SDLGpuDriver() : new SDLDriver());
+        }
     }
 
     [NativeGpuTheory]

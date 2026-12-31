@@ -18,7 +18,7 @@ An error that says `a native library of the SDL drivers could not be loaded` nam
 
 ## Terminal rendering/input issues
 
-Use an interactive UTF-8 Linux/macOS terminal with xterm-style ANSI support. Input/output redirection, limited terminal emulators, SSH/multiplexer settings and terminal shortcuts can change escape sequences, mouse reporting and key delivery. Confirm the emulator sends the requested key rather than intercepting it. Compare behavior outside the multiplexer or remote session before attributing it to the application.
+Use an interactive UTF-8 Linux/macOS terminal with xterm-style ANSI support. Input/output redirection, limited terminal emulators, SSH/multiplexer settings and terminal shortcuts can change escape sequences, mouse reporting and key delivery. Confirm the emulator sends the requested key rather than intercepting it. Compare behavior outside the multiplexer or remote session before attributing it to the application. When Option+X and other Alt shortcuts do nothing in Terminal.app on macOS, see [Option as Alt in Terminal.app](drivers.md#option-as-alt-in-terminalapp).
 
 Use a font with box-drawing characters and sufficient glyph coverage. Record the OS, architecture, emulator/version, locale, `TERM` value, selected driver and exact key sequence when reporting a problem.
 

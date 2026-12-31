@@ -73,6 +73,12 @@ return TSharpVisionRuntime.Run(() => new TApplication(), "TSharpVision");
 
 Install `TSharpVision.Drivers.Terminal` for an interactive UTF-8 Linux/macOS TTY with xterm-style ANSI support. Rendering, mouse reports and key delivery depend on the emulator. The driver enters raw mode and the alternate screen, and restores terminal modes and screen state on shutdown, and also when SIGTERM or SIGHUP ends the process. An application that cancels such a signal should register its handler after the driver has started; with an earlier one the driver leaves the screen first and comes back about a second later. Until that handler has cancelled the signal or returned, however long it works, the terminal stays with the shell, because the process may end at any moment; a handler that asks the user first must therefore set `Cancel` before it asks and, if the user agrees, end the application normally instead of setting `Cancel` back. While it runs, automatic wrap at the right margin is off; every grapheme cluster is written whole and the cursor is placed after each wide or multi-character cluster, so a terminal that measures a character differently cannot shift the rest of the row. Its Windows initialization is a no-op; use Console there.
 
+### Option as Alt in Terminal.app
+
+Terminal.app on macOS sends the characters of the Option key, so Option+X types `≈` and is no Alt+X. Turn on **Use Option as Meta key** in Terminal > Settings > Profiles > Keyboard to use Option for the Alt shortcuts of menus and dialogs. The setting belongs to the profile and takes both Option keys: characters that need Option can then not be typed there. Without it, use the function keys and the menus. Command shortcuts belong to Terminal.app and do not reach the application.
+
+### Signals
+
 Limits when a signal ends or stops the process:
 
 - When nobody reads the terminal, the driver gives up after a short time and restores the settings only. Modes of the emulator, such as mouse reports, can then stay on, and output that was on its way can still appear on the normal screen. `reset` clears both.

@@ -47,7 +47,7 @@ try {
     $commit = (git rev-parse HEAD).Trim()
     $prerelease = ($version.Split('+')[0].Contains('-')).ToString().ToLowerInvariant()
     $packageList = ($packages | Sort-Object | ForEach-Object { "- [$_](https://www.nuget.org/packages/$_/$version)" }) -join "`n"
-    $previewNote = if ($prerelease -eq 'true') { ' This is a preview: without `--version`, NuGet installs the latest stable version.' } else { '' }
+    $previewNote = if ($prerelease -eq 'true') { ' This is a prerelease: without `--version`, NuGet installs the latest stable version.' } else { '' }
     $notes = @"
 # TSharpVision $version
 

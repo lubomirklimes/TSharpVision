@@ -8,7 +8,7 @@ cd HelloTSharpVision
 dotnet add package TSharpVision.Drivers.Console
 ```
 
-This installs the latest stable version. A preview has to be named, and then for every TSharpVision package of the project: `dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.2`. These pages describe 2.0; the [changelog](../CHANGELOG.md) says what 1.5.0 does not have.
+This installs the latest stable version. A prerelease has to be named, and then for every TSharpVision package of the project: `dotnet add package TSharpVision.Drivers.Console --version 2.0.0-rc.1`. These pages describe 2.0; the [changelog](../CHANGELOG.md) says what 1.5.0 does not have.
 
 Use `TSharpVision.Drivers.Console` for Windows, `TSharpVision.Drivers.Terminal` for Linux/macOS terminals, or `TSharpVision.Drivers.SDL` for a desktop window. Each driver brings in the core of its own version. The SDL drivers also need the Visual C++ Redistributable on Windows and glibc 2.38 or newer on Linux; [platform support](platform-support.md) says which systems are supported and which are a preview.
 
@@ -155,7 +155,7 @@ sealed class CopyApp : TApplication
 }
 ```
 
-- A menu item, a status line item and a button all send a command. Give your own commands numbers from 2000: the framework uses some of the lower ones, for example 1001 to 1008 for the file dialogs.
+- A menu item, a status line item and a button all send a command. Give your own commands numbers from 2000: the framework and its extensions use lower ones, up to 1009, and there is no free range among them that is guaranteed to stay free.
 - The validator is asked when the dialog closes with OK. Cancel closes it in any case.
 - `TFileDialog` returns `cmFileOpen` or `cmOK` when a name was accepted. It does not open the file and does not check that it exists.
 

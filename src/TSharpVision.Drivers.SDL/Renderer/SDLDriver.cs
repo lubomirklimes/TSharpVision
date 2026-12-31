@@ -64,13 +64,13 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     private ushort _cols = 120;
     private ushort _rows = 37;
 
-    private bool disposedValue;
-
     private IntPtr window;
     private IntPtr renderer;
     private ScreenBuffer? screenBuffer;
     private SDLRenderer? sdlRenderer;
     private bool _attached;
+    private bool _sdlStarted; // by this instance, which then also ends it
+    private IClipboardService? _clipboardService;
     private int  _ownerThread; // 0: no window (tests drive an attached driver without one)
     // As core encodes it (CursorShape). It starts as a line: TScreen.SetCrtData() keeps the startup shape as
     // CursorLines, the caret of insert mode; overwrite mode asks for a block itself.
@@ -153,14 +153,13 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             return;
         }
 
-        bool sdlInitialized = false;
         try
         {
             // The typed [graphics] fontFit; the configuration loader already rejected invalid values.
             FontFit = ScreenDriverFactory.Configuration?.Graphics.FontFit ?? FontFitMode.Condense;
 
             initializeVideo();
-            sdlInitialized = true;
+            _sdlStarted = true;
 
             if (FailStartupForTesting)
                 throw new InvalidOperationException("SDL renderer startup failed (simulated for testing).");
@@ -179,13 +178,16 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
                     $"Error creating window and renderer: {SDL3.SDL.GetError()}");
                 throw new InvalidOperationException($"SDL window creation failed: {SDL3.SDL.GetError()}");
             }
+            _windowId = SDL3.SDL.GetWindowID(window);
 
             // SDLRenderer construction may throw (font not found).
             // Clean up window, renderer, and SDL state on failure so nothing leaks.
             var graphics = ScreenDriverFactory.Configuration?.Graphics;
             _scale = SdlDisplayScale.Query(window);
+            var sdl = ScreenDriverFactory.RegisterConfigSection<Config.SdlDriverConfiguration>();
+            sdl.WindowIcon?.Apply(window);
             // [graphics] fontName may name a bitmap (.tvf) font; [sdl] fontScale / graphicGlyphs then apply.
-            var baseFont = SdlBaseFontOptions.From(graphics, ScreenDriverFactory.RegisterConfigSection<Config.SdlDriverConfiguration>());
+            var baseFont = SdlBaseFontOptions.From(graphics, sdl);
             sdlRenderer = new SDLRenderer(renderer, baseFont, FontFit, _scale.Density)
             {
                 GraphicsFrame = _graphicsLayers.Frame,
@@ -217,8 +219,8 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             _textInputArea.Forget();
             SDL3.SDL.StartTextInput(window);
 
-            // Register SDL clipboard so that editor copy/paste routes through SDL3.
-            ClipboardService.Current = new SdlClipboardService();
+            // Offer the SDL clipboard so that editor copy/paste routes through SDL3, unless the application has chosen another.
+            ClipboardService.InstallForDriver(_clipboardService = new SdlClipboardService());
         }
         catch (Exception ex)
         {
@@ -227,7 +229,9 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             sdlRenderer = null;
             if (renderer != IntPtr.Zero) { try { SDL3.SDL.DestroyRenderer(renderer); } catch { } renderer = IntPtr.Zero; }
             if (window   != IntPtr.Zero) { try { SDL3.SDL.DestroyWindow(window);     } catch { } window   = IntPtr.Zero; }
-            if (sdlInitialized) { try { SDL3.SDL.Quit(); } catch { } }
+            if (_sdlStarted) { try { SDL3.SDL.Quit(); } catch { } _sdlStarted = false; }
+            RemoveClipboard();
+            _windowId = 0;
             _attached = false;
             _ownerThread = 0;
             throw new InvalidOperationException($"{GetType().Name} initialization failed: {SdlNativeLibraryFailure.Describe(ex)}", ex);
@@ -385,6 +389,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
                     kind, e.Button.Button, cell.x, cell.y, e.Button.Clicks,
                     controlKeyState: _modifierTranslator.LogicalState);
                 byte changedButton = SdlMouseTranslator.TranslateButton(e.Button.Button);
+                if (_fileDrag.Takes(changedButton, kind == SdlMouseEventKind.Down)) break;
                 if (kind == SdlMouseEventKind.Down)
                     _heldButtons |= changedButton;
                 else
@@ -454,6 +459,10 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             case SDL3.SDL.EventType.WindowShown:
             case SDL3.SDL.EventType.WindowRestored:
                 MarkDirty(SdlDirtyReason.WindowEvent);
+                break;
+
+            default:
+                ProcessDropEvent(e);
                 break;
         }
     }
@@ -623,6 +632,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     public void Shutdown()
     {
         AssertOwner(); // refused before anything is stopped, so that the owner can still do it properly
+        _fileDrag.ThrowIfRunning();
         _idleWait.Stop();
         TEventQueue.Wake();
         _graphicsLayers.Clear();
@@ -634,10 +644,21 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         if (window != IntPtr.Zero) SDL3.SDL.StopTextInput(window);
         if (renderer != IntPtr.Zero) { SDL3.SDL.DestroyRenderer(renderer); renderer = IntPtr.Zero; }
         if (window   != IntPtr.Zero) { SDL3.SDL.DestroyWindow(window);     window   = IntPtr.Zero; }
-        SDL3.SDL.Quit();
+        if (_sdlStarted) SDL3.SDL.Quit();
+        _sdlStarted = false;
         _attached = false;
         _ownerThread = 0;
-        ClipboardService.Reset();
+        _windowId = 0;
+        _heldButtons = 0;
+        _fileDrag.Reset();
+        _fileDrops.Discard();
+        RemoveClipboard();
+    }
+
+    private void RemoveClipboard()
+    {
+        ClipboardService.RemoveForDriver(_clipboardService);
+        _clipboardService = null;
     }
 
     /// <summary>Accepts a logical screen-mode request without changing this backend's display mode.</summary>
@@ -760,6 +781,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         // A keypad press whose drain brought no text commit types nothing.
         PublishPendingKeypadPress();
         FlushPendingMotion();
+        _fileDrag.EventsRead(window);
     }
 
     /// <summary>
@@ -848,17 +870,16 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
     /// </summary>
     internal SDL3.SDL.WindowFlags ExtraWindowFlagsForTesting { get; set; }
 
-    /// <summary>Shuts down the backend during resource disposal.</summary>
+    /// <summary>Shuts the backend down when <paramref name="disposing"/>; nothing can be done from a finalizer's thread.</summary>
     protected virtual void Dispose(bool disposing)
     {
-        if (!disposedValue)
-        {
-            if (disposing) { /* managed state disposed via Shutdown */ }
-            disposedValue = true;
-        }
+        if (disposing) Shutdown();
     }
 
-    /// <summary>Shuts down the backend and releases its display and input resources.</summary>
+    /// <summary>
+    /// Shuts the driver down (<see cref="Shutdown"/>) if it still runs. It can be called again, and the driver can be started
+    /// again afterwards. Like <see cref="Shutdown"/> it belongs to the thread of the window.
+    /// </summary>
     public void Dispose()
     {
         Dispose(disposing: true);

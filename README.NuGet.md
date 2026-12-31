@@ -14,10 +14,10 @@ Add one driver package. It brings in the core of its own version:
 dotnet add package TSharpVision.Drivers.Console
 ```
 
-This installs the latest stable version. A preview is installed only when it is named:
+This installs the latest stable version. A prerelease is installed only when it is named:
 
 ```shell
-dotnet add package TSharpVision.Drivers.Console --version 2.0.0-preview.2
+dotnet add package TSharpVision.Drivers.Console --version 2.0.0-rc.1
 ```
 
 Use the same version for all TSharpVision packages of a project. The core package `TSharpVision` alone is enough for an application without a screen, such as a test.
@@ -99,8 +99,8 @@ The resource compiler, help compiler, resource inspector and the designers are .
 dotnet tool install --global TSharpVision.ResourceCompiler
 svrc compile app_en.trc app_en.tvr
 
-dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-preview.2
-dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-preview.2
+dotnet tool install --global TSharpVision.ThemeDesigner --version 2.0.0-rc.1
+dotnet tool install --global TSharpVision.FontDesigner --version 2.0.0-rc.1
 ```
 
 `svtd` and `svfd` contain the SDL3 libraries. Their windows need a desktop, on Windows the Microsoft Visual C++ Redistributable and on Linux glibc 2.38 or newer.
@@ -117,12 +117,13 @@ See [command-line tools](https://github.com/lubomirklimes/TSharpVision/blob/main
 - [Source and issues](https://github.com/lubomirklimes/TSharpVision)
 - [Releases](https://github.com/lubomirklimes/TSharpVision/releases)
 
-## New in 2.0 (preview)
+## New in 2.0 (release candidate)
 
 - Key bindings, exact RGB cell colours, and TVF bitmap fonts with an API to read, create and save them.
 - Themes: `SDLGpuDriver` can draw windows, menus and controls with shapes, shadows and proportional fonts. Besides the classic look there are Modern Light and Modern Dark.
 - The settings of the SDL drivers in code (`SdlDriverConfiguration`), and one `Run` after another in the same process.
-- Preview APIs, subject to change before the final 2.0 release: the format of own themes, UI automation, and colours of a help page (`THelpColors`).
+- Files dragged to and from other applications, and an icon for the window, with the SDL drivers. Dragging out works on Windows.
+- Preview APIs, which may still change: the format of own themes, and, also after 2.0.0, UI automation, theme documents and colours of a help page (`THelpColors`).
 
 See the [migration guide from 1.5](https://github.com/lubomirklimes/TSharpVision/blob/main/docs/migration-1.5-to-2.0.md), which lists the preview APIs.
 

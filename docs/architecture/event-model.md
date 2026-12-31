@@ -150,3 +150,5 @@ Shutdown disables the negotiated modes and restores the terminal state.
 The payload separates character-cell position (`where`), physical buttons (`buttons`), detail (`eventFlags`) and keyboard modifiers (`controlKeyState`). Buttons include left, right, middle and two extra physical buttons. Wheel directions never stand in for buttons.
 
 Down, up, move and auto events belong to the historical `evMouse` mask. `evMouseWheel` is outside that mask, so a view must opt in explicitly. Its direction is carried by `meWheelUp`, `meWheelDown`, `meWheelLeft` or `meWheelRight`; movement and double-click detail use `meMouseMoved` and `meDoubleClick`. Available buttons and wheel axes depend on the host.
+
+Files dropped on the window are no `TEvent`: the driver raises an event of its own. A file drag out of the window ends the press that started it with one `evMouseUp`. See [Files dragged to and from other applications](../drag-and-drop.md).

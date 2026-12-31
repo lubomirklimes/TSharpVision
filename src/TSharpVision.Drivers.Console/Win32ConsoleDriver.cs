@@ -213,6 +213,7 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
     private IntPtr _hOut = IntPtr.Zero;
     private uint   _savedInMode;
     private uint   _savedOutMode;
+    private IClipboardService? _clipboardService; // the one this driver offers while it runs
     private ushort _cols  = 80;
     private ushort _rows  = 25;
     private ushort _cursorType;
@@ -332,13 +333,15 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
             if (ScreenDriverFactory.WindowTitle is { } title)
                 System.Console.Title = title;
 
-            // Register the Windows clipboard service so that editor copy/paste
-            // routes through the OS clipboard when this driver is active.
-            ClipboardService.Current = new Win32ClipboardService();
+            // Offer the Windows clipboard service so that editor copy/paste routes through the OS clipboard while this
+            // driver is active, unless the application has chosen another. Resume comes here again.
+            ClipboardService.InstallForDriver(_clipboardService ??= new Win32ClipboardService());
         }
         catch
         {
             _attached = false;
+            ClipboardService.RemoveForDriver(_clipboardService); // when Resume fails, nobody else would
+            _clipboardService = null;
         }
     }
 
@@ -399,7 +402,8 @@ public sealed class Win32ConsoleDriver : IDriver, IIdleWaitDriver, IDisposable
         SetConsoleMode(_hIn,  _savedInMode | ENABLE_EXTENDED_FLAGS);
         SetConsoleMode(_hOut, _savedOutMode);
         _attached = false;
-        ClipboardService.Reset();
+        ClipboardService.RemoveForDriver(_clipboardService);
+        _clipboardService = null;
     }
 
     /// <inheritdoc />

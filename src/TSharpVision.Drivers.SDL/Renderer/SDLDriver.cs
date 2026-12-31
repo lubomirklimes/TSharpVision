@@ -208,6 +208,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
 
             _idleWait.Initialize();
             _ownerThread = Environment.CurrentManagedThreadId;
+            _pointerBoundary.WindowOpened();
             _attached = true;
             TScreen.ScreenWidth  = GetCols();
             TScreen.ScreenHeight = GetRows();
@@ -232,6 +233,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
             if (_sdlStarted) { try { SDL3.SDL.Quit(); } catch { } _sdlStarted = false; }
             RemoveClipboard();
             _windowId = 0;
+            _pointerBoundary.Reports = false;
             _attached = false;
             _ownerThread = 0;
             throw new InvalidOperationException($"{GetType().Name} initialization failed: {SdlNativeLibraryFailure.Describe(ex)}", ex);
@@ -387,7 +389,8 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
                 var cell = WindowToCell(e.Button.X, e.Button.Y);
                 var mev = SdlMouseTranslator.MakeEvent(
                     kind, e.Button.Button, cell.x, cell.y, e.Button.Clicks,
-                    controlKeyState: _modifierTranslator.LogicalState);
+                    controlKeyState: _modifierTranslator.LogicalState,
+                    outside: _pointerBoundary.IsOutside(_heldButtons, _scale, e.Button.X, e.Button.Y)); // held before it
                 byte changedButton = SdlMouseTranslator.TranslateButton(e.Button.Button);
                 if (_fileDrag.Takes(changedButton, kind == SdlMouseEventKind.Down)) break;
                 if (kind == SdlMouseEventKind.Down)
@@ -411,8 +414,10 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
                 // cursor position per drain cycle.
                 // The coalescer holds drawable pixels; SDL reports window coordinates.
                 var (px, py) = _scale.WindowToPixel(e.Motion.X, e.Motion.Y);
+                bool outside = _pointerBoundary.IsOutside(_heldButtons, _scale, e.Motion.X, e.Motion.Y);
+                if (_coalescer.Crosses(outside)) FlushPendingMotion();
                 bool overwritten = _coalescer.Accumulate(
-                    px, py, _heldButtons, _modifierTranslator.LogicalState);
+                    px, py, _heldButtons, _modifierTranslator.LogicalState, outside);
 
                 _drainMotionReceived++;
                 if (_heldButtons != 0) _drainMotionDuringDrag++;
@@ -483,7 +488,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         var cell = SdlMouseTranslator.PixelToCell(px, py, _metrics.PixelWidth, _metrics.PixelHeight);
         var mev  = SdlMouseTranslator.MakeEvent(
             SdlMouseEventKind.Move, 0, cell.x, cell.y,
-            heldButtons: held, controlKeyState: controlKeyState);
+            heldButtons: held, controlKeyState: controlKeyState, outside: _coalescer.Outside);
         TEventQueue.Enqueue(mev);
     }
 
@@ -649,6 +654,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         _attached = false;
         _ownerThread = 0;
         _windowId = 0;
+        _pointerBoundary.Reports = false;
         _heldButtons = 0;
         _fileDrag.Reset();
         _fileDrops.Discard();
@@ -832,6 +838,7 @@ public partial class SDLDriver : IDisposable, IDriver, IIdleWaitDriver, IGridSiz
         _cols     = cols;
         _rows     = rows;
         _attached = true;
+        _pointerBoundary.Reports = true;
         TScreen.ScreenWidth  = cols;
         TScreen.ScreenHeight = rows;
     }

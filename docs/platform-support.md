@@ -54,7 +54,9 @@ Known limits of the SDL drivers on macOS:
 
 ### Files dropped on the window
 
-Dragging files out of the window works on Windows only. Receiving them uses what SDL supports on each system: Windows and macOS,
+Dragging files out of the window works on Windows only. That a held pointer has left the window is reported by both SDL drivers
+where SDL captures the mouse: on Windows, where it is tested with a real pointer, and with Cocoa, X11 and Wayland, where it follows
+the code of SDL and has not been tried with a real pointer. Receiving them uses what SDL supports on each system: Windows and macOS,
 with files from Finder, are tested; X11 and Wayland are not. How the [icon of the window](application-icon.md) looks was checked on Windows only. See [Files dragged to and from other applications](drag-and-drop.md).
 
 ### Clipboard on Linux

@@ -67,6 +67,7 @@ const TSharpVision.Constants.Events.mbMiddleButton = 4 -> ushort
 const TSharpVision.Constants.Events.mbRightButton = 2 -> ushort
 const TSharpVision.Constants.Events.meDoubleClick = 2 -> uint
 const TSharpVision.Constants.Events.meMouseMoved = 1 -> uint
+const TSharpVision.Constants.Events.meOutside = 64 -> uint
 const TSharpVision.Constants.Events.meWheelDown = 8 -> uint
 const TSharpVision.Constants.Events.meWheelLeft = 16 -> uint
 const TSharpVision.Constants.Events.meWheelRight = 32 -> uint
@@ -3550,4 +3551,6 @@ TSharpVision.Drivers.IFileDragDriver.FileDragAvailability.get -> TSharpVision.Dr
 TSharpVision.Drivers.IFileDragDriver.StartFileDrag(System.Collections.Generic.IReadOnlyList<string!>! paths, TSharpVision.Drivers.FileDragEffects allowedEffects = TSharpVision.Drivers.FileDragEffects.Copy) -> TSharpVision.Drivers.FileDragResult
 TSharpVision.Drivers.IFileDropDriver
 TSharpVision.Drivers.IFileDropDriver.FilesDropped -> System.EventHandler<TSharpVision.Drivers.FilesDroppedEventArgs!>?
+TSharpVision.Drivers.IPointerBoundaryDriver
+TSharpVision.Drivers.IPointerBoundaryDriver.ReportsPointerOutside.get -> bool
 override TSharpVision.Drivers.FileDragResult.ToString() -> string!

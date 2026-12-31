@@ -71,4 +71,10 @@ public static class Events
     public const uint meWheelLeft = 0x10;
     /// <summary>TSharpVision extension indicating horizontal wheel motion to the right.</summary>
     public const uint meWheelRight = 0x20;
+    /// <summary>
+    /// TSharpVision extension: the captured pointer is outside the client area of the window. Set in <see cref="evMouseMove"/>,
+    /// <see cref="evMouseAuto"/> and <see cref="evMouseUp"/>, never in <see cref="evMouseDown"/> or without a held button.
+    /// </summary>
+    /// <remarks>Its absence means inside only if the driver says so: <see cref="Drivers.IPointerBoundaryDriver.ReportsPointerOutside"/>.</remarks>
+    public const uint meOutside = 0x40;
 }

@@ -24,6 +24,17 @@ public sealed class AnsiMouseDecoderTests
         Assert.Equal(5, ev.mouse.where.y);
     }
 
+    [Theory]
+    [InlineData("\x1b[<32;1;1M")]
+    [InlineData("\x1b[<32;999;999M")]
+    [InlineData("\x1b[<0;1;1m")]
+    public void A_terminal_never_says_that_the_pointer_is_outside(string sequence)
+    {
+        Assert.NotEqual(0, AnsiMouseDecoder.TryDecode(Encoding.ASCII.GetBytes(sequence), out var ev, out _));
+        Assert.Equal(0u, ev.mouse.eventFlags & Events.meOutside);
+        Assert.False(typeof(TSharpVision.Drivers.IPointerBoundaryDriver).IsAssignableFrom(typeof(AnsiTerminalDriver)));
+    }
+
     [Fact]
     public void Decode_LeftRelease()
     {

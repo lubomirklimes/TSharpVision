@@ -151,4 +151,6 @@ The payload separates character-cell position (`where`), physical buttons (`butt
 
 Down, up, move and auto events belong to the historical `evMouse` mask. `evMouseWheel` is outside that mask, so a view must opt in explicitly. Its direction is carried by `meWheelUp`, `meWheelDown`, `meWheelLeft` or `meWheelRight`; movement and double-click detail use `meMouseMoved` and `meDoubleClick`. Available buttons and wheel axes depend on the host.
 
+`where` is always a cell and never says whether the pointer is inside the window. While a button is held, a driver with `IPointerBoundaryDriver.ReportsPointerOutside` adds `meOutside` to the `eventFlags` of each move, auto and up event outside the client area of its window; both SDL drivers do. It is one bit among others, so test it with `&`. A press, a wheel event and a move without a button never have it. Leaving the window and returning each produce an event even if the cell does not change; a move that crosses the boundary is not merged with those before it. An up event says where the button was released.
+
 Files dropped on the window are no `TEvent`: the driver raises an event of its own. A file drag out of the window ends the press that started it with one `evMouseUp`. See [Files dragged to and from other applications](../drag-and-drop.md).

@@ -19,18 +19,28 @@ internal sealed class SdlMotionCoalescer
     /// <summary>True if at least one motion has been accumulated since the last flush.</summary>
     public bool HasPending => _hasPending;
 
+    /// <summary>Whether the position accumulated last was outside the window with a button held.</summary>
+    public bool Outside { get; private set; }
+
+    /// <summary>
+    /// True when a position with this <paramref name="outside"/> must not replace the pending one: leaving the window and coming
+    /// back are both reported, also when they fall into one drain. Flush first.
+    /// </summary>
+    public bool Crosses(bool outside) => _hasPending && Outside != outside;
+
     /// <summary>
     /// Records the latest mouse position and its event-order modifier snapshot,
     /// discarding any prior unflushed position.
     /// Returns true if an earlier pending position was overwritten (i.e. coalesced away).
     /// </summary>
-    public bool Accumulate(int pixelX, int pixelY, byte heldButtons, uint controlKeyState = 0)
+    public bool Accumulate(int pixelX, int pixelY, byte heldButtons, uint controlKeyState = 0, bool outside = false)
     {
         bool coalesced = _hasPending;
         _pixelX      = pixelX;
         _pixelY      = pixelY;
         _heldButtons = heldButtons;
         _controlKeyState = controlKeyState;
+        Outside      = outside;
         _hasPending  = true;
         return coalesced;
     }

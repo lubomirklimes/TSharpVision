@@ -399,6 +399,8 @@ public class TEventQueue : IDisposable
                 m.eventFlags |= Events.meDoubleClick;
             }
 
+            // A driver marks a press outside the window, which another held button allows. It is no part of a press.
+            m.eventFlags &= ~Events.meOutside;
             _downMouse = m;
             _downTime = now;
             _autoTime = now + RepeatDelay;

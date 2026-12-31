@@ -14,6 +14,13 @@ public sealed class Win32KeyMouseTableTests
     // ── Function keys ─────────────────────────────────────────────────────
 
     [Fact]
+    public void Win32_NeverSaysThatThePointerIsOutside()
+    {
+        Assert.Equal(Events.meMouseMoved, Win32ConsoleDriver.TranslateMouse(0x0001, 0x0001 /*MOUSE_MOVED*/, -1, -1).mouse.eventFlags);
+        Assert.False(typeof(TSharpVision.Drivers.IPointerBoundaryDriver).IsAssignableFrom(typeof(Win32ConsoleDriver)));
+    }
+
+    [Fact]
     public void Win32_F1_NoModifier()
     {
         bool ok = _w32.TryTranslateKey(true, 0x70, '\0', 0, out var kev);

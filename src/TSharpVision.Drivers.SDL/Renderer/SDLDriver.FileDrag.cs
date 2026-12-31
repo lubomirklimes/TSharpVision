@@ -2,8 +2,15 @@ using TSharpVision.Drivers;
 
 namespace TSharpVision.Drivers.SDL;
 
-public partial class SDLDriver : IFileDragDriver, IFileDropDriver
+public partial class SDLDriver : IFileDragDriver, IFileDropDriver, IPointerBoundaryDriver
 {
+    private readonly SdlPointerBoundary _pointerBoundary = new();
+
+    internal SdlPointerBoundary PointerBoundaryForTesting => _pointerBoundary;
+
+    /// <inheritdoc />
+    public bool ReportsPointerOutside => _pointerBoundary.Reports;
+
     private readonly SdlFileDrag _fileDrag = new();
     private readonly SdlFileDrops _fileDrops = new();
     private uint _windowId;
@@ -26,12 +33,13 @@ public partial class SDLDriver : IFileDragDriver, IFileDropDriver
     private void EndFileDrag(SdlDragPointer pointer, byte over, byte still)
     {
         FlushPendingMotion(); // from before the drag
+        bool outside = _pointerBoundary.IsOutside(over, _scale, pointer.X, pointer.Y);
         _heldButtons = still;
         TPoint cell = WindowToCell(pointer.X, pointer.Y);
         cell = new TPoint(Math.Min(cell.x, _cols - 1), Math.Min(cell.y, _rows - 1));
         for (; over != 0; over &= (byte)(over - 1)) // one release for each button
             TEventQueue.Enqueue(SdlMouseTranslator.MakeEvent(SdlMouseEventKind.Up, 0, cell.x, cell.y,
-                controlKeyState: _modifierTranslator.LogicalState));
+                controlKeyState: _modifierTranslator.LogicalState, outside: outside));
         MarkDirty(SdlDirtyReason.MouseButton);
     }
 

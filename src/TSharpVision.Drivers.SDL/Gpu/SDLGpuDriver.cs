@@ -229,6 +229,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
 
             _idleWait.Initialize();
             _ownerThread = Environment.CurrentManagedThreadId;
+            _pointerBoundary.WindowOpened();
             _attached = true;
             TScreen.ScreenWidth  = _cols;
             TScreen.ScreenHeight = _rows;
@@ -244,6 +245,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
             RemoveClipboard();
             _windowId = 0;
             _ownerThread = 0;
+            _pointerBoundary.Reports = false;
             _attached = false;
             string message = $"{GetType().Name} initialization failed: {SdlNativeLibraryFailure.Describe(ex)}";
             // Everything this attempt started is released above, so a missing GPU device or swapchain lets automatic
@@ -457,7 +459,8 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 var cell = RoutePointerButton(bx, by, kind == SdlMouseEventKind.Down);
                 var mev = SdlMouseTranslator.MakeEvent(
                     kind, e.Button.Button, cell.x, cell.y, e.Button.Clicks,
-                    controlKeyState: _modifierTranslator.LogicalState);
+                    controlKeyState: _modifierTranslator.LogicalState,
+                    outside: _pointerBoundary.IsOutside(_heldButtons, _scale, e.Button.X, e.Button.Y)); // held before it
                 if (kind == SdlMouseEventKind.Down)
                     _heldButtons |= changedButton;
                 else
@@ -483,7 +486,9 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
                 // event, which sets _dirty and triggers the correct render.
                 // The coalescer holds drawable pixels; SDL reports window coordinates.
                 var (px, py) = _scale.WindowToPixel(e.Motion.X, e.Motion.Y);
-                _coalescer.Accumulate(px, py, _heldButtons, _modifierTranslator.LogicalState);
+                bool outside = _pointerBoundary.IsOutside(_heldButtons, _scale, e.Motion.X, e.Motion.Y);
+                if (_coalescer.Crosses(outside)) FlushPendingMotion();
+                _coalescer.Accumulate(px, py, _heldButtons, _modifierTranslator.LogicalState, outside);
                 // Renderer-local hover (styled mode only; presents once when the hovered target changes).
                 // The hover follows the routed cell (the drawn gadget, not TFrame's old cells) and the native
                 // cursor follows the operation under the pointer.
@@ -592,7 +597,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         if (held != 0) cell = ApplyPointerCapture(cell);
         var mev  = SdlMouseTranslator.MakeEvent(
             SdlMouseEventKind.Move, 0, cell.x, cell.y,
-            heldButtons: held, controlKeyState: controlKeyState);
+            heldButtons: held, controlKeyState: controlKeyState, outside: _coalescer.Outside);
         TEventQueue.Enqueue(mev);
     }
 
@@ -712,6 +717,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         _cols     = cols;
         _rows     = rows;
         _attached = true;
+        _pointerBoundary.Reports = Host == null;
         TScreen.ScreenWidth  = cols;
         TScreen.ScreenHeight = rows;
     }
@@ -802,6 +808,7 @@ public partial class SDLGpuDriver : IDisposable, IDriver, IIdleWaitDriver, IGrid
         _attached = false;
         _ownerThread = 0;
         _windowId = 0;
+        _pointerBoundary.Reports = false;
         _heldButtons = 0;
         _pointerCaptured = false;
         _captureDx = _captureDy = 0;

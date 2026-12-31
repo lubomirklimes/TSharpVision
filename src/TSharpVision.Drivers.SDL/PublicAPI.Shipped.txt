@@ -222,9 +222,11 @@ TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.WindowIcon.get -> TSharpV
 TSharpVision.Drivers.SDL.Config.SdlDriverConfiguration.WindowIcon.set -> void
 TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.FileDragAvailability.get -> TSharpVision.Drivers.FileDragAvailability
 TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.FilesDropped -> System.EventHandler<TSharpVision.Drivers.FilesDroppedEventArgs!>?
+TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.ReportsPointerOutside.get -> bool
 TSharpVision.Drivers.SDL.Gpu.SDLGpuDriver.StartFileDrag(System.Collections.Generic.IReadOnlyList<string!>! paths, TSharpVision.Drivers.FileDragEffects allowedEffects = TSharpVision.Drivers.FileDragEffects.Copy) -> TSharpVision.Drivers.FileDragResult
 TSharpVision.Drivers.SDL.SDLDriver.FileDragAvailability.get -> TSharpVision.Drivers.FileDragAvailability
 TSharpVision.Drivers.SDL.SDLDriver.FilesDropped -> System.EventHandler<TSharpVision.Drivers.FilesDroppedEventArgs!>?
+TSharpVision.Drivers.SDL.SDLDriver.ReportsPointerOutside.get -> bool
 TSharpVision.Drivers.SDL.SDLDriver.StartFileDrag(System.Collections.Generic.IReadOnlyList<string!>! paths, TSharpVision.Drivers.FileDragEffects allowedEffects = TSharpVision.Drivers.FileDragEffects.Copy) -> TSharpVision.Drivers.FileDragResult
 TSharpVision.Drivers.SDL.SdlWindowIcon
 TSharpVision.Drivers.SDL.SdlWindowIcon.Images.get -> System.Collections.Generic.IReadOnlyList<TSharpVision.Drivers.PixelImage!>!

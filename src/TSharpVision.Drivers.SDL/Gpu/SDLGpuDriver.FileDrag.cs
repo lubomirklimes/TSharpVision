@@ -2,8 +2,16 @@ using TSharpVision.Drivers;
 
 namespace TSharpVision.Drivers.SDL.Gpu;
 
-public partial class SDLGpuDriver : IFileDragDriver, IFileDropDriver
+public partial class SDLGpuDriver : IFileDragDriver, IFileDropDriver, IPointerBoundaryDriver
 {
+    // Never in a host's window: there the driver knows only its own area of it (InitializeHosted does not open a window).
+    private readonly SdlPointerBoundary _pointerBoundary = new();
+
+    internal SdlPointerBoundary PointerBoundaryForTesting => _pointerBoundary;
+
+    /// <inheritdoc />
+    public bool ReportsPointerOutside => _pointerBoundary.Reports;
+
     private readonly SdlFileDrag _fileDrag = new();
     private readonly SdlFileDrops _fileDrops = new();
     private uint _windowId;
@@ -28,6 +36,7 @@ public partial class SDLGpuDriver : IFileDragDriver, IFileDropDriver
     private void EndFileDrag(SdlDragPointer pointer, byte over, byte still)
     {
         FlushPendingMotion(); // from before the drag
+        bool outside = _pointerBoundary.IsOutside(over, _scale, pointer.X, pointer.Y);
         var (px, py) = _scale.WindowToPixel(pointer.X, pointer.Y);
         TPoint cell = RoutePointerButton(px, py, down: false);
         cell = new TPoint(Math.Min(cell.x, _cols - 1), Math.Min(cell.y, _rows - 1));
@@ -41,7 +50,7 @@ public partial class SDLGpuDriver : IFileDragDriver, IFileDropDriver
         }
         for (; over != 0; over &= (byte)(over - 1)) // one release for each button
             TEventQueue.Enqueue(SdlMouseTranslator.MakeEvent(SdlMouseEventKind.Up, 0, cell.x, cell.y,
-                controlKeyState: _modifierTranslator.LogicalState));
+                controlKeyState: _modifierTranslator.LogicalState, outside: outside));
         _dirty = true;
     }
 

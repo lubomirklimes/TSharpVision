@@ -4,7 +4,7 @@
 
 The stable release of 2.0. It adds an optional styled presentation, bitmap fonts, key bindings, files dragged to and from other applications and two designers to 1.5; the classic look stays the default. The packages stay `net10.0`, and the public API of 1.5 is complete, so an application for 1.5 normally compiles without a change. Read [Migrating from 1.5 to 2.0](docs/migration-1.5-to-2.0.md) first, and update all TSharpVision packages together.
 
-The libraries and tools have the code of 2.0.0-rc.1. This section sums up all changes since 1.5.0; the sections of the prereleases below have the details.
+This section sums up all changes since 1.5.0, and at its end those since 2.0.0-rc.1; the sections of the prereleases below have the details.
 
 ### Added since 1.5.0
 
@@ -40,7 +40,8 @@ See [Platform support](docs/platform-support.md) for what was tested and the kno
 
 ### Since 2.0.0-rc.1
 
-- No change of the libraries and tools but their version. The API that was new in 2.0 is now part of the released API baseline.
+- Added: `Events.meOutside`, a flag in `eventFlags` of the move, auto and up events of a held mouse button while the pointer is outside the client area of the window, and `IPointerBoundaryDriver`, which tells whether the driver reports it. Both SDL drivers do. So an application can start a file drag when the pointer leaves the window; before, a position outside looked like the cell at the edge. `where` and all other flags are unchanged. See [Starting only outside the window](docs/drag-and-drop.md#starting-only-outside-the-window).
+- The API that was new in 2.0 is now part of the released API baseline.
 - Documentation: what was tested on macOS and its limits, and Option as Alt in Terminal.app.
 - For contributors: the tests with real windows also run on macOS, and `portable-consumer-smoke.ps1` accepts and verifies the signed packages of nuget.org.
 

@@ -475,4 +475,6 @@ An active driver may implement `IEventLoopObserver.OnIdleBoundary(TProgram appli
 
 `IGridSizeDriver.SetGridSize(ushort columns, ushort rows)` is an optional owner-thread request implemented by both `SDLDriver` and `SDLGpuDriver`. Before initialization it sets the initial grid; after initialization it resizes the native window through normal resize handling. Requests require at least two columns and one row and may throw if the host rejects the geometry. Check the actual geometry; the call does not guarantee drawing or presentation completion.
 
+`IPointerBoundaryDriver.ReportsPointerOutside` tells whether mouse events with a held button carry `Events.meOutside` when the pointer is outside the client area of the window. Both SDL drivers implement it; see [Starting only outside the window](drag-and-drop.md#starting-only-outside-the-window).
+
 `TEventQueue.WakeEventLoop()` signals the event-loop wait without adding an input event. Use it when the loop must reconsider work or deadlines; view-tree access and application teardown still belong to the UI thread. Drivers and wrappers need only implement the optional interfaces they support; an observer or grid-size interface on an underlying backend is visible to the framework only if the active wrapper exposes it.

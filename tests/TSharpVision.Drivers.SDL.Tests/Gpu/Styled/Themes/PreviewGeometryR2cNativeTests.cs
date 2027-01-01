@@ -223,8 +223,7 @@ public sealed class PreviewGeometryR2cNativeTests
             if (done()) return;
             driver.ServiceGridState();
             PixelGraphicsSynchronization.BeforePresent(h.App);
-            pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * Columns),
-                (uint)(renderer.CellHeight * Rows), TimeSpan.FromSeconds(10));
+            pending = renderer.RequestGridCapture(Columns, Rows);
             h.App.Redraw();
         }, "request " + what);
         h.Do(() =>
@@ -255,8 +254,7 @@ public sealed class PreviewGeometryR2cNativeTests
         Task<GpuFrameCapture>? pending = null;
         h.Do(() =>
         {
-            pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * Columns), (uint)(renderer.CellHeight * Rows),
-                TimeSpan.FromSeconds(10));
+            pending = renderer.RequestGridCapture(Columns, Rows);
             h.App.Redraw();
         }, "request " + name);
         h.Do(() =>
@@ -275,7 +273,7 @@ public sealed class PreviewGeometryR2cNativeTests
         GpuEmbeddedFrame preview = shot.Preview;
         GpuEmbeddedContent content = preview.Content;
         PreviewGeometry g = content.Geometry;
-        using var alone = NativeThemeSession.Open();
+        using var alone = NativeThemeSession.Open(g.Density);
         SDLGpuRenderer r = alone.Renderer;
         r.RequestGrid(g.Grid);
         r.SetCursor(content.CaretX, content.CaretY, content.CaretType);

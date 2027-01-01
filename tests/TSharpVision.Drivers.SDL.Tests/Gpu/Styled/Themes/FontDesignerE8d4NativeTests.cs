@@ -23,7 +23,7 @@ public sealed class FontDesignerE8d4NativeTests
         "tools", "TSharpVision.FontDesigner", "Samples", "tsharpvision-sample.tvf"));
 
     [NativeGpuFact]
-    public void The_workspace_at_1x() => Run(37, 1);
+    public void The_workspace() => Run(37, 0);
 
     [NativeGpuFact] // 26 rows: the capture limit is 16 MiB
     public void The_workspace_at_2x() => Run(26, 2);
@@ -50,7 +50,7 @@ public sealed class FontDesignerE8d4NativeTests
             driver.Initialize();
             driver.SetGridSize(Columns, rows);
             SDLGpuRenderer renderer = driver.RendererForTesting!;
-            if (density != 1) renderer.RequestPixelDensity(density);
+            density = renderer.UseDensity(density);
 
             using (var h = new FontDesignerHarness(path, Columns, rows, driver))
             {
@@ -94,8 +94,7 @@ public sealed class FontDesignerE8d4NativeTests
                 {
                     h.Do(() =>
                     {
-                        pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * Columns),
-                            (uint)(renderer.CellHeight * rows), TimeSpan.FromSeconds(10));
+                        pending = renderer.RequestGridCapture(Columns, rows);
                         h.App.Redraw();
                     }, "request " + name);
                     h.Do(() =>

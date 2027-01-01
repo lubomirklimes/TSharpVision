@@ -27,8 +27,13 @@ public interface IInfo
 public struct MouseEventType
 {
     /// <summary>Mouse position in screen character-cell coordinates.</summary>
+    /// <remarks>
+    /// While a button is held the pointer may leave the window. The SDL drivers then report the outermost cell on the left and at the
+    /// top, and a cell beyond the grid on the right and at the bottom. So this is no sign that the pointer has left the window;
+    /// <see cref="Constants.Events.meOutside"/> is.
+    /// </remarks>
     public TPoint where;       // TPoint where
-    /// <summary>Historical mouse-event flag mask, including movement and double-click classification.</summary>
+    /// <summary>Historical mouse-event flag mask, including movement, double-click classification and <see cref="Constants.Events.meOutside"/>.</summary>
     public uint eventFlags;    // ulong eventFlags (32-bit in the original ABI)
     /// <summary>Translated Turbo Vision Shift, Ctrl, Alt, and supported lock-state bits accompanying this mouse event.</summary>
     public uint controlKeyState; // ulong controlKeyState (32-bit in the original ABI)

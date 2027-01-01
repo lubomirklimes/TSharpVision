@@ -21,18 +21,18 @@ public sealed class ThemeWorkspaceE8d1NativeTests
     public ThemeWorkspaceE8d1NativeTests(ITestOutputHelper output) => _output = output;
 
     [NativeGpuFact]
-    public void Workspace_120x37_light() => Run(120, 37, 1, "modern-light");
+    public void Workspace_120x37_light() => Run(120, 37, 0, "modern-light");
 
     [NativeGpuFact]
-    public void Workspace_120x37_dark() => Run(120, 37, 1, "modern-dark");
+    public void Workspace_120x37_dark() => Run(120, 37, 0, "modern-dark");
 
     [NativeGpuTheory]
     [InlineData("fixture-computer")]
     [AtariInlineData("atari-8")]
-    public void Workspace_120x37_computer_font(string look) => Run(120, 37, 1, look);
+    public void Workspace_120x37_computer_font(string look) => Run(120, 37, 0, look);
 
     [NativeGpuFact]
-    public void Workspace_160x50() => Run(160, 50, 1, "modern-light");
+    public void Workspace_160x50() => Run(160, 50, 0, "modern-light");
 
     [NativeGpuFact] // the capture limit is 16 MiB: 3236 cells at 2x
     public void Workspace_120x26_at_2x() => Run(120, 26, 2, "modern-light");
@@ -43,7 +43,7 @@ public sealed class ThemeWorkspaceE8d1NativeTests
     public void Workspace_100x31_at_2x(string look) => Run(100, 31, 2, look);
 
     [NativeGpuFact]
-    public void Workspace_100x31_overlapping() => Run(100, 31, 1, "modern-dark");
+    public void Workspace_100x31_overlapping() => Run(100, 31, 0, "modern-dark");
 
     private void Run(ushort columns, ushort rows, int density, string look)
     {
@@ -60,7 +60,7 @@ public sealed class ThemeWorkspaceE8d1NativeTests
             driver.Initialize();
             driver.SetGridSize(columns, rows);
             SDLGpuRenderer renderer = driver.RendererForTesting!;
-            if (density != 1) renderer.RequestPixelDensity(density);
+            density = renderer.UseDensity(density);
             const string logo = "images/brand/a-very-long-folder-name-for-the-artwork/the-company-mark-for-dark-desktops.png";
             string folder = files.Theme(Path.Combine("themes", "brand"), ThemeTestFiles.Json("brand", extra: $$"""
                 "colors": { "accent": "#136A8A", "link": "#FFFFF0", "focusRing": "#FF000080" },
@@ -136,8 +136,7 @@ public sealed class ThemeWorkspaceE8d1NativeTests
                     bool last = attempt == 1;
                     h.Do(() =>
                     {
-                        pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * columns),
-                            (uint)(renderer.CellHeight * rows), TimeSpan.FromSeconds(10));
+                        pending = renderer.RequestGridCapture(columns, rows);
                         h.App.Redraw();
                     }, "request " + state);
                     h.Do(() =>

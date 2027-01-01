@@ -58,6 +58,7 @@ internal static class SdlMouseTranslator
     /// Ignored for Down/Up where the single pressed/released button is used.
     /// </param>
     /// <param name="controlKeyState">Translated Turbo Vision modifier state captured with the SDL event.</param>
+    /// <param name="outside">Whether the captured pointer is outside the window (<see cref="SdlPointerBoundary"/>).</param>
     public static TEvent MakeEvent(
         SdlMouseEventKind kind,
         byte sdlButton,
@@ -65,7 +66,8 @@ internal static class SdlMouseTranslator
         int cellY,
         int clicks = 1,
         byte heldButtons = 0,
-        uint controlKeyState = 0)
+        uint controlKeyState = 0,
+        bool outside = false)
     {
         TEvent ev = default;
         ev.mouse.where = new TPoint(cellX, cellY);
@@ -74,6 +76,8 @@ internal static class SdlMouseTranslator
             ev.mouse.eventFlags |= Events.meDoubleClick;
         if (kind == SdlMouseEventKind.Move)
             ev.mouse.eventFlags |= Events.meMouseMoved;
+        if (outside)
+            ev.mouse.eventFlags |= Events.meOutside;
 
         // Map button: tvision bitmask uses 0x01 left, 0x02 right, 0x04 middle
         // (matches Win32 driver). Up events report empty mask.

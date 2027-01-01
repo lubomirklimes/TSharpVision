@@ -61,9 +61,11 @@ public sealed class SdlDriverOwnerThreadTests
         => (T)target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target)!;
 
     [Fact]
-    public void Native_window_tests_never_run_on_macOS_and_elsewhere_only_on_request()
+    public void Native_window_tests_run_on_macOS_only_in_the_native_runner_and_elsewhere_only_on_request()
     {
         Assert.Contains("main thread", TSharpVision.Drivers.SDL.Tests.Gpu.NativeGpuFactAttribute.SkipReason(macOS: true, "1"));
+        Assert.Null(TSharpVision.Drivers.SDL.Tests.Gpu.NativeGpuFactAttribute.SkipReason(macOS: true, "1", onMainThread: true));
+        Assert.NotNull(TSharpVision.Drivers.SDL.Tests.Gpu.NativeGpuFactAttribute.SkipReason(macOS: true, null, onMainThread: true));
         Assert.NotNull(TSharpVision.Drivers.SDL.Tests.Gpu.NativeGpuFactAttribute.SkipReason(macOS: false, null));
         Assert.Null(TSharpVision.Drivers.SDL.Tests.Gpu.NativeGpuFactAttribute.SkipReason(macOS: false, "1"));
     }

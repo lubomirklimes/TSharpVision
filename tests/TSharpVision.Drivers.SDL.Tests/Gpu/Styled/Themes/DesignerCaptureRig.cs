@@ -45,8 +45,7 @@ internal sealed class DesignerCaptureRig : IDisposable
         Task<GpuFrameCapture>? pending = null;
         H.Do(() =>
         {
-            pending = Renderer.RequestCaptureForTesting((uint)(Renderer.CellWidth * _columns),
-                (uint)(Renderer.CellHeight * _rows), TimeSpan.FromSeconds(10));
+            pending = Renderer.RequestGridCapture(_columns, _rows);
             H.App.Redraw();
         }, "request " + state);
         H.Do(() =>

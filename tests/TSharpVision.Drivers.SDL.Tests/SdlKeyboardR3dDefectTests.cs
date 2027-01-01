@@ -51,8 +51,16 @@ public sealed class SdlKeyboardR3dDefectTests
     [Fact]
     public void The_layout_lookup_is_the_one_of_SDL()
     {
-        if (OperatingSystem.IsMacOS()) return; // Cocoa has video on the main thread only, and tests run on others
-        if (!SDL3.SDL.InitSubSystem(SDL3.SDL.InitFlags.Video)) return; // no display: nothing to ask
+        if (OperatingSystem.IsMacOS()) return; // Cocoa has video on the main thread only: the next test, in the native runner
+        CompareLayoutLookup();
+    }
+
+    [Gpu.NativeGpuFact]
+    public void The_layout_lookup_is_the_one_of_SDL_with_native_windows() => Assert.True(CompareLayoutLookup(), SDL3.SDL.GetError());
+
+    private static bool CompareLayoutLookup()
+    {
+        if (!SDL3.SDL.Init(SDL3.SDL.InitFlags.Video)) return false; // no display: nothing to ask
         try
         {
             int named = 0;
@@ -64,8 +72,9 @@ public sealed class SdlKeyboardR3dDefectTests
                     if (expected != 0) named++;
                 }
             Assert.True(named >= 3, "SDL names the plain keys");
+            return true;
         }
-        finally { SDL3.SDL.QuitSubSystem(SDL3.SDL.InitFlags.Video); }
+        finally { SDL3.SDL.Quit(); } // not SDL_QuitSubSystem: see PresentationNativeTests.Rig
     }
 
     // SDL commits no text for Ctrl+Alt on Linux, whatever the layout has there: the shortcut may not wait for it.

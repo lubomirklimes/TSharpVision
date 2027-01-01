@@ -23,10 +23,10 @@ namespace TSharpVision.Drivers.SDL.Tests.Gpu.Styled.Themes;
 public sealed class FontDesignerE8eNativeTests
 {
     [NativeGpuFact]
-    public void The_editor_and_a_raw_import_at_80_columns() => Run(80, 25, 1, wide: false);
+    public void The_editor_and_a_raw_import_at_80_columns() => Run(80, 25, 0, wide: false);
 
     [NativeGpuFact]
-    public void Compare_undo_and_help_at_120_columns() => Run(120, 37, 1, wide: true);
+    public void Compare_undo_and_help_at_120_columns() => Run(120, 37, 0, wide: true);
 
     [NativeGpuFact] // 26 rows: the capture limit is 16 MiB
     public void Compare_undo_and_help_at_2x() => Run(120, 26, 2, wide: true);
@@ -55,7 +55,7 @@ public sealed class FontDesignerE8eNativeTests
             driver.Initialize();
             driver.SetGridSize(columns, rows);
             SDLGpuRenderer renderer = driver.RendererForTesting!;
-            if (density != 1) renderer.RequestPixelDensity(density);
+            density = renderer.UseDensity(density);
 
             using (var h = new FontDesignerHarness(wide ? working : null, columns, rows, driver))
             {
@@ -98,8 +98,7 @@ public sealed class FontDesignerE8eNativeTests
                 {
                     h.Do(() =>
                     {
-                        pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * columns),
-                            (uint)(renderer.CellHeight * rows), TimeSpan.FromSeconds(10));
+                        pending = renderer.RequestGridCapture(columns, rows);
                         h.App.Redraw();
                     }, "request " + name);
                     h.Do(() =>

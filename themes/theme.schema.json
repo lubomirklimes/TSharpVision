@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tsharpvision.local/schemas/theme-v1.json",
-  "title": "TSharpVision styled theme (schema version 1, experimental)",
+  "title": "TSharpVision styled theme (schema version 1)",
   "type": "object",
   "additionalProperties": false,
   "required": [

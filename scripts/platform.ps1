@@ -105,9 +105,11 @@ function Get-RestoreLine([string] $Project, [string[]] $Arguments) {
     return "restore: $($config ? 'nuget.org only (own nuget.config)' : 'nuget.config beside the project'), NuGetAudit $($of.NuGetAudit ? $of.NuGetAudit : 'default') mode $($of.NuGetAuditMode ? $of.NuGetAuditMode : 'default') level $($of.NuGetAuditLevel ? $of.NuGetAuditLevel : 'default')"
 }
 
-# A framework-dependent program looks for .NET in the usual places only; an SDK elsewhere (~/.dotnet) has to be named.
+# A framework-dependent program looks for .NET in the usual places only; an SDK elsewhere (~/.dotnet) has to be named. A
+# DOTNET_ROOT that is set stays, with one exception: Homebrew starts its pwsh through a script that puts its own .NET there,
+# whatever the shell had. That one may lack the runtime that the dotnet of the PATH builds for.
 function Initialize-DotnetRoot {
-    if ($env:DOTNET_ROOT) { return }
+    if ($env:DOTNET_ROOT -and -not ($IsMacOS -and $env:DOTNET_ROOT -match '/opt/dotnet(@\d+)?/libexec/?$')) { return }
     if (@(& dotnet --list-sdks)[-1] -match '\[(.+)[\\/]sdk\]\s*$') { $env:DOTNET_ROOT = $Matches[1] }
 }
 

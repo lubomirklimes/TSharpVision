@@ -929,6 +929,35 @@ public sealed unsafe class HostedUiNativeTests(ITestOutputHelper output)
     }
 
     [NativeGpuFact]
+    public void The_interface_leaves_SDL_and_its_hints_to_the_host_which_may_end_and_start_again()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            using (var rig = new Rig())
+            {
+                string option = i % 2 == 0 ? "both" : "none";
+                Assert.True(SDL3.SDL.SetHint(SDL3.SDL.Hints.MacOptionAsAlt, option));
+                rig.Run(Script(rig));
+                Assert.Null(rig.Host.Ui);
+                Assert.NotEqual((SDL3.SDL.InitFlags)0, SDL3.SDL.WasInit(SDL3.SDL.InitFlags.Video));
+                Assert.Equal(option, SDL3.SDL.GetHint(SDL3.SDL.Hints.MacOptionAsAlt));
+                Assert.True(SDL3.SDL.SetHint(SDL3.SDL.Hints.MacOptionAsAlt, "only_left")); // the host's keyboard is alive
+            }
+            SdlLifetimeNativeTests.AssertEnded();
+        }
+
+        static IEnumerator Script(Rig rig)
+        {
+            for (int session = 0; session < 2; session++)
+            {
+                yield return rig.Open();
+                rig.Key(SDL3.SDL.Keycode.F11, SDL3.SDL.Scancode.F11);
+                yield return Rig.Until(() => rig.Host.Ui == null, "the session has ended");
+            }
+        }
+    }
+
+    [NativeGpuFact]
     public void An_ordinary_application_starts_after_the_host()
     {
         using (var rig = new Rig()) rig.Run(Script(rig));

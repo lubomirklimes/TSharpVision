@@ -1,13 +1,13 @@
 # Platform support
 
-All nine library packages target `net10.0`: core, the Console, SDL and Terminal drivers, and the CodeEditor, Graphics, HexView, TableView and Terminal extensions. The command-line tools (`svrc`, `svhc`, `svres`, `svdlgdsn`, `svtd` and `svfd`) are framework-dependent .NET tools for `net10.0`. `svdlgdsn` is interactive: it carries the Console and Terminal drivers, not the SDL drivers, and needs a Windows console or an interactive Linux/macOS terminal (its `--check` mode needs neither); interactive use is untested in real Linux and macOS terminals. The Theme Designer `svtd` and the Font Designer `svfd` open a desktop window and carry the SDL drivers with their native libraries, so the SDL column [below](#supported-platforms) applies to them; the commands of `svfd` need no window. Build your application with the .NET 10 SDK or a newer one. Building this repository also needs the .NET 10 runtime, because some samples run its tools. Framework-dependent applications need the matching runtime and architecture.
+All nine library packages target `net10.0`: core, the Console, SDL and Terminal drivers, and the CodeEditor, Graphics, HexView, TableView and Terminal extensions. The command-line tools (`svrc`, `svhc`, `svres`, `svdlgdsn`, `svtd` and `svfd`) are framework-dependent .NET tools for `net10.0`. `svdlgdsn` is interactive: it carries the Console and Terminal drivers, not the SDL drivers, and needs a Windows console or an interactive Linux/macOS terminal (its `--check` mode needs neither); on Linux and macOS its interactive use is tested in a pseudo-terminal only, not in a real terminal window. The Theme Designer `svtd` and the Font Designer `svfd` open a desktop window and carry the SDL drivers with their native libraries, so the SDL column [below](#supported-platforms) applies to them; the commands of `svfd` need no window. Build your application with the .NET 10 SDK or a newer one. Building this repository also needs the .NET 10 runtime, because some samples run its tools. Framework-dependent applications need the matching runtime and architecture.
 
 ## .NET versions
 
 | Your application | Support |
 |---|---|
 | `net10.0` | Yes. .NET 10 is the long-term support release and the baseline of the packages |
-| `net11.0` | Yes on Windows; preview on Linux and macOS, where it is less tested. The same packages: NuGet takes `lib/net10.0` for a `net11.0` project. There are no separate `net11.0` assets |
+| `net11.0` | Yes on Windows and macOS arm64, where the same tests ran as for `net10.0`; preview on Linux, where it is less tested. The same packages: NuGet takes `lib/net10.0` for a `net11.0` project. There are no separate `net11.0` assets |
 | `net9.0` or older | No |
 
 ## Supported platforms
@@ -15,14 +15,14 @@ All nine library packages target `net10.0`: core, the Console, SDL and Terminal 
 | Platform | SDL drivers | Core, Console and Terminal drivers |
 |---|---|---|
 | Windows x64 | Supported, with Direct3D 12 or Vulkan | Supported |
-| macOS arm64 (Apple Silicon) | Preview, with Metal. See [macOS](#macos) for the known limits | Preview |
+| macOS arm64 (Apple Silicon) | Supported, with Metal, within the [tested scope](#macos) | Supported within the [tested scope](#macos) |
 | Linux x64, glibc 2.38 or newer | Preview, with Vulkan. Tested with software rendering only, not with graphics hardware or on Wayland | Preview |
 | Linux x64 with an older glibc | No: the native libraries do not load | Preview |
 | Windows arm64, Linux arm64, macOS x64 (Intel) | Untested. The SDL packages supply native libraries | Untested |
 | Linux with musl (Alpine) | No native libraries | Untested |
 
-*Preview* means that the platform is meant to work and is tested less than Windows x64. 2.0 claims native desktop
-support for Windows x64 only.
+*Preview* means that the platform is meant to work and is tested less than a supported one. 2.0 claims native desktop
+support for Windows x64 and macOS arm64 only.
 
 ## Intended support
 
@@ -36,19 +36,28 @@ Tested in WSL and in a container, not yet on a real Linux desktop. Display serve
 
 ### macOS
 
-The SDL drivers have been tested on one Mac with Apple Silicon and macOS 27, with an earlier state of 2.0. The Terminal driver was tested there without a real terminal program. Older macOS versions, Intel Macs, displays with a pixel density other than Retina, and input methods are untested.
+The support covers Apple Silicon and what was tested, not every macOS version, display or keyboard. 2.0 was tested on one Mac with Apple Silicon and macOS 27, with .NET 10 and .NET 11, both as managed programs and as Native AOT. That was 2.0.0-rc.1; the libraries and tools of 2.0.0 have the same code:
+
+- `SDLGpuDriver` with Metal and `SDLDriver`, on Retina displays (pixel density 2). By hand with `SDLGpuDriver`: the physical keyboard, held and dead keys, the emoji panel, sleep and wake.
+- The Terminal driver in Terminal.app and in pseudo-terminals, with resizing, job control and termination signals. For Alt shortcuts Terminal.app needs a setting; see [Option as Alt in Terminal.app](drivers.md#option-as-alt-in-terminalapp).
+- The six tools as installed from nuget.org. The Theme Designer and the Font Designer were used in their windows, `svdlgdsn` in a pseudo-terminal.
+
+Untested are older macOS versions, Intel Macs, displays with a pixel density of 1, other terminal programs such as Kitty and Ghostty, keyboard layouts other than U.S. and Czech, input methods and dictation, and how the window icon looks in the Dock. Dragging files out of the window does not work on macOS.
 
 Known limits of the SDL drivers on macOS:
 
 - Colour emoji are drawn as a box. The bundled SDL3_ttf opens Apple Color Emoji but cannot draw it.
 - Start and run the application on the main thread, the one that runs `Main`; macOS allows windows only there.
 - While a window edge is dragged the content is stretched, and drawn again after the release (see [Drivers](drivers.md#resizing-on-macos)).
-- Command+C, X, V, A, Z and Shift+Command+Z work in editors, input lines and terminal views (see [Key bindings](architecture/event-model.md#key-bindings)). Other Command chords have no command until the application gives them one. These bindings are new in 2.0 and untested on a Mac.
+- Command+C, X, V, A, Z and Shift+Command+Z work in editors, input lines and terminal views (see [Key bindings](architecture/event-model.md#key-bindings)). Command+Q ends the application. Other Command chords have no command until the application gives them one.
+- An application that used SDL itself before it starts a TSharpVision driver must have ended it with `SDL_Quit`. After `SDL_QuitSubSystem` for the video subsystem alone, SDL 3.4.10 keeps a reference to memory it has freed, and the start of the driver can crash in `SDL_MacOptionAsAltChanged`. The drivers end SDL with `SDL_Quit` themselves, so starting one after another is safe.
 
 ### Files dropped on the window
 
-Dragging files out of the window works on Windows only. Receiving them uses what SDL supports on each system: Windows is tested;
-X11, Wayland and macOS are not. The [icon of the window](application-icon.md) was tried on Windows only, too. See [Files dragged to and from other applications](drag-and-drop.md).
+Dragging files out of the window works on Windows only. That a held pointer has left the window is reported by both SDL drivers
+where SDL captures the mouse: on Windows, where it is tested with a real pointer, and with Cocoa, X11 and Wayland, where it follows
+the code of SDL and has not been tried with a real pointer. Receiving them uses what SDL supports on each system: Windows and macOS,
+with files from Finder, are tested; X11 and Wayland are not. How the [icon of the window](application-icon.md) looks was checked on Windows only. See [Files dragged to and from other applications](drag-and-drop.md).
 
 ### Clipboard on Linux
 
@@ -94,7 +103,7 @@ The libraries are built with the trim, AOT and single-file analyzers. All but `T
 |---|---|---|---|
 | `win-x64` | Supported | Supported | Supported; tested without a window, CodeEditor with the analyzers only |
 | `linux-x64` | Preview | Preview, tested with software Vulkan on X11 only | Untested |
-| `osx-arm64` | Preview | Preview | Untested |
+| `osx-arm64` | Supported within the [tested scope](#macos) | Supported within the [tested scope](#macos) | Untested |
 | `win-arm64`, `linux-arm64`, `osx-x64` | Untested | Untested | Untested |
 
 [AotDemo](../samples/TSharpVision.Samples.AotDemo) is the reference application, with publish commands and a self-check. `scripts/aot-smoke.ps1` publishes it as Native AOT and runs the self-check; `scripts/aot-styled-smoke.ps1` presents styled frames and names the GPU backend that was used. Both need PowerShell 7 and the platform's C toolchain, and publish only for the system they run on. TVDemo is not a Native AOT application.
@@ -111,4 +120,4 @@ What a published application needs besides its executable depends on what it use
 | Plus themes for `SDLGpuDriver` | Those of the row above, and the `themes` folder | The same |
 | Without `UseConfiguration` | Also reads `<AssemblyName>.cfg` beside the executable and `~/.tsvision.cfg`, when present | The same |
 
-`PublishSingleFile` has no effect on a Native AOT publish, whose output is already one native executable. The managed single-file executable is about 70 MB because it carries the .NET runtime untrimmed; the Native AOT one is about 3.4 MB. Both forms are tested on `win-x64` (`scripts/portable-consumer-smoke.ps1`).
+`PublishSingleFile` has no effect on a Native AOT publish, whose output is already one native executable. The managed single-file executable is about 70 MB because it carries the .NET runtime untrimmed; the Native AOT one is about 3.4 MB. Both forms are tested on `win-x64` and `osx-arm64` (`scripts/portable-consumer-smoke.ps1`).

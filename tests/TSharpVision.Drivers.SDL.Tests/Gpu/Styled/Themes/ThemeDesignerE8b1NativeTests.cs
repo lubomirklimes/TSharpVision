@@ -332,8 +332,7 @@ public sealed class ThemeDesignerE8b1NativeTests
             {
                 h.Do(() =>
                 {
-                    uint width = (uint)(renderer.CellWidth * TScreen.ScreenWidth), height = (uint)(renderer.CellHeight * TScreen.ScreenHeight);
-                    pending = renderer.RequestCaptureForTesting(width, height, TimeSpan.FromSeconds(10));
+                    pending = renderer.RequestGridCapture(TScreen.ScreenWidth, TScreen.ScreenHeight);
                     h.App.Redraw(); // a frame to present
                 }, "request a frame");
                 h.Do(() =>

@@ -7,7 +7,8 @@ deploys as one Native AOT executable and as one self-contained single-file execu
 1. Packs TSharpVision, TSharpVision.Drivers.Console and TSharpVision.Graphics into a local feed (or takes -PackageDirectory).
 2. Copies tests/PackageConsumers/PortableApp to a temporary folder outside the repository, with a nuget.config that
    maps TSharpVision* to the local feed only, and an empty package folder for those packages. The restored packages
-   must be byte-identical to the feed's (SHA-512 from project.assets.json).
+   must be the feed's: the content hash that NuGet resolved and the file in the package folder (package-identity.ps1).
+   A signed package, such as one downloaded from nuget.org, must also pass 'dotnet nuget verify'.
 3. Checks that the package's buildTransitive targets are imported and set the discovery switch off under Native AOT.
 4. Publishes with PublishAot (no IL warnings allowed). The runtime payload must be the executable alone (debug
    symbols, .pdb, .dbg or .dSYM, are allowed and reported separately). The executable is copied alone to a clean folder and run there; then a
@@ -25,7 +26,7 @@ executed. It never pushes a package anywhere.
 Where packages, publish outputs and logs go. Defaults to artifacts/portable-consumer.
 
 .PARAMETER PackageDirectory
-A folder that already holds the three packages.
+A folder that already holds the three packages, packed locally or downloaded from nuget.org.
 When omitted, they are packed from the repository.
 
 .PARAMETER Framework
@@ -46,6 +47,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'platform.ps1')
+. (Join-Path $PSScriptRoot 'package-identity.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $root 'artifacts/portable-consumer' }
@@ -71,15 +73,6 @@ function Invoke-Logged([string] $Name, [string[]] $Arguments) {
         throw "$Name reported $($ilWarnings.Count) IL diagnostic(s)."
     }
     return $log
-}
-
-function Get-Sha512([string] $Path) {
-    $sha = [Security.Cryptography.SHA512]::Create()
-    try {
-        $stream = [IO.File]::OpenRead($Path)
-        try { return [Convert]::ToBase64String($sha.ComputeHash($stream)) } finally { $stream.Dispose() }
-    }
-    finally { $sha.Dispose() }
 }
 
 function Invoke-App([string] $Exe, [string] $WorkingDirectory, [string[]] $Arguments, [hashtable] $Environment = @{}) {
@@ -114,7 +107,7 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ("tsharpvision-portable-" + [Guid]:
 New-Item -ItemType Directory -Force $work | Out-Null
 $summary = [Collections.Generic.List[string]]::new()
 $summary.Add((Get-PlatformLine))
-$source = Get-TreeFingerprint $root @('src/TSharpVision', 'src/TSharpVision.Drivers.Console', 'src/TSharpVision.Graphics', 'resources/localization', 'tests/PackageConsumers/PortableApp', 'tests/PackageConsumers/TvfConsumer') @('.', 'src') @('scripts/portable-consumer-smoke.ps1', 'scripts/platform.ps1')
+$source = Get-TreeFingerprint $root @('src/TSharpVision', 'src/TSharpVision.Drivers.Console', 'src/TSharpVision.Graphics', 'resources/localization', 'tests/PackageConsumers/PortableApp', 'tests/PackageConsumers/TvfConsumer') @('.', 'src') @('scripts/portable-consumer-smoke.ps1', 'scripts/platform.ps1', 'scripts/package-identity.ps1')
 $summary.Add($PackageDirectory ? "source of the packages unknown, consumer and scripts with $source, programs for $runtime" : "source $source, programs for $runtime")
 
 try {
@@ -175,10 +168,9 @@ try {
     foreach ($id in $packages) {
         $library = $assets.libraries."$id/$version"
         if (-not $library) { throw "project.assets.json does not resolve $id $version." }
-        $expected = Get-Sha512 (Join-Path $feed "$id.$version.nupkg")
-        if ($library.sha512 -ne $expected) { throw "$id $version was not restored from $feed (SHA-512 differs)." }
+        $line = Assert-RestoredPackage $feed $packageCache $id $version $library.sha512
         $summary.Add("package $id $version sha256 $((Get-FileHash -Algorithm SHA256 (Join-Path $feed "$id.$version.nupkg")).Hash.ToLowerInvariant())")
-        $summary.Add("restored $id $version from the local feed (SHA-512 matches), into $packageCache")
+        $summary.Add($line)
     }
     # A net11.0 application gets the net10.0 library of the package.
     $target = $assets.targets."$Framework/$runtime"
@@ -275,7 +267,7 @@ try {
     $publishLog = Invoke-Logged 'publish-tvf-aot' (@('publish', (Join-Path $fonts 'TvfConsumer.csproj'), '-c', 'Release', '-o', $publishDir, '-p:PublishAot=true') + $common)
     if (-not (Select-String -Quiet -LiteralPath $publishLog -Pattern 'Generating native code')) { throw "TvfConsumer was not compiled to native code (log: $publishLog)." }
     $libraries = (Get-Content (Join-Path $fonts 'obj/project.assets.json') -Raw | ConvertFrom-Json).libraries
-    if ($libraries."TSharpVision.Graphics/$version".sha512 -ne (Get-Sha512 (Join-Path $feed "TSharpVision.Graphics.$version.nupkg"))) { throw "TSharpVision.Graphics $version was not restored from $feed." }
+    $summary.Add((Assert-RestoredPackage $feed $packageCache 'TSharpVision.Graphics' $version $libraries."TSharpVision.Graphics/$version".sha512))
     $restored = @($libraries.PSObject.Properties.Name | Sort-Object)
     $own = @($restored | Where-Object { $_ -match '^(TSharpVision|SDL3)' })
     if (($own -join ' ') -ne "TSharpVision.Graphics/$version TSharpVision/$version") { throw "TvfConsumer uses other packages: $($own -join ', ')." }

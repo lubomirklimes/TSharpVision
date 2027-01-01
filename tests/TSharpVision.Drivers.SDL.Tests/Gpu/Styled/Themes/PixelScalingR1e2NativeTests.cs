@@ -293,8 +293,7 @@ public sealed class PixelScalingR1e2NativeTests
                 {
                     h.Do(() =>
                     {
-                        pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * columns),
-                            (uint)(renderer.CellHeight * rows), TimeSpan.FromSeconds(10));
+                        pending = renderer.RequestGridCapture(columns, rows);
                         h.App.Redraw();
                     }, "request " + name);
                     h.Do(() =>
@@ -334,7 +333,7 @@ public sealed class PixelScalingR1e2NativeTests
     private static void AssertLikeTheScreen(GpuFrameCapture frame, GpuEmbeddedFrame preview, string font)
     {
         GpuEmbeddedContent content = preview.Content;
-        using var alone = NativeThemeSession.Open();
+        using var alone = NativeThemeSession.Open(content.Geometry.Density);
         alone.Renderer.SetCursor(content.CaretX, content.CaretY, content.CaretType);
         alone.Renderer.SetStyledHover(-1, -1);
         alone.Renderer.StyledEnabled = true;

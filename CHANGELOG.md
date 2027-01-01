@@ -1,5 +1,50 @@
 # Changelog
 
+## 2.0.0
+
+The stable release of 2.0. It adds an optional styled presentation, bitmap fonts, key bindings, files dragged to and from other applications and two designers to 1.5; the classic look stays the default. The packages stay `net10.0`, and the public API of 1.5 is complete, so an application for 1.5 normally compiles without a change. Read [Migrating from 1.5 to 2.0](docs/migration-1.5-to-2.0.md) first, and update all TSharpVision packages together.
+
+This section sums up all changes since 1.5.0, and at its end those since 2.0.0-rc.1; the sections of the prereleases below have the details.
+
+### Added since 1.5.0
+
+- **Themes.** `SDLGpuDriver` can draw windows, dialogs, menus and controls with shapes, shadows and proportional fonts, while the text stays on the cell grid. `classic`, `modern-light` and `modern-dark` are built in, `TDisplay.PresentationThemes` switches at run time, and an application can deploy themes of its own. A view that draws itself takes part through `TView.DescribeSurface`. See [Styled GPU themes](docs/styled-themes.md) and [Custom views in styled themes](docs/views/custom-surfaces.md).
+- **TVF bitmap fonts**, as the base font of both SDL drivers and in themes, with a .NET API in `TSharpVision.Graphics`. See [TVF format](docs/tvf-format.md).
+- **Files and icons.** Both SDL drivers receive files dropped on the window, and on Windows drag files out of it. `SdlDriverConfiguration.WindowIcon` sets the icon of the window. See [Files dragged to and from other applications](docs/drag-and-drop.md) and [The icon of an application](docs/application-icon.md).
+- **Input and cells.** `TProgram.KeyBindings`, also with Command, Windows or Super; exact RGB cell colours; selecting with Shift in an input line.
+- **Applications.** The `[sdl]` settings in code (`SdlDriverConfiguration`), `TSharpVisionRuntime.Run` more than once in a process, and `DriverStartupFallbackException` for own drivers.
+- **Two designers** as .NET tools with a window: `TSharpVision.ThemeDesigner` (`svtd`) and `TSharpVision.FontDesigner` (`svfd`), the latter also with a command line. A release has fifteen packages: nine libraries and six tools. See [Command-line tools](docs/tools.md).
+- **UI automation** for tests, a preview API: snapshots of the view tree, selectors, and actions that are checked. See [UI automation](docs/architecture/automation.md).
+
+### Changed since 1.5.0
+
+- The drivers, CodeEditor, HexView, TableView and Terminal require exactly the version of `TSharpVision` they were built with. NuGet does not report a driver or extension of 1.5 that is left in the project. `TSharpVision.Drivers.SDL` now brings in `TSharpVision.Graphics`.
+- `TScreenChar` has 16 bytes instead of 8. Recompile libraries that were built against 1.5.
+- The caret is a line in insert mode and a block in overwrite mode, on both SDL drivers and the Windows console.
+- Editors use the system clipboard also without a clipboard editor. A clipboard service that the application sets before `Run` stays. `Dispose` of the SDL drivers shuts them down.
+- AltGr, dead keys, keyboard layouts and key repeat are handled more exactly, and the Terminal driver restores the terminal when a signal ends or stops the process.
+- **Security:** the input trace does not tell what is typed, and the text of a masked input line does not reach streams, history lists or UI automation.
+
+### Preview APIs
+
+UI automation (`TSVAUTO001`), theme documents and their preview (`TSVTHEME001`) and help page colours (`TSVHELP001`) keep their compiler diagnostic and may change in any later version. The format of `theme.json` is stable: a theme that is valid for `schemaVersion` 1 stays valid in every later 2.x version. See [Preview APIs](docs/migration-1.5-to-2.0.md#preview-apis).
+
+### Platforms
+
+- Windows x64 is supported, with Direct3D 12 or Vulkan.
+- macOS on Apple Silicon is supported within the scope that was tested: one Mac with Retina displays, with Metal, in Terminal.app and as Native AOT. Intel Macs are untested.
+- Linux x64 is a preview. It was tested in WSL, in a container and in CI, its windows with software rendering only: not on a real desktop, with graphics hardware or on Wayland.
+- Themes need `SDLGpuDriver`. Dragging files out of the window works on Windows only. Drawing into the window of another program is not public API.
+
+See [Platform support](docs/platform-support.md) for what was tested and the known limits.
+
+### Since 2.0.0-rc.1
+
+- Added: `Events.meOutside`, a flag in `eventFlags` of the move, auto and up events of a held mouse button while the pointer is outside the client area of the window, and `IPointerBoundaryDriver`, which tells whether the driver reports it. Both SDL drivers do. So an application can start a file drag when the pointer leaves the window; before, a position outside looked like the cell at the edge. `where` and all other flags are unchanged. See [Starting only outside the window](docs/drag-and-drop.md#starting-only-outside-the-window).
+- The API that was new in 2.0 is now part of the released API baseline.
+- Documentation: what was tested on macOS and its limits, and Option as Alt in Terminal.app.
+- For contributors: the tests with real windows also run on macOS, and `portable-consumer-smoke.ps1` accepts and verifies the signed packages of nuget.org.
+
 ## 2.0.0-rc.1
 
 The release candidate of 2.0. Applications written for 2.0.0-preview.2 need no change; update all TSharpVision packages together. The public API is complete: until 2.0.0 only defects are corrected. UI automation (`TSVAUTO001`), theme documents (`TSVTHEME001`) and help page colours (`TSVHELP001`) stay preview APIs in 2.0.0 as well; see [Preview APIs](docs/migration-1.5-to-2.0.md#preview-apis).

@@ -166,6 +166,17 @@ internal sealed class NativeThemeSession : IDisposable
         return s;
     }
 
+    /// <summary>
+    /// A session that draws at <paramref name="density"/>: that of a picture it is compared with. Its own window has none of the
+    /// density of the display, so on a Retina display it would draw at 1 what a driver's window shows at 2.
+    /// </summary>
+    public static NativeThemeSession Open(float density)
+    {
+        NativeThemeSession s = Open();
+        s.Renderer.RequestPixelDensity(density);
+        return s;
+    }
+
     /// <summary>Renders the scene's current cells and semantic snapshot once and returns the captured frame.</summary>
     public GpuFrameCapture Capture(ModernDialogScene scene, bool styled)
     {
@@ -182,8 +193,7 @@ internal sealed class NativeThemeSession : IDisposable
 
     public GpuFrameCapture CaptureCells(ScreenBuffer cells, uint cols, uint rows)
     {
-        Task<GpuFrameCapture> pending = Renderer.RequestCaptureForTesting((uint)(Renderer.CellWidth * cols),
-            (uint)(Renderer.CellHeight * rows), TimeSpan.FromSeconds(10));
+        Task<GpuFrameCapture> pending = Renderer.RequestGridCapture(cols, rows);
         Renderer.Render(cells, 0, 0, cols, rows);
         Assert.True(Renderer.Completes(pending), "capture timed out");
         // A density change applies when the frame is drawn: the first capture after it may have

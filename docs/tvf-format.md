@@ -143,8 +143,8 @@ Map names are labels. These are the conventional ones:
 - A change of the format gets a new version number. Readers of version 1 reject a newer file and say so; they never read a
   part of it. A driver that learns a newer version keeps reading version 1.
 - The same holds for the .NET API below and for a `.tvf` file as the [base font](drivers.md#bitmap-tvf-base-fonts) of the SDL drivers
-  (`[graphics] fontName`, or `GraphicsDriverConfiguration.FontName` in code). A theme of the SDL GPU driver can name one as well; the
-  format of themes is still a [preview](migration-1.5-to-2.0.md#preview-apis), and so is `StyledThemeDocument.ImportFont`, which copies a font into a theme and checks it.
+  (`[graphics] fontName`, or `GraphicsDriverConfiguration.FontName` in code). A theme of the SDL GPU driver can name one as well
+  ([theme format](styled-themes.md#version-policy)). `StyledThemeDocument.ImportFont` is a [preview](migration-1.5-to-2.0.md#preview-apis); it copies a font into a theme and checks it.
 - The names of legacy maps are not reserved by the format. A new name is no format change.
 
 ## Using a TVF font from .NET
@@ -153,7 +153,7 @@ The package `TSharpVision.Graphics` reads and writes TVF files with the types of
 works in any .NET 10 or later program, also under Native AOT, and needs no SDL and no TSharpVision application:
 
 ```shell
-dotnet add package TSharpVision.Graphics --prerelease
+dotnet add package TSharpVision.Graphics
 ```
 
 | Type | Use |

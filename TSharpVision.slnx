@@ -10,6 +10,7 @@
     <Project Path="src/TSharpVision.Drivers.SDL/TSharpVision.Drivers.SDL.csproj" />
     <Project Path="src/TSharpVision.Drivers.Terminal/TSharpVision.Drivers.Terminal.csproj" />
     <Project Path="tests/TSharpVision.Drivers.Console.Tests/TSharpVision.Drivers.Console.Tests.csproj" />
+    <Project Path="tests/TSharpVision.Drivers.SDL.NativeRunner/TSharpVision.Drivers.SDL.NativeRunner.csproj" />
     <Project Path="tests/TSharpVision.Drivers.SDL.Tests/TSharpVision.Drivers.SDL.Tests.csproj" />
     <Project Path="tests/TSharpVision.Drivers.Terminal.Tests/TSharpVision.Drivers.Terminal.Tests.csproj" />
   </Folder>

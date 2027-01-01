@@ -20,6 +20,8 @@ internal static class GpuCaptureWait
             renderer.ServiceCapture();
             if (!pending.IsCompleted) Thread.Sleep(1);
         }
-        return pending.Wait(0);
+        if (!pending.Wait(0)) return false;
+        if (pending is Task<GpuFrameCapture> capture) NativeCapture.AssertComplete(capture.Result);
+        return true;
     }
 }

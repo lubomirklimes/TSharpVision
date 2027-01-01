@@ -22,7 +22,7 @@ public sealed class FontDesignerE8d4cNativeTests
     private const ushort Columns = 120;
 
     [NativeGpuFact]
-    public void The_workflows_at_1x() => Run(37, 1);
+    public void The_workflows() => Run(37, 0);
 
     [NativeGpuFact] // 26 rows: the capture limit is 16 MiB
     public void The_workflows_at_2x() => Run(26, 2);
@@ -60,7 +60,7 @@ public sealed class FontDesignerE8d4cNativeTests
             driver.Initialize();
             driver.SetGridSize(Columns, rows);
             SDLGpuRenderer renderer = driver.RendererForTesting!;
-            if (density != 1) renderer.RequestPixelDensity(density);
+            density = renderer.UseDensity(density);
 
             using (var h = new FontDesignerHarness(null, Columns, rows, driver))
             {
@@ -124,8 +124,7 @@ public sealed class FontDesignerE8d4cNativeTests
                 {
                     h.Do(() =>
                     {
-                        pending = renderer.RequestCaptureForTesting((uint)(renderer.CellWidth * Columns),
-                            (uint)(renderer.CellHeight * rows), TimeSpan.FromSeconds(10));
+                        pending = renderer.RequestGridCapture(Columns, rows);
                         h.App.Redraw();
                     }, "request " + name);
                     h.Do(() =>
